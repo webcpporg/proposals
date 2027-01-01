@@ -1,0 +1,30 @@
+BFS capacity=0 peak=0 allocations=0 outcome=insufficient_capacity
+BFS capacity=3 peak=3 allocations=0 outcome=insufficient_capacity
+BFS capacity=4 peak=4 allocations=0 outcome=complete
+fold capacity=0 peak=0 allocations=0 outcome=insufficient_capacity
+fold capacity=2 peak=2 allocations=0 outcome=insufficient_capacity
+fold capacity=3 peak=3 allocations=0 outcome=complete
+No errors detected.
+PASS extra -fexceptions
+External fold reads: valid 5, missing 3, cycle 1, degree excess 5
+Alias controls: same-slot copy, staged overlap, rejected full and partial scratch alias
+Sparse inclusion: expected trace E0 B2 P1(9,4) B1 P2(283,7) B0 P3(5,8780)
+BearSSL SHA3-256 unavailable by backend_has_v (independent negative control)
+SHA-256 Hash2 / OpenSSL / BearSSL, each 8 leaves, 7 parents including root, 8 proofs
+No errors detected.
+PASS comparison -fexceptions
+BFS capacity=0 peak=0 allocations=0 outcome=insufficient_capacity
+BFS capacity=3 peak=3 allocations=0 outcome=insufficient_capacity
+BFS capacity=4 peak=4 allocations=0 outcome=complete
+fold capacity=0 peak=0 allocations=0 outcome=insufficient_capacity
+fold capacity=2 peak=2 allocations=0 outcome=insufficient_capacity
+fold capacity=3 peak=3 allocations=0 outcome=complete
+No errors detected.
+PASS extra -fno-exceptions
+External fold reads: valid 5, missing 3, cycle 1, degree excess 5
+Alias controls: same-slot copy, staged overlap, rejected full and partial scratch alias
+Sparse inclusion: expected trace E0 B2 P1(9,4) B1 P2(283,7) B0 P3(5,8780)
+BearSSL SHA3-256 unavailable by backend_has_v (independent negative control)
+SHA-256 Hash2 / OpenSSL / BearSSL, each 8 leaves, 7 parents including root, 8 proofs
+No errors detected.
+PASS comparison -fno-exceptions

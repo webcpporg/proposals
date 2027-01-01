@@ -1,0 +1,12 @@
+compiler g++ (Debian 14.2.0-19) 14.2.0
+boost 109300
+718 verified input files
+exceptions on exit 0 verified 5 divergences
+exceptions off exit 0 verified 5 divergences
+e9cace7449bc8adaa63ebb5844bb16818c0698771642f8ec412df96c22b9084b  profiles.log
+e9cace7449bc8adaa63ebb5844bb16818c0698771642f8ec412df96c22b9084b  profiles-no.log
+3e182e58c87a90fae54fed40c37ae316fd869ddf06d4157c57d995767b220bdb  profile-summary.csv
+a2a554ca3603be51ab84d5e7db06281de200db9365be09e637f1910f870ae7bf  profile-inputs.csv
+5eee90ce7d1e3eadf3727002f57e8ca507fa0470947666bc929a43e48e5d5f69  profile-dependencies.csv
+59b87bb65e919c5cf2c4b128e33065e92fe6d0cacdf240199d48d403d2239609  profile-vectors.csv
+80e35e448cda9c6ce57a9eb0c6fb10c020c6151d72e7a6d8ad5f477dbeb46f04  profile-probes.csv

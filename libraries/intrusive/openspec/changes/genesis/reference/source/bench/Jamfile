@@ -1,0 +1,22 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+project : requirements <library>/webcpp/intrusive//intrusive ;
+
+import webcpp ;
+webcpp.targets native ;
+
+webcpp.run sparse_check : sparse.cpp : <include>../example <library>/webcpp/hash//hash <optimization>speed ;
+exe sparse : sparse.cpp : <include>../example <library>/webcpp/hash//hash <variant>release <optimization>speed ;
+explicit sparse ;
+
+webcpp.run sequence_check : sequence.cpp : <include>../example <library>/webcpp/hash//hash <optimization>speed ;
+exe sequence : sequence.cpp : <include>../example <library>/webcpp/hash//hash <variant>release <optimization>speed ;
+explicit sequence ;
+
+webcpp.run graph_check : graph.cpp : <optimization>speed ;
+exe graph : graph.cpp : <variant>release <optimization>speed ;
+explicit graph ;

@@ -1,0 +1,115 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-introduction]
+== Introduction
+
+Suppose four records arrive in order. You want to know whether they agree
+with a summary that someone you trust gave you. Later a reader may ask
+whether the third record was part of the same four. What must you keep?
+
+WebCPP.Intrusive provides {cpp}23 containers, views and algorithms for
+organizing records that your application owns. You decide whether to keep
+a few intermediate results, every node, or just the paths to selected keys.
+You can also traverse records you have already linked. A tree walk needs
+neither a hash function nor a particular file format.
+
+To run the first example, <<intrusive-trees,choose a tree>>. To follow a
+transaction through the digest provider, read <<intrusive-tree-comparison>>.
+
+=== Build a tree on paper
+
+A *node* is one position in a tree. A *leaf* has no children.
+The *parent* of two siblings combines their results. The *root* is the
+only node without a parent. The letters below stand for leaf values, and
+the numbers are positions. Start at the bottom.
+
+[literal]
+....
+                  3  R
+                 /    \
+             1  P      Q  5
+               / \    / \
+              A   B  C   D
+              0   2  4   6
+....
+
+. Combine A with B to get P. Combine C with D to get Q.
+. Combine P with Q, in that order, to get R.
+. Keep R to describe the four inputs. To prove where C belonged, also keep
+  D and P, or keep enough information to reconstruct them.
+
+In a <<reading-merkle,Merkle tree>> the value at a node is a *commitment*.
+It binds a subtree to a particular result using a specified hash construction.
+A commitment can include a sum as well as a digest. The construction defines
+what enters the hash, how to encode it, and what to do when a child is missing.
+The same four positions can therefore describe several different trees.
+
+A reader receives the third record and calculates C using the same leaf
+rule. The reader already knows the shape, C's ordinal, the parent rule and
+a trusted R. The two additional commitments D, P form an *inclusion proof*.
+The reader combines C on the left with D on
+the right. At the next step P goes on the left and the new Q goes on the
+right. The result must match the independently trusted R. A root sent by
+the same untrusted party as the proof cannot establish that trust.
+
+The *ordinal* of C is 2, counting leaves from zero. Its *node position* is 4,
+counting both leaves and parents in order. Its *slot* depends on the physical
+layout. This distinction matters when the input is a span of records.
+See <<intrusive-storage,logical and physical positions>>.
+
+=== Why intrusive?
+
+An intrusive container links the objects that you give it. A *hook* is the
+part of an object that holds links for one membership. For example, a record
+can have one hook for a binary tree and another for a work list. Unlinking
+the record releases that membership. The application still owns the record.
+This is the model used by <<reading-hooks,Boost.Intrusive>>.
+
+Some structures in this library borrow a table instead. A *borrow* gives
+access to existing storage for a limited time. A *view* can expose that
+storage without granting permission to edit it. Neither extends its lifetime.
+For example, moving a vector's backing array while a tree uses its slots
+invalidates the binding. Finish using the tree before resizing that vector.
+
+=== Choose what to keep
+
+[cols="3,2,3",options="header"]
+|===
+|What will I need tomorrow? |Start with |What survives today?
+|Only the result as more inputs arrive
+|<<intrusive-frontier,A frontier>>
+|After A, B, C it keeps P and C. After D it keeps R alone.
+|A way to prove C later or replace it
+|<<intrusive-dense,A dense tree>>
+|All seven values. Changing C requires new values for Q and R.
+|Both the old and the edited tree
+|<<intrusive-versions,A snapshot pool>>
+|Two roots share P and the unchanged leaves.
+|A way to ask about a key that might be missing
+|<<intrusive-keyed,A sparse tree>>
+|Only occupied paths and the rule for reconstructing empty branches.
+|A walk over existing objects
+|<<intrusive-links,A linked tree or graph>>
+|The records and their links. The visitor chooses what to calculate.
+|===
+
+See <<intrusive-materialization,what it means to materialize a tree>>
+for the exact values each representation keeps after four inputs.
+
+=== Start using the library
+
+Include `<webcpp/intrusive.hpp>` and use the B2 target
+`/webcpp/intrusive//intrusive`. The generic headers depend on WebCPP.Config
+and Boost. To use a single algorithm, see the
+<<intrusive-algorithms,header table>>. The application supplies any digest
+operation it needs. The <<intrusive-examples,example headers>> have their
+own include path and can change independently of the core.
+
+For a first working program, follow the <<intrusive-frontier,five-leaf example>>.
+For a table you already own, start with <<intrusive-algorithms,the external reader>>.
+To find a declaration directly, select its name in the
+<<intrusive-containers,container>> or <<intrusive-concepts,concept>> table.

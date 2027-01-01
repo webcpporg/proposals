@@ -1,0 +1,71 @@
+scenario_id,test,evidence_detail,status
+GEN-001,test/umbrella_test.cpp::main|test/umbrella_other.cpp::other_category,B2 headers-alone checks each public include. Two translation units share the same category address through the umbrella,pass
+GEN-002,test/contract_test.cpp::failure_domains,Check public digest category values and independent structural category.,pass
+GEN-003,test/fold_test.cpp::main,A standalone handle and external ordinal lookup reduce the five-node tree to 10,pass
+GEN-004,test/sparse_test.cpp::profiles|test/graph_models_test.cpp::projections|controls/shared_gen.cpp::fold_constraints,Dependent can_verify and supports_visit probes reject an invalid parent and non-enumerable edges at compile time,pass
+GEN-005,test/frontier.cpp::capacity_and_failure|test/sparse_test.cpp::profiles,Deleted default construction and sum metadata are covered separately. A single non-default metadata commitment still needs a fixed-storage check,not_run
+GEN-006,test/sparse_test.cpp::profiles,Incrementing only the trusted total leaves the digest unchanged and produces a successful false,pass
+GEN-007,test/frontier.cpp::partition_and_projection|test/frontier.cpp::properties,The asymmetric reduction agrees across iterator and range entry points. A level oracle separately verifies ordering,pass
+GEN-008,test/frontier.cpp::partition_and_projection,The shared cursor reaches its distinct pointer sentinel. Exact dereference counts and a read-after-end trap are absent,not_run
+GEN-009,test/frontier.cpp::partition_and_projection,Member projection on records and prvalue transactions agrees with a transform view. A dedicated proxy projector remains untested,not_run
+GEN-010,test/frontier.cpp::partition_and_projection|test/linked_test.cpp::memberships,"Temporary transform input returns a value. Compile-time probes reject roots, begin and walk on temporary owners",pass
+GEN-011,test/linked_test.cpp::memberships|test/frontier.cpp::partition_and_projection,Postincrement preserves the other forward iterator. A shared-cursor input iterator explicitly fails forward_iterator,pass
+GEN-012,test/linked_test.cpp::memberships|test/graph_test.cpp::implicit_breadth_first,"Exact RXABYCD, AXBRCYD and ABXCDYR orders. In-order IDs 3 1 5 0 2 4 6 map to RXYABCD in breadth-first order",pass
+GEN-013,test/interop/mls.cpp::check_math|test/graph_test.cpp::implicit_breadth_first|controls/shared_gen.cpp::subtree,Four-leaf fixture checks parent and sibling for every ID including 4 and 5. Starting at 5 visits only 5 4 6,pass
+GEN-014,test/dense_test.cpp::main|test/geometry_test.cpp::main,"Const find, leaf positions, transformed level lengths and filtered path steps are checked. Combined filter and transform on const leaves remains open",not_run
+GEN-015,test/fold_test.cpp::main,The ternary root and irregular child emit exactly 14230. Numeric addition itself does not discriminate child order,not_run
+GEN-016,test/properties_test.cpp::indexed_shapes|test/dense_test.cpp::main|controls/shared_gen.cpp::logical_levels,Heap and in-order bindings validate all parent hashes and level identities. Both roots match independent reductions across 256 extents,pass
+GEN-017,test/dense_test.cpp::main|test/cache_test.cpp::main|controls/shared_gen.cpp::presence,Virtual position 6 belongs only to the shape. A cached zero remains a hit until invalidation. Empty storage is distinguished by absence,pass
+GEN-018,test/fold_test.cpp::main|test/graph_dag_test.cpp::limits,Active cycles and missing-node callback failures propagate. Total edge budgets are checked separately. A mandatory child and per-node degree limit need a joint control,not_run
+GEN-019,test/fold_test.cpp::main|test/graph_test.cpp::implicit_breadth_first,Three frames succeed and two fail cleanly. Breadth-first controls use a Boost queue without a tested one-short limit,not_run
+GEN-020,test/sparse_test.cpp::limits|test/frontier.cpp::capacity_and_failure,Repeat the same capacity boundary on an owning model.,blocked
+GEN-021,test/linked_test.cpp::memberships|test/sparse_test.cpp::limits,Check independent owning copies and moves and destruction of the source.,blocked
+GEN-022,test/geometry_test.cpp::main|test/frontier.cpp::capacity_and_failure|test/sparse_test.cpp::limits|test/dense_test.cpp::main,"Largest perfect shape, byte counter saturation, checked bit ceiling and sparse index limits include SIZE_MAX",pass
+GEN-023,test/sequence.cpp::inclusion|test/sequence.cpp::intervals,Canaries survive exact and short path output. Guarded zero-capacity and level-copy combinations still need coverage,not_run
+GEN-024,test/frontier.cpp::partition_and_projection|test/fold_test.cpp::main,A heterogeneous input sentinel and an emission callback are exercised separately. No client output iterator progress assertion,not_run
+GEN-025,test/multiproof.cpp::update,Distinct scratch and output spans preserve old proofs. Explicit overlap and permitted alias cases remain open,not_run
+GEN-026,test/sparse_test.cpp::exhaustive|test/dense_test.cpp::main,Failure at the third sparse parent preserves the previous root and size. Failure at a dense root leaves the root unavailable until retry,pass
+GEN-027,test/sparse_allocation_test.cpp::main|test/linked_allocation_test.cpp::measured,"Counted allocations and releases remain zero after setup on measured link, sparse, forest, MMR and snapshot paths including sparse failures",pass
+GEN-028,test/frontier.cpp::properties,Two root queries leave slots unchanged at every small prefix and selected power-of-two boundaries through 4097,pass
+GEN-029,test/frontier.cpp::partition_and_projection|test/frontier.cpp::capacity_and_failure|test/frontier.cpp::properties,A two-plus-three partition matches one-shot reduction. Clear destroys all peaks and individual appends agree with a level oracle,pass
+GEN-030,test/cache_test.cpp::main|controls/shared_gen.cpp::presence,"The initially empty cache distinguishes a zero hit, dirty miss, replacement and empty state after erase and clear",pass
+GEN-031,test/cache_test.cpp::main,Changing each of six stamp fields separately yields stale and prevents a hit,pass
+GEN-032,test/properties_test.cpp::indexed_shapes,Five edits per logical extent from 1 to 256 match independent rebuilds with exactly log2 of the padded extent parent calls per edit,pass
+GEN-033,test/dense_test.cpp::main,Sibling edits share a path and a second clean recomputation makes no calls. Repeated marking of the same edit before recomputing remains open,not_run
+GEN-034,test/snapshot_test.cpp::sharing|test/sparse_test.cpp::limits,Short workspace and full arena failures preserve values. Late capacity failure followed by identical batch replay against a rebuild remains open,not_run
+GEN-035,test/snapshot_test.cpp::sharing,"One changed ordinal yields five visited pairs, one delta and a replay root of 214. The untouched right identity remains shared",pass
+GEN-036,test/sequence_bitcoin.cpp::paths|test/sequence.cpp::inclusion,An independent five-transaction anchor authenticates every path and changing only a trusted numeric root yields false,pass
+GEN-037,test/sequence_bitcoin.cpp::paths|test/sequence.cpp::inclusion,"Strict verification rejects truncated, extra and out-of-bounds paths. The singleton accepts an empty path",pass
+GEN-038,test/multiproof.cpp::generation,All 255 nonempty subsets of eight leaves preserve associations and exact hash counts,pass
+GEN-039,test/multiproof.cpp::malformed,Duplicate leaves and conflicting or redundant witnesses fail,pass
+GEN-040,test/multiproof.cpp::transforms,Verified union is extractable and stale merge fails,pass
+GEN-041,test/multiproof.cpp::transforms|test/sparse_test.cpp::profiles|test/interop/sparse.cpp::run_case,Repeated normalization is stable and extraction loses hidden targets. Sparse proofs round-trip and authenticate in the external corpus,pass
+GEN-042,test/multiproof.cpp::update,Both anchors and canonical replacement positions are required for refresh,pass
+GEN-043,test/consistency.cpp::prefixes,All positive prefixes through size 130 match independent recursive MTH,pass
+GEN-044,test/consistency.cpp::prefixes,Empty equal and reversed inputs check documented conventions,pass
+GEN-045,test/sparse_test.cpp::profiles|test/consistency.cpp::prefixes,An invalid sparse combiner fails a dependent check. Explicit list-absence and deletion-forest consistency probes are missing,not_run
+GEN-046,test/digest_test.cpp::main|test/sequence_bitcoin.cpp::paths,"Default-backend vectors alone cannot establish cross-backend leaf, parent, root and proof equivalence",not_run
+GEN-047,test/frontier.cpp::properties|test/properties_test.cpp::indexed_shapes|test/sequence_bittorrent.cpp::files,Seeds 0x192f217d and 0x13ce drive level and edit oracles. File fragmentation is checked independently,pass
+GEN-048,test/sequence.cpp::inclusion,"False, malformed shape and a structural callback error are distinct. A genuine backend-error injection in both exception modes is outstanding",not_run
+GEN-049,test/umbrella_test.cpp::main,B2 registers four lane families. A complete frozen four-lane reconciliation and an empty-run negative control remain outstanding,not_run
+GEN-050,test/properties_test.cpp::indexed_shapes,The test checks operation counters. A report-level missing-ID and missing-log simulation requires separate evidence,not_run
+MLS-001,test/interop/mls.cpp::check_math,All 2036 positions from ten WG tree-math records agree on geometry including absent relatives,pass
+MLS-002,test/interop/mls.cpp::check_math,Distinct leaf and node adapter types round-trip every even position. Odd and end positions are rejected. Roots include 0 and 7,pass
+MLS-003,test/interop/mls.py::nodes|test/interop/mls.cpp::emit_extension|test/interop/mls.py::main,The reader restores implicit trailing blanks. C++ reconstructs all 131 extension_data byte strings with exact framing and omission,pass
+MLS-004,test/interop/mls.py::main|test/interop/mls.py::nodes|controls/profile_edges.sh::nodes,"The fixture boundary rejects empty, terminal blank and wrong node discriminant before passing records to C++",pass
+MLS-005,test/mls_test.cpp::main,"V lengths 63, 64, 16383 and 16384 round-trip through widths 1, 2, 2 and 4",pass
+MLS-006,test/mls_test.cpp::main|test/interop/mls.py::main|controls/profile_edges.sh::nodes,"C++ rejects reserved, non-minimal and truncated lengths. The fixture reader rejects optional value 2 and truncated bodies",pass
+MLS-007,test/mls_test.cpp::main,Blank leaf positions 0 and 2 for leaf indices 0 and 1 match distinct 36c159d7 and a90d4563 SHA-256 anchors,pass
+MLS-008,test/mls_test.cpp::main,The blank parent of the two blank leaves matches the full d7c368e0 vector,pass
+MLS-009,test/interop/mls.cpp::check_case,The first WG validation record checks every postorder fold result by node ID including index 1 and its leaves,pass
+MLS-010,test/interop/mls.cpp::check_case|test/interop/mls.py::main,All 3178 positional tree hashes across 98 WG records match including 219 SHA-256 blank leaves,pass
+MLS-011,test/interop/mls.cpp::check_case|test/interop/mls.py::main,All 3178 resolutions match the expected length and every member in order,pass
+MLS-012,test/mls_test.cpp::main|test/interop/mls.cpp::check_case,WG node hashes exercise suites 1 through 7 at their expected lengths. Unknown suites 0 and 8 have no digest,pass
+MLS-013,test/interop/mls.cpp::check_case,Occupied parents resolve to the parent then doubled unmerged leaf indices. Blank parents concatenate children left first against WG lists,pass
+MLS-014,test/geometry_test.cpp::main,"Pairing before filtering retains exactly parent and sibling pairs (1,2) and (7,11) on the path from A",pass
+MLS-015,test/interop/mls.cpp::check_case|test/interop/mls.cpp::emit_extension|test/interop/mls.py::main,Two Add records match WG before and after bytes and roots. Rebuild and warm cache agree before C++ reads the expected updated nodes,pass
+MLS-016,test/interop/mls.cpp::check_case|test/interop/mls.cpp::emit_extension|test/interop/mls.py::main,One Update record matches WG before and after bytes and roots. Rebuild and warm cache agree before C++ reads the expected updated nodes,pass
+MLS-017,test/interop/mls.cpp::check_case|test/interop/mls.cpp::emit_extension|test/interop/mls.py::main,Two Remove records match WG before and after bytes and roots. Rebuild and warm cache agree before C++ reads the expected updated nodes,pass
+MLS-018,test/interop/mls.cpp::check_parent_edit|test/interop/mls.py::main,Changing only public metadata at occupied parent 11 changes exactly nodes 11 and 7 in all seven suites. Cached results equal full rebuilds,pass
+MLS-019,test/interop/mls.cpp::check_witness|test/interop/mls.py::witnesses_for_figure,Figure 21 sibling reconstruction removes leaf 5 and its unmerged references on a copy. Seven hashlib oracles and seven stored WG links agree,pass
+MLS-020,test/interop/mls.cpp::check_batch|test/interop/mls.cpp::check_case,Edits at positions 0 and 4 produce six digest calls in an instrumented fold per suite. Both shared ancestors combine once and all cached hashes match a fresh rebuild,pass

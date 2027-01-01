@@ -1,0 +1,12 @@
+test/algorithm_frontier.cpp:150:15: error: static assertion failed
+  150 | static_assert(!wi::ordered_parent<mutable_parent,unsigned>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+test/algorithm_frontier.cpp:151:15: error: static assertion failed
+  151 | static_assert(!can_finalize<mutable_tail>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+test/algorithm_frontier.cpp:152:15: error: static assertion failed
+  152 | static_assert(!wi::readable_frontier<mutable_height>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+test/algorithm_frontier.cpp:153:15: error: static assertion failed
+  153 | static_assert(!wi::appendable_frontier<mutable_publish>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

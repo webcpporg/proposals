@@ -1,0 +1,8 @@
+In file included from test/digest_test.cpp:9:
+test/digest_test.cpp: In function ‘int main()’:
+test/digest_test.cpp:29:30: error: ‘feed_digest’ is not a member of ‘webcpp::test’
+   29 |     BOOST_TEST(webcpp::test::feed_digest(observed, {}));
+      |                              ^~~~~~~~~~~
+test/digest_test.cpp:31:30: error: ‘feed_digest’ is not a member of ‘webcpp::test’
+   31 |     BOOST_TEST(webcpp::test::feed_digest(observed, {bytes_view.first(1), {}, bytes_view.last(2)}));
+      |                              ^~~~~~~~~~~

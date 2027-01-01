@@ -1,0 +1,15 @@
+Linux x86_64
+model name	: INTEL(R) XEON(R) PLATINUM 8573C
+CPUs [4]
+flags -O3 -DNDEBUG -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-lto
+GNU ld (GNU Binutils for Debian) 2.44
+BearSSL archive SHA-256 42e3db0d91cdb3cb809564de2d3e742fe8fc14a828ecbd82d962719a789af932
+89aabc20a7af30f2366feff2bf2d612c3259400ecb22a8fd72afccd4809c6777  tools/throw_exception.cpp
+6beb0ea23b60637e130685ede5288a241b12b2fd670fb03900b9522bbae4aded  libs/hash/include/webcpp/hash/digest.hpp
+25e7cda4eb9a0441c3cf48fd087ebfce05820626a1b03f63c6c37ec77da2f3eb  libs/hash/include/webcpp/hash/backends/bearssl.hpp
+4cdb9b710c0b38b1e30187d0dace72a17942b7a9af4e66383f30d156413a7ded  libs/secure/include/webcpp/secure/detail/wipe.hpp
+d31186fcdfe224965d1028592d1df78e1a10cb61fb8830fdafac847921e26572  third_party/libs/bearssl/inc/bearssl_hash.h
+gcc (Debian 14.2.0-19) 14.2.0
+g++ (Debian 14.2.0-19) 14.2.0
+clang version 24.0.0git (https:/github.com/llvm/llvm-project f718ebe873411a562ef6e5c27da36d75b7aaec98)
+clang version 24.0.0git (https:/github.com/llvm/llvm-project f718ebe873411a562ef6e5c27da36d75b7aaec98)

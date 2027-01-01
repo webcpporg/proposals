@@ -1,0 +1,17 @@
+sequence 9c0343ec54519c82fd08aa458f759ec56eedc9e95f45ee1384145fc9488a2920
+PASS 10 Bitcoin Core testnet blocks including 2 witness commitments
+PASS 36 BEP 52 FileHasher comparisons (9 lengths x 4 piece sizes)
+PASS 685 transparency-dev fixtures (98 prefixes, 98 inclusion, 489 subtree)
+PASS Bitcoin Core 9001-leaf benchmark root and 13 bitcoinjs mutation reductions
+PASS 11 libtorrent and anacrolix metadata fixtures
+mls 66f52a86b2cd1d48e43a0bb973a4479e765c1469e47cf418ad8db5582786ad09
+Verified 128 public MLS records
+Verified 131 wire encodings including 13 updated trees and 14 parent hashes
+Verified seven occupied parent edits and seven batched cache updates
+2036 positions, 3178 hashes and resolutions, 219 blank SHA-256 leaves
+forest be413d9b043ca1871d2d24ddd3a54c45afeeba9cbc2eb2f8e2378cadefb6c209
+No errors detected.
+Checked 47 Rust and 29 Python cases (28 overlap if included) and 512 independent rebuilds
+sparse 96cfd26f760f1dec39602c1505c9ebbcd81ec383604cb2988af04128603dbd04
+No errors detected.
+MS-SMT checked 8 cases including 1001 inclusion and 10 exclusion proofs

@@ -1,0 +1,172 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-linked]
+== Traverse public MLS positions without hashing
+
+In an MLS ratchet tree a blank leaf still has a position. Suppose a client
+already holds three public records in stable storage. It wants to walk the
+tree in protocol order and keep a separate index of positions under review.
+Both indexes must lead to the same records. Changing one must leave the other
+untouched.
+
+....
+        position 1, blank parent
+        /                      \
+ position 0                 position 2
+ occupied leaf              blank leaf
+                                 ^
+                                 |
+                          pending index
+....
+
+The diagram isolates three logical positions for navigation. It makes no
+claim about a valid serialized extension, membership or a group secret.
+RFC 9420 sections 7.7 to 7.9 define the additional hash inputs and checks.
+Neither the index nor the graph adapter calls a digest backend.
+
+=== Give each association its own hook
+
+The default Boost.Intrusive base hook carries the parent and two children
+for the public tree. The member hook carries independent links for the
+pending index. A hook is a set of pointers in the record. The client still
+owns the record and chooses its address and lifetime.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/mls/linked_mls.cpp[tag=record,indent=0]
+----
+
+Declare the records before their indexes. Destruction then clears the
+indexes while the records are still alive. The right child is linked first.
+The left slot remains available, so insertion order cannot change the
+in-order sequence. Unlinking a pending position clears just its membership
+in that index.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/mls/linked_mls.cpp[tag=index,indent=0]
+----
+
+[cols="2,3,3",options="header"]
+|===
+|Client record |Option in `linked_tree` |What the client must supply
+|One default hook |No option |Boost.Intrusive `bs_set_base_hook<>`
+|Several base hooks |`base_hook` |A distinct Boost tag on each base hook
+|Named data member |`member_hook` |A member pointer to its own safe hook
+|Legacy links |`value_traits` |Node access and reversible mutable and const conversions
+|Bounded count |`size_type` |An unsigned counter, excluding Boolean
+|===
+
+The option types come from Boost.Intrusive. `make_linked_tree` resolves
+them through `make_bs_set`. Repeating an option uses the final choice.
+The resolved mapping must support safe link mode. Automatic unlinking
+would leave the stored count and root inconsistent. Unchecked linkage
+would give the client no initialized detached state to test.
+
+A root's physical parent is the root itself, so a singleton is already
+linked. The logical parent query returns null. On detached records all
+three links are null. `contains` walks toward the root and stops after at
+most the stored count, even on a foreign tree. A hook's own `is_linked`
+alone cannot tell which index owns the position. Thus a checked insertion
+under a member parent is O(height). A failed insertion publishes no link.
+Calls to `child` and `parent` require members. Use `contains` first for a
+record of unknown affiliation.
+
+The default traversal is preorder. Use `walk` for inorder or postorder.
+The iterator retains a cursor and a pointer to the conversion state.
+Copies advance independently. A complete traversal takes linear time
+and constant extra space. A step can climb the whole height. A successful
+edit invalidates traversal cursors of that index. `unlink_subtree` resets
+all descendant hooks and the selected hook, taking O(height + removed)
+time. `clear` and destruction reset all hooks in linear time. The client
+then decides whether to destroy, move or relink the records. In an arena
+or vector, keep addresses stable until then. An offset pointer hook can
+select a different pointer family. Sharing a complete index across
+processes needs separate mapping and synchronization guarantees.
+
+=== Let Boost.Graph discover the same positions
+
+When only the shape matters, `perfect_tree` calculates the two child
+positions. The example obtains the direct path and copath as paired steps.
+Keep each pair together when the MLS client later filters on resolution.
+
+The color map belongs to the caller. Each array element starts white.
+Boost's `breadth_first_visit` expands the component from the root. Its
+queue belongs to the caller and may allocate. A range filter reads the
+finished colors and `std::ranges::equal` compares the visible positions
+to the linked records using a member projection. This comparison checks
+in-order correspondence, independently of BFS discovery order.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/mls/linked_mls.cpp[tag=maps,indent=0]
+----
+
+The program prints
+
+....
+include::{examples}/intrusive/examples/mls/linked_mls.expected[]
+....
+
+Both forms of `as_graph` model local directed incidence. The linked form
+uses read-only record pointers as descriptors, so the caller can replace
+dense color indexing with an associative property map. Each returned
+pair of outgoing iterators keeps the descriptors by value. A pair can
+outlive the view that produced it while the underlying tree remains
+alive and unchanged. The graph view has no vertex enumeration. A full
+`breadth_first_search` also requires that enumeration to initialize
+colors. The same distinction applies to DFS visits and full DFS.
+
+=== Preserve edge identity across views
+
+If two independent relationships may connect the same vertices, use
+`linked_graph`. The client binds a span of stable `graph_vertex` records
+and supplies one `graph_edge` record per relationship. A connection puts
+one hook in the source's outgoing list and another in the destination's
+incoming list. On a loop, both lists belong to the same vertex. The total
+degree counts two incidences. The edge count includes that loop once.
+
+[cols="2,2,3",options="header"]
+|===
+|Operation |Cost |Effect on the caller's records
+|`bind` |O(vertices) |Rejects an overlapping binding before claiming any vertex
+|`connect` |O(1) |Adds a stable edge to both lists, in insertion order
+|`disconnect` |O(1) |Removes exactly that edge and makes its two hooks reusable
+|`clear` |O(vertices + edges) |Releases edges and retains the vertex binding
+|`reset` |O(vertices + edges) |Releases all records and invalidates descriptors
+|===
+
+The vertex binding defines a dense local index. A new binding can reuse
+the same numbers for different vertices. The address of an edge is its
+descriptor only during that association. Keep vertex and edge properties
+in the client. Use a predecessor *edge* map to distinguish parallel paths.
+This model supplies bidirectional incidence and vertex enumeration. It
+does not own records or provide the BGL MutableGraph insertion contract.
+
+In the other direction, `for_each_out_edge` accepts a graph whose namespace
+provides `out_edges` and `target`. It forwards the descriptor and destination
+to a fallible callback and stops on the first error. An adjacency list, a
+compressed sparse row graph or a local adjacency source can all provide
+these operations. A list with opaque descriptors needs no integer cast.
+A filtered graph can retain gaps in its original numbering. Count visible
+elements by enumeration and size the map to the descriptor domain.
+
+For directed dependencies with shared descendants, `visit_graph` in
+`graph_walk.hpp` accepts one optional frame per active level including
+the root, an initially white external color map and a callback. Identity
+mode enters a shared vertex once and examines every edge. Occurrence
+mode enters it again on each path. Set separate expansion and edge
+limits because a short DAG can have exponentially many paths.
+
+On entry return false to prune the children. An observer error stops
+the traversal. An edge to an active vertex reports a cycle event and
+then fails. A client retaining the enter and leave path can extract a
+cycle witness. Stack exhaustion returns `insufficient_capacity`. Exceeding
+a work limit returns `overflow`. All active frames are released on exit.
+The emitted prefix and completed colors remain observable. Reset the map
+before restarting. With constant-time maps and incidence, time is linear
+in expansions plus examined edges and the library allocates nothing.

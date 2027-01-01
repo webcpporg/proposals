@@ -1,0 +1,18 @@
+Additional topology checks before binding fixtures
+controls/shared_top.cpp: In function ‘int main()’:
+controls/shared_top.cpp:10:5: error: ‘stream_copy’ was not declared in this scope
+   10 |     stream_copy();
+      |     ^~~~~~~~~~~
+controls/shared_top.cpp:11:5: error: ‘temporary_range’ was not declared in this scope
+   11 |     temporary_range();
+      |     ^~~~~~~~~~~~~~~
+controls/shared_top.cpp:12:5: error: ‘indexed_edges’ was not declared in this scope
+   12 |     indexed_edges();
+      |     ^~~~~~~~~~~~~
+controls/shared_top.cpp:13:5: error: ‘position_limits’ was not declared in this scope
+   13 |     position_limits();
+      |     ^~~~~~~~~~~~~~~
+controls/shared_top.cpp:14:5: error: ‘resume_aliases’ was not declared in this scope
+   14 |     resume_aliases();
+      |     ^~~~~~~~~~~~~~
+exit 1

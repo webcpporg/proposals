@@ -1,0 +1,21 @@
+PRF clients with 13 local helper headers for 6 examples
+TapLeaf 0 252 253 65535 65536, odd versions, TapBranch order, TapTweak, Bitcoin mutation
+BEP 52 read failures 0 10007 32768 65536, bounds, capacity, empty and single-piece files
+MLS blank positions, MS-SMT empty chain, Utreexo and CT ordered pairs
+Python hashlib oracle SHA-256 ccce759e653620b98d03970e7b91837ba0131bcfed79f4d99bf8b2a2c3cc1648
+gcc 14.2.0
+ISOLATED gcc exceptions=on 13/13 example headers compiled separately
+No errors detected.
+PASS gcc exceptions=on 30/30 digest comparisons and client assertions
+ISOLATED gcc exceptions=off 13/13 example headers compiled separately
+No errors detected.
+PASS gcc exceptions=off 30/30 digest comparisons and client assertions
+clang 24.0.0git
+ISOLATED clang exceptions=on 13/13 example headers compiled separately
+No errors detected.
+PASS clang exceptions=on 30/30 digest comparisons and client assertions
+ISOLATED clang exceptions=off 13/13 example headers compiled separately
+No errors detected.
+PASS clang exceptions=off 30/30 digest comparisons and client assertions
+No errors detected.
+PASS gcc ASan UBSan leak detection 30/30 digest comparisons and client assertions

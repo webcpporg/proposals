@@ -1,0 +1,13 @@
+source,revision,symbol,decision,justification,test
+boost/intrusive/set.hpp,1.93.0,make_set::type,make_sparse_tree::type,resolve final arguments before aliasing the specialization,sparse_test.cpp options
+boost/intrusive/options.hpp,1.93.0,key_of_value,reuse directly,project input records without retaining them,sparse_test.cpp rows
+boost/intrusive/pack_options.hpp,1.93.0,pack_options,reuse directly,last occurrence wins and only final arguments are checked,sparse_test.cpp options
+boost/intrusive/bstree_algorithms.hpp,1.93.0,NodeTraits,indexed sparse_aos and sparse_soa,disjoint value and link arrays have no common node pointer and fixed paths forbid rotations,sparse_test.cpp layouts
+boost/intrusive/trivial_value_traits.hpp,1.93.0,to_value_ptr,omit,internal parent commitments are synthesized and have no source record,sparse_test.cpp rows
+boost/intrusive/set.hpp,1.93.0,iterator,read-only nodes and leaves views,mutation must reauthenticate ancestors and physical order is not key order,sparse_test.cpp exhaustive
+sparse.hpp,020541374a5d4e434c80e26a64277cc207949837,basic_sparse_tree::replace,insert_or_assign and erase,explicit erase and path transaction with arbitrary index width,sparse_test.cpp exhaustive
+sparse.hpp,020541374a5d4e434c80e26a64277cc207949837,size and node_count,leaf_count and size,capacity and size count the same materialized units,sparse_test.cpp limits
+sparse.hpp,020541374a5d4e434c80e26a64277cc207949837,sparse_storage_size,sparse_storage_size,checked prefix bound before narrowing,sparse_test.cpp limits
+sparse.hpp,020541374a5d4e434c80e26a64277cc207949837,siblings and make_*_proof,prove and at,same sibling transcript for inclusion and absence and updates,sparse_test.cpp profiles
+sparse.hpp,020541374a5d4e434c80e26a64277cc207949837,verify_*,verify_sparse_inclusion and verify_sparse_absence and verify_sparse_update,no storage needed and no implicit leaf hashing,sparse_test.cpp profiles
+sparse.hpp,020541374a5d4e434c80e26a64277cc207949837,compress_proof and expand_proof,compress_sparse_proof and expand_sparse_proof,strict canonical bitmap with separate wire codec,test/interop/sparse.cpp

@@ -1,0 +1,378 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-frontier]
+== Build a Merkle root as the leaves arrive
+
+Imagine a block arrives one transaction at a time. You need to compare its
+Merkle root to a trusted header. Storing a million transaction IDs costs
+32 million bytes even before you save a single parent. If all you need is
+the root, you can release two siblings as soon as their parent is ready.
+A later combination uses that parent as its input.
+
+Choose `basic_incremental_tree` to keep just the completed roots of an
+ordered prefix. The named options and direct `basic_frontier` binding
+can select the same type. See <<intrusive-tree-questions,the review questions>>
+for the counter, lifetime and layout choices.
+
+A _frontier_ is the boundary between the part already reduced and the part
+yet to arrive. The <<reading-frontier,compact range description>> makes the
+representation precise. Cover the prefix with the fewest complete, aligned
+binary subtrees. Keep one commitment per subtree. Other libraries also use
+the name _frontier_ for incremental trees but may retain different nodes.
+
+=== Watch five leaves arrive
+
+Read each picture from left to right. Brackets mark the roots still in
+memory. Every other node is shown to explain the history. The letters AB
+mean the commitment obtained by combining A and B in that order.
+
+[literal]
+....
+0      []                 Empty
+
+1      [A]                First leaf
+
+2       [AB]              Combine A with B
+        /  \
+       A    B
+
+3       [AB]     [C]      Wait for a sibling of C
+        /  \
+       A    B
+
+4         [ABCD]          Combine C with D, then AB with CD
+          /    \
+        AB      CD
+       /  \    /  \
+      A    B  C    D
+
+5         [ABCD]    [E]   Two complete subtrees
+          /    \
+        AB      CD
+       /  \    /  \
+      A    B  C    D
+....
+
+After the fifth insertion the frontier contains two values. It no longer
+contains B or the sibling of B. Keep a materialized tree if you intend to
+serve arbitrary transaction proofs. See <<intrusive-sequence>> for a reader
+that reconstructs the necessary siblings from stored transaction IDs.
+
+=== Check a Bitcoin block
+
+After adding the <<intrusive-examples,example include path>>, the `<intrusive/examples/bitcoin/frontier.hpp>`
+header provides the Bitcoin construction. The example uses `wi` for
+`webcpp::intrusive` and `btc` for `webcpp::intrusive::examples::bitcoin`.
+The example defines `btc::bitcoin_frontier` by supplying its Bitcoin rules
+to `wi::merkle::frontier`. The storage is still provided by the caller. Choose
+the backend once for the construction. The assertion checks that the
+explicit Boost.Hash2 choice matches the default in this build.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/bitcoin/bitcoin_frontier.cpp[tag=bitcoin-frontier-types,indent=0]
+----
+
+The example uses five small identifiers encoded as raw 32-byte values,
+least significant byte first. A pointer to the transaction member selects
+each TXID. The Bitcoin leaf operation puts the identifier in a commitment
+and starts its mutation flag at false. It performs no digest operation.
+Only the construction can mark equal real siblings. Passing a completed
+Bitcoin commitment with a preselected flag as a transaction is ill-formed.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/bitcoin/bitcoin_frontier.cpp[tag=bitcoin-frontier,indent=0]
+----
+
+The slots belong to the application. A 32-level table can process up to
+4,294,967,295 leaves. Three levels suffice for this input. If any operation
+fails, inspect the error before accessing the result. This small command
+line program returns status 1 on failure and status 2 for a mutated tree.
+A block verifier also checks the 32 raw root bytes against the trusted
+header and validates the rest of the block separately.
+
+Inspect the current prefix without touching the digest provider.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/bitcoin/bitcoin_frontier.cpp[tag=bitcoin-frontier-peaks,indent=0]
+----
+
+For an entire batch, `compute_root` starts over. The result of the earlier
+query is an independent value and remains usable for comparison.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/bitcoin/bitcoin_frontier.cpp[tag=bitcoin-frontier-batch,indent=0]
+----
+
+.Output of bitcoin_frontier.cpp
+[listing]
+----
+include::{examples}/intrusive/examples/bitcoin/bitcoin_frontier.expected[]
+----
+
+=== Ask for roots or for one root
+
+`roots()` borrows the same sequence as iterating the frontier directly.
+For five leaves both yield ABCD followed by E. `root()` answers a different
+question. What would the root be if the block ended here? Bitcoin duplicates
+the unmatched rightmost commitment at each necessary level. Here H takes
+the full SHA-256 digest twice over the ordered pair, with the second
+round applied to the 32-byte result of the first.
+
+[literal]
+....
+EE   = H(E, E)
+EEEE = H(EE, EE)
+ROOT = H(ABCD, EEEE)
+
+Stored before the query     [ABCD, E]
+Stored after the query      [ABCD, E]
+After appending F           [ABCD, EF]
+....
+
+The three closing steps are temporary. Keeping EE in the table
+would lose the opportunity to pair E with F. Equal siblings in a real pair
+set the mutation flag. Artificial duplication preserves the existing flag.
+The five-leaf test counts three real combinations during assignment, three
+more during a root query and none during a traversal. That is six SHA-256
+calls in each computation phase. Querying the root again repeats the closing
+work. A consumer that needs the same final answer often can retain it.
+
+=== Find a subtree using the count
+
+Every complete subtree has a power-of-two number of leaves. Thirteen
+leaves split into eight, four and one, written in binary as 1101.
+The rightmost bit corresponds to level zero.
+
+[literal]
+....
+13 = 1101 (binary) = 8 + 4 + 1
+
+Physical slots                   Logical order
+level 3  ABCDEFGH   bit 1         [ABCDEFGH, IJKL, M]
+level 2  IJKL       bit 1
+level 1  empty      bit 0
+level 0  M          bit 1
+....
+
+`popcount` counts the three set bits. This gives `size()` and the number
+of elements a traversal will visit. `bit_width` counts four positions up
+to and including the highest bit. That gives the minimum number of slots.
+`countr_one` counts consecutive ones from the right, here just one.
+Appending N therefore performs one carry, combining M and N at level zero
+and installing MN in the free slot at level one.
+
+With eight slots the size is three, `capacity()` and `max_size()` are
+eight, `leaf_count()` is thirteen and `leaf_capacity()` is 255. The limit
+is two raised to the usable level count, minus one. If the table is wider
+than the counter, its remaining slots stay untouched. With no slots the
+frontier is both empty and full.
+
+=== Select the reduction and its inputs
+
+The first argument of `frontier` is the stored value. The option
+`frontier_traits` selects the rules and `boost::intrusive::size_type`
+selects the unsigned count. Distinct option names commute. Repeating one
+uses its last setting. `make_frontier` exposes the resolved type, a single
+`basic_frontier`. An unconfigured frontier needs explicit callbacks.
+Changing a configured reduction requires a new binding. The bytes of a
+digest carry no information about which protocol produced it.
+
+The reduced spelling `merkle::frontier` deduces the value type from its
+rules. `frontier_reduction` checks the ordered parent operation.
+`root_reduction` adds the empty and unmatched-child cases for a single
+root. A parent receives the height of its children, the earlier subtree
+and the later subtree. A rule with a distinct `leaf_type` requires
+conversion through its leaf operation. Plain rules can accumulate values
+directly. A stateful instance can keep provider context or counters.
+Its reduction semantics must stay constant across calls. Pass that instance
+after the storage argument. `traits()` gives read-only access.
+
+[cols="1,3,2",options="header"]
+|===
+|Operation |Effect on state |Result
+|`append` |Publish one carry only when all combinations succeed |Success or error
+|`append_range` |Extend with the successful prefix of the input |Success or first error
+|`assign_range` |Clear first and accept replacement leaves up to the first error |Success or first error
+|`roots` |Borrow complete subtrees from left to right |Read-only view
+|`root` |Close a copy of the right edge |Commitment or error
+|`compute_root` |Assign, then close if assignment succeeds |Commitment or error
+|===
+
+Assignment consumes *leaves*. Iteration yields *roots*. Never pass a
+range that aliases the destination slots. The range operations accept
+a range or an iterator and sentinel followed by an optional projection.
+`append`, `append_range`, `assign_range` and `root` on a configured
+container delegate to free functions of the same names with the container
+first. `compute_root` is a free function, taking the input before the
+state. Use <<intrusive-algorithms>> to supply a different physical layout.
+
+An exhausted counter reports `overflow`. Insufficient physical slots
+report `insufficient_capacity`. Both checks precede a configured
+leaf conversion. A projection or construction of a commitment argument
+for an explicit callback may already have consumed the input. A missing
+required peak reports `invalid_state`. Hash errors keep their original
+category and value. A failing single append preserves the count and slots.
+Side effects of a client projection or provider are outside this guarantee.
+
+=== Iterate without exposing write access
+
+`begin` locates the highest occupied bit. Each increment checks the next lower bit
+first. Across a gap it masks out the current and higher bits and selects the highest bit left. Decrementing
+the end cursor selects the lowest occupied bit. Other decrements find
+the lowest bit strictly above the current one. The sentinel uses a distinct
+level, so level zero is an ordinary element. Bit operations take constant
+time for the supported fixed widths. A traversal takes work proportional
+to the number of live roots. The sequence supports multiple passes,
+reverse traversal, filters and projections. A slot table with holes
+cannot provide contiguous references to that logical sequence.
+
+The iterator and const iterator both yield a const reference. Use `front`
+and `back` only on nonempty prefixes. `roots()` constructs a reference
+view in constant time, with no copies, allocation or hashing. Acquire it
+from an lvalue and keep the binding and slots alive. The container is not
+a borrowed range. Reacquire cursors after a successful append or a clear.
+An unsuccessful single append and a root query preserve them. Keep exclusive
+access to the slots throughout the binding. Binding clears the usable
+prefix, and `clear()` ends those lifetimes. Remaining objects are destroyed
+by the owner of the optionals. Copy, move and swap are unavailable.
+
+=== Budget a stream
+
+`required_levels` is a constant expression for a constant count. An
+optional slot tracks lifetime even for a type with no default constructor.
+The following storage sizes in bytes use the measured array element sizes
+on Linux x86-64 with GCC 14.2 and on WASM32 with WASI SDK Clang and Emscripten. A Bitcoin
+slot takes 34 bytes, including the mutation flag. The other three examples
+use 33 bytes. The entries are exact products of these sizes and the required
+levels. Large limits describe representability, without constructing the
+corresponding data sets.
+
+[cols="2,1,1,1",options="header"]
+|===
+|Leaves |Levels |Bitcoin slots |Other slots
+|1 |1 |34 |33
+|2 |2 |68 |66
+|3 |2 |68 |66
+|4 |3 |102 |99
+|10 |4 |136 |132
+|100 |7 |238 |231
+|1,000 |10 |340 |330
+|10,000 |14 |476 |462
+|100,000 |17 |578 |561
+|1,000,000 |20 |680 |660
+|1,000,000,000 |30 |1020 |990
+|UINT32_MAX |32 |1088 |1056
+|UINT64_MAX |64 |2176 |2112
+|===
+
+[cols="2,1,1,1,1",options="header"]
+|===
+|Target and count |Binding |Iterator |Bitcoin result |Other result
+|Linux x86-64, 64 bits |24 |24 |48 |40
+|WASIp2, WASIp3 and Emscripten, 32 bits |12 |12 |40 |36
+|WASIp2, WASIp3 and Emscripten, 64 bits |16 |24 |40 |36
+|===
+
+Add the binding to the slot budget. A million Bitcoin leaves need 704
+bytes on the native build, or 692 on WASM32 with its default count.
+The projected inputs, results and provider state are separate. In the
+measured builds the SHA-256 hasher occupied 136 bytes and the SHA-512/256
+hasher occupied 232. These are object sizes. Call frames, spills, inlining
+and lifetime overlap determine peak stack usage. WebAssembly linear memory
+also holds the runtime, program and other objects. Its reservation is a
+separate resource.
+
+Appending n leaves from empty performs exactly n minus popcount(n)
+structural combinations. A single append may carry across every occupied
+level. Root evaluation walks at most the counter width. The Bitcoin and
+log closures require at most logarithmically many hashes. The BitTorrent
+rules rebuild each requested empty subtree from zero, so closing a long
+run of missing levels can require quadratically many hashes in the height.
+This choice avoids maintaining a persistent table of empty hashes.
+
+=== Try three different constructions
+
+The composition example combines three namespaces, `torrent`, `ct` and `utreexo`.
+The corresponding namespaces define how to combine values and close a stream.
+Each example has its own `frontier.hpp`. The example gives the namespaces short
+local names to make each choice visible at the call site.
+
+Each `basic_` construction accepts a provider. The shared `support::hash_provider`
+takes a digest tag and a WebCPP.Hash backend. A mismatched algorithm is
+rejected even when both digests have 32 bytes. The structural headers
+use the `/webcpp/intrusive//intrusive` target alone. Digest examples explicitly add
+`/webcpp/hash//hash`. If you choose a backend with an additional
+link target, add it to your application too.
+`backend_has_v` checks capability at compile time. The linker still needs
+the selected implementation. Custom providers take a temporary
+`webcpp::hash::byte_pieces` and must finish reading it before returning.
+
+==== BitTorrent v2
+
+Read at most 16 KiB per block. Send full blocks except for the last one.
+The one remaining byte here is hashed as one byte. The absent fourth
+block contributes a zero digest. A real block filled with zero bytes would
+have its own SHA-256 digest. An empty file omits the root. Asking for one
+signals `invalid_parameters`.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/composition/merkle_profiles.cpp[tag=bittorrent-frontier,indent=0]
+----
+
+==== Certificate Transparency
+
+The `rfc9162` rules prefix each serialized entry with a zero byte and
+each ordered pair with a one byte. A lone subtree is promoted unchanged.
+The empty log commits to the hash of the empty byte string.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/composition/merkle_profiles.cpp[tag=log-frontier,indent=0]
+----
+
+==== Utreexo
+
+The insertion state consists of the historical count and the ordered
+roots. Here the first two leaves combine with SHA-512/256, leaving the
+third on its own. The fixture uses SHA-256 to prepare each leaf. No
+single-root conversion exists. For deletions and promoted positions use
+the stump and witnesses in <<intrusive-forest>>.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/composition/merkle_profiles.cpp[tag=utreexo-frontier,indent=0]
+----
+
+.Output of merkle_profiles.cpp
+[listing]
+----
+include::{examples}/intrusive/examples/composition/merkle_profiles.expected[]
+----
+
+=== Decide which data to retain
+
+[cols="2,2,3",options="header"]
+|===
+|Need |Merkle type |Data the application keeps
+|Continue an ordered stream |`frontier` |One optional commitment per addressable height
+|Recompute changed paths |`tree` and `tree_view` |Dense materialized nodes and validity
+|Retain every append |`forest` |An append-only Merkle mountain range in postorder
+|Authenticate a key or absence |`sparse_tree` |Populated prefixes and explicit empty rules
+|Commit asset sums |`sparse_tree` with sum-bearing values |Checked parent and empty operations. A separate `sum_sparse_tree` is deferred.
+|Read an inclusion path |`proof_view` |A caller-owned array of sibling commitments. No owning `proof` here.
+|Verify multiple targets |`multiproof_view` |Claims, context and positioned helpers. An owning `multiproof` is outside this library.
+|===
+
+Structural aliases live in `merkle/structures.hpp`. The construction alias
+lives in `merkle/frontier.hpp`. A root is a commitment returned by a
+computation. Comparing that value with an independent trusted anchor is a
+separate responsibility.

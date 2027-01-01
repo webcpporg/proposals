@@ -1,0 +1,4 @@
+test/snapshot_test.cpp(34): test '!nested_leaf&&nested_leaf.error()==wi::error::invalid_state' failed in function '{anonymous}::nested_mutation()::<lambda(unsigned int, unsigned int)>'
+test/snapshot_test.cpp(34): test '!nested_leaf&&nested_leaf.error()==wi::error::invalid_state' failed in function '{anonymous}::nested_mutation()::<lambda(unsigned int, unsigned int)>'
+test/snapshot_test.cpp(41): test 'tree_index.size() == 4u' ('6' == '4') failed in function 'void {anonymous}::nested_mutation()'
+3 errors detected.

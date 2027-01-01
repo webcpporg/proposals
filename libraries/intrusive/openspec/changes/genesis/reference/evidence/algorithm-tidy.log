@@ -1,0 +1,44 @@
+PASS test/merkle_structures
+1855 warnings generated.
+Suppressed 1861 warnings (1855 in non-user code, 6 NOLINT).
+Use -header-filter=.* or leave it as default to display errors from all non-system headers. Use -system-headers to display errors from system headers as well.
+PASS test/merkle_structures
+1855 warnings generated.
+Suppressed 1861 warnings (1855 in non-user code, 6 NOLINT).
+Use -header-filter=.* or leave it as default to display errors from all non-system headers. Use -system-headers to display errors from system headers as well.
+PASS test/frontier_container
+1886 warnings generated.
+Suppressed 1888 warnings (1886 in non-user code, 2 NOLINT).
+Use -header-filter=.* or leave it as default to display errors from all non-system headers. Use -system-headers to display errors from system headers as well.
+PASS test/frontier_allocation
+1820 warnings generated.
+Suppressed 1822 warnings (1820 in non-user code, 2 NOLINT).
+Use -header-filter=.* or leave it as default to display errors from all non-system headers. Use -system-headers to display errors from system headers as well.
+PASS test/algorithm_frontier
+1613 warnings generated.
+Suppressed 1615 warnings (1613 in non-user code, 2 NOLINT).
+Use -header-filter=.* or leave it as default to display errors from all non-system headers. Use -system-headers to display errors from system headers as well.
+PASS test/merkle_profiles
+1912 warnings generated.
+Suppressed 1915 warnings (1912 in non-user code, 3 NOLINT).
+Use -header-filter=.* or leave it as default to display errors from all non-system headers. Use -system-headers to display errors from system headers as well.
+PASS example/bitcoin_frontier
+1858 warnings generated.
+Suppressed 1861 warnings (1858 in non-user code, 3 NOLINT).
+Use -header-filter=.* or leave it as default to display errors from all non-system headers. Use -system-headers to display errors from system headers as well.
+PASS example/merkle_profiles
+1858 warnings generated.
+Suppressed 1861 warnings (1858 in non-user code, 3 NOLINT).
+Use -header-filter=.* or leave it as default to display errors from all non-system headers. Use -system-headers to display errors from system headers as well.
+PASS test/umbrella_test
+3668 warnings generated.
+Suppressed 3670 warnings (3668 in non-user code, 2 NOLINT).
+Use -header-filter=.* or leave it as default to display errors from all non-system headers. Use -system-headers to display errors from system headers as well.
+PASS test/algorithm_views
+3279 warnings generated.
+Suppressed 3281 warnings (3279 in non-user code, 2 NOLINT).
+Use -header-filter=.* or leave it as default to display errors from all non-system headers. Use -system-headers to display errors from system headers as well.
+PASS example/external_frontier
+1790 warnings generated.
+Suppressed 1793 warnings (1790 in non-user code, 3 NOLINT).
+Use -header-filter=.* or leave it as default to display errors from all non-system headers. Use -system-headers to display errors from system headers as well.

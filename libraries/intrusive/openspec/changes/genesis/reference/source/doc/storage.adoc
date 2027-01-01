@@ -1,0 +1,132 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-storage]
+== Choose storage and manage failure
+
+[cols="2,2,3",options="header"]
+|===
+|Question |Representation |Cost and lifetime
+|How do I stream ordered hashes?
+|`frontier`
+|One optional commitment per possible occupied level. An append takes one
+carry per trailing one bit, amortized constant on an insertion stream.
+|How do I locate a sibling without an edge table?
+|`perfect_tree`
+|One extent. Parent and sibling lookups take constant work.
+|How do I retain every commitment for a file?
+|`dense_tree`
+|Twice the enclosing power of two minus one slots. Root lookup is constant.
+|How do I address a sparse key?
+|`sparse_tree`
+|An external table, a bounded path and one slot per materialized prefix.
+|How do I attach an existing record?
+|`linked_tree`
+|A compatible live hook per simultaneous membership.
+|How do I share historical branches?
+|`snapshot_pool`
+|One fresh path per replacement. Retain the roots of all live versions.
+|How do I enumerate an external tree?
+|`fold_hashes`
+|One frame per active node and one comparison per ancestor when checking a new edge.
+|How do I wait for a missing record?
+|`depth_first_cursor`
+|One external frame per active occurrence. The application retrieves the record.
+|===
+
+=== Logical and physical positions
+
+Consider three real BitTorrent blocks. A fourth, virtual block fills the
+rightmost position. Supply the profile's zero digest there. A real block
+of zero bytes instead contributes its SHA-256 digest.
+
+....
+                     3                    in-order root
+                  /     \
+                 1       5
+                / \     / \
+               0   2   4   6              position 6 is virtual
+
+in-order slots    0 1 2 3 4 5 6
+heap positions    3 1 5 0 2 4 6
+....
+
+Call `dense_storage_size` before allocating and `dense_tree::bind` on a fresh
+table. Choose <<intrusive-tree-columns,records or columns>> independently of the
+position order. Logical size is six and physical capacity is seven. Shape membership,
+logical membership and a successful commitment lookup are separate questions.
+A view borrows records and observes mutations. Replacing the first two leaves
+dirties positions 1 and 3. A call to `recompute_dirty` hashes each once.
+Failure leaves the root unreadable. A retry reuses any child completed before
+the failure. Use a separate candidate buffer or the snapshot pool to keep
+the previous root readable throughout a change.
+
+Use `hash_cache` for an independently indexed cache. Its caller selects the
+physical slot. Change the stamp when the tree identity, hash version, layout,
+logical extent, snapshot or external context changes. A dirty record may
+still hold a digest. A lookup only yields a pointer for a matching clean
+record. A zero digest can be a valid hit. A stale slot cannot be reused
+without explicit replacement.
+
+=== Ownership, reentry and invalidation
+
+Use a single writer. A callback may inspect stable data. It must preserve
+the active index, input sequence and scratch storage throughout an operation.
+Disjoint scratch and output buffers avoid writing into future reads.
+Unless a particular operation permits reentry, callbacks must not start
+another mutation of that structure. Synchronize readers and writers
+externally. Keep records alive at stable addresses until detached.
+Rebinding an arena, relocating a span's source or ending its lifetime
+invalidates borrowed handles. Resetting a slot ends the contained value's
+lifetime. A copied view has the same obligations.
+
+The two models below make different placement decisions for asset records.
+Both preserve non-default-constructible commitments through optional storage.
+
+[cols="1,3",options="header"]
+|===
+|Storage |Use
+|Interleaved slots |Keep links and their commitment in one allocation owned by the application.
+|Separate arrays |Traverse the small link column independently of the commitment column.
+|===
+
+The sparse algorithms reserve the maximum index for absence. A 16-bit index
+therefore addresses slots 0 through 65534. The same count can exceed the
+addressable bytes of a 32-bit target with a wider slot. Check both the slot
+bound and the application's byte budget before creating arrays.
+
+=== Ordered partial reads
+
+An ordinal lookup returns a child, successful exhaustion or a structural
+error. For a partial tree a missing record can suspend the cursor. Supply
+the record through the same source and acknowledge its parent, ordinal
+and version. A mismatched reply leaves the request pending. A changed version
+terminates the traversal. Pruning still sends exit. Cancellation inside a
+callback keeps the current reference live until the callback returns.
+
+The compressed radix index keeps full bounded labels in external slots and
+tests only discriminating segments. The lengths are explicit. Leading zeros
+and internal terminals are meaningful. The binary index reads the most
+significant bit first. Its layout is independent of the low-bit-first asset
+proof profile. Compressing an index path does not authorize skipping a
+hash required by a protocol.
+
+=== Verification and measurements
+
+Trust the commitment and its context separately from the proof.
+An affirmative result authenticates the supplied statement. A negative
+result means a well-formed mismatch. Structural errors and backend failures
+are returned as error codes. Always check a result before dereferencing it,
+including in builds with exceptions disabled.
+
+Build the test and example directories with B2 and inspect the lane XML
+with the superproject reporter. Run each benchmark in correctness mode
+before passing `--measure`. The sequence benchmark compares row reduction
+and borrowed peaks. Its memory column counts explicit work buffers and
+handles. The graph benchmark separates records from the queue and color
+map. The sparse benchmark varies index width and checks the commitment
+before timing. Run them on the same hardware and build flags before using
+timing differences to select a representation.

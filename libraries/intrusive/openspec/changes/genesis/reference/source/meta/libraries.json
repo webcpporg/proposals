@@ -1,0 +1,10 @@
+{
+    "key": "intrusive",
+    "name": "intrusive",
+    "authors": ["WebCpp.org"],
+    "description": "Caller-owned nodes, authenticated trees, forests and proof algorithms.",
+    "category": ["Containers"],
+    "maintainers": ["WebCpp.org"],
+    "cxxstd": "23",
+    "port-of": null
+}

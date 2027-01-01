@@ -1,0 +1,22 @@
+GCC 14.2, C++23 -O0 -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie
+ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1
+cursor_test
+No errors detected.
+dense_test
+No errors detected.
+sparse_test
+No errors detected.
+snapshot_test
+No errors detected.
+properties_test
+No errors detected.
+forest_test
+No errors detected.
+multiproof
+No errors detected.
+graph_paths_test
+No errors detected.
+graph_dag_test
+No errors detected.
+linked_test
+No errors detected.

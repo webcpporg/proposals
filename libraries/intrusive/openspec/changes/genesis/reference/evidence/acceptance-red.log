@@ -1,0 +1,14 @@
+python3 -B controls/acceptance_test.py
+Traceback (most recent call last):
+  File "controls/acceptance_test.py", line 11, in <module>
+    import acceptance_review as audit
+ModuleNotFoundError: No module named 'acceptance_review'
+
+Before checking the compiler transcript, delegation pairs and lane toolset
+python3 -B controls/acceptance_test.py
+FAIL: test_clang_evidence (__main__.AcceptanceTests.test_clang_evidence)
+FAIL: test_each_delegation_once (__main__.AcceptanceTests.test_each_delegation_once)
+FAIL: test_reject_toolset_substitution (__main__.AcceptanceTests.test_reject_toolset_substitution)
+Each of these three cases expected a rejection that the first checker omitted.
+At that point the borrowed log still described an earlier test file. The
+source digest check separately rejected it. The final run uses a new build.

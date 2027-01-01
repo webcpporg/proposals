@@ -1,0 +1,22 @@
+test/algorithm_views.cpp:169:40: error: static assertion failed
+  169 | static_assert(can_walk<local_edges> && !can_walk<no_increment>);
+      |                                        ^~~~~~~~~~~~~~~~~~~~~~~
+test/algorithm_views.cpp:172:15: error: static assertion failed
+  172 | static_assert(!wi::child_lookup<unsafe_lookup, unsigned>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+test/algorithm_views.cpp:184:15: error: static assertion failed
+  184 | static_assert(!can_fold<bad_action, reduce_value, action>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+test/algorithm_views.cpp:185:15: error: static assertion failed
+  185 | static_assert(!can_fold<action, bad_action, action>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+test/algorithm_views.cpp:186:15: error: static assertion failed
+  186 | static_assert(!can_fold<action, reduce_value, bad_action>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+test/algorithm_views.cpp:162:35: error: ‘std::pair<{anonymous}::fixed_edge, {anonymous}::fixed_edge> {anonymous}::out_edges(unsigned int, const no_increment&)’ declared ‘static’ but never defined [-Werror=unused-function]
+  162 | std::pair<fixed_edge, fixed_edge> out_edges(unsigned, no_increment const&);
+      |                                   ^~~~~~~~~
+test/algorithm_views.cpp:163:10: error: ‘unsigned int {anonymous}::target(unsigned int, const no_increment&)’ declared ‘static’ but never defined [-Werror=unused-function]
+  163 | unsigned target(unsigned, no_increment const&);
+      |          ^~~~~~
+cc1plus: all warnings being treated as errors

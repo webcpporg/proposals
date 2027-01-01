@@ -1,0 +1,11 @@
+mode,protocol,original_exit,changed_exit,diagnostic
+on,BTC,0,1,Rejected block row 1
+on,BT2,0,1,Rejected file row 1
+on,MLS,0,1,case 0 failed in root
+on,Utreexo,0,1,case 0 failed
+on,MS-SMT,0,1,run_case(table)
+off,BTC,0,1,Rejected block row 1
+off,BT2,0,1,Rejected file row 1
+off,MLS,0,1,case 0 failed in root
+off,Utreexo,0,1,case 0 failed
+off,MS-SMT,0,1,run_case(table)

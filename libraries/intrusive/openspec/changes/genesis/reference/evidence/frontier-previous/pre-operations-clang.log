@@ -1,0 +1,264 @@
+Intel syntax, instruction addresses in each linked shared object.
+Lines are aligned by ordinal only. Targets remain numeric.
+
+leaf   alias (left)    direct (right)
+02540  movups xmm0,XMMWORD PTR [rdi]                    | 013d0  movups xmm0,XMMWORD PTR [rdi]
+02543  movups xmm1,XMMWORD PTR [rdi+0x10]               | 013d3  movups xmm1,XMMWORD PTR [rdi+0x10]
+02547  movups XMMWORD PTR [rsi+0x10],xmm1               | 013d7  movups XMMWORD PTR [rsi+0x10],xmm1
+0254b  movups XMMWORD PTR [rsi],xmm0                    | 013db  movups XMMWORD PTR [rsi],xmm0
+0254e  mov    BYTE PTR [rsi+0x20],0x0                   | 013de  mov    BYTE PTR [rsi+0x20],0x0
+02552  mov    al,0x1                                    | 013e2  mov    al,0x1
+02554  ret                                              | 013e4  ret
+
+reduce   alias (left)    member (right)
+02270  push   rbp                                       | 02270  push   rbp
+02271  push   r15                                       | 02271  push   r15
+02273  push   r14                                       | 02273  push   r14
+02275  push   r13                                       | 02275  push   r13
+02277  push   r12                                       | 02277  push   r12
+02279  push   rbx                                       | 02279  push   rbx
+0227a  sub    rsp,0x308                                 | 0227a  sub    rsp,0x308
+02281  mov    rbx,rdx                                   | 02281  mov    rbx,rdx
+02284  lea    r14,[rsp+0x2f0]                           | 02284  lea    r14,[rsp+0x2f0]
+0228c  lea    rax,[rsp+0x48]                            | 0228c  lea    rax,[rsp+0x48]
+02291  mov    QWORD PTR [rsp+0x2f0],rax                 | 02291  mov    QWORD PTR [rsp+0x2f0],rax
+02299  mov    QWORD PTR [rsp+0x2f8],0x14                | 02299  mov    QWORD PTR [rsp+0x2f8],0x14
+022a5  mov    BYTE PTR [rsp+0x69],0x0                   | 022a5  mov    BYTE PTR [rsp+0x69],0x0
+022aa  mov    BYTE PTR [rsp+0x8b],0x0                   | 022aa  mov    BYTE PTR [rsp+0x8b],0x0
+022b2  mov    BYTE PTR [rsp+0xad],0x0                   | 022b2  mov    BYTE PTR [rsp+0xad],0x0
+022ba  mov    BYTE PTR [rsp+0xcf],0x0                   | 022ba  mov    BYTE PTR [rsp+0xcf],0x0
+022c2  mov    BYTE PTR [rsp+0xf1],0x0                   | 022c2  mov    BYTE PTR [rsp+0xf1],0x0
+022ca  mov    BYTE PTR [rsp+0x113],0x0                  | 022ca  mov    BYTE PTR [rsp+0x113],0x0
+022d2  mov    BYTE PTR [rsp+0x135],0x0                  | 022d2  mov    BYTE PTR [rsp+0x135],0x0
+022da  mov    BYTE PTR [rsp+0x157],0x0                  | 022da  mov    BYTE PTR [rsp+0x157],0x0
+022e2  mov    BYTE PTR [rsp+0x179],0x0                  | 022e2  mov    BYTE PTR [rsp+0x179],0x0
+022ea  mov    BYTE PTR [rsp+0x19b],0x0                  | 022ea  mov    BYTE PTR [rsp+0x19b],0x0
+022f2  mov    BYTE PTR [rsp+0x1bd],0x0                  | 022f2  mov    BYTE PTR [rsp+0x1bd],0x0
+022fa  mov    BYTE PTR [rsp+0x1df],0x0                  | 022fa  mov    BYTE PTR [rsp+0x1df],0x0
+02302  mov    BYTE PTR [rsp+0x201],0x0                  | 02302  mov    BYTE PTR [rsp+0x201],0x0
+0230a  mov    BYTE PTR [rsp+0x223],0x0                  | 0230a  mov    BYTE PTR [rsp+0x223],0x0
+02312  mov    BYTE PTR [rsp+0x245],0x0                  | 02312  mov    BYTE PTR [rsp+0x245],0x0
+0231a  mov    BYTE PTR [rsp+0x267],0x0                  | 0231a  mov    BYTE PTR [rsp+0x267],0x0
+02322  mov    BYTE PTR [rsp+0x289],0x0                  | 02322  mov    BYTE PTR [rsp+0x289],0x0
+0232a  mov    BYTE PTR [rsp+0x2ab],0x0                  | 0232a  mov    BYTE PTR [rsp+0x2ab],0x0
+02332  mov    BYTE PTR [rsp+0x2cd],0x0                  | 02332  mov    BYTE PTR [rsp+0x2cd],0x0
+0233a  mov    BYTE PTR [rsp+0x2ef],0x0                  | 0233a  mov    BYTE PTR [rsp+0x2ef],0x0
+02342  mov    BYTE PTR [rsp+0x69],0x0                   | 02342  mov    BYTE PTR [rsp+0x69],0x0
+02347  mov    BYTE PTR [rsp+0x8b],0x0                   | 02347  mov    BYTE PTR [rsp+0x8b],0x0
+0234f  mov    QWORD PTR [rsp+0x300],0x0                 | 0234f  mov    QWORD PTR [rsp+0x300],0x0
+0235b  test   rsi,rsi                                   | 0235b  test   rsi,rsi
+0235e  je     23a6                                      | 0235e  je     23a6
+02360  mov    r15,rsi                                   | 02360  mov    r15,rsi
+02363  mov    r12,rdi                                   | 02363  mov    r12,rdi
+02366  shl    r15,0x5                                   | 02366  shl    r15,0x5
+0236a  lea    r13,[rsp+0x18]                            | 0236a  lea    r13,[rsp+0x18]
+0236f  mov    rbp,rsp                                   | 0236f  mov    rbp,rsp
+02372  data16 data16 data16 data16 cs nop WORD PTR [rax+rax*1+0x0] | 02372  data16 data16 data16 data16 cs nop WORD PTR [rax+rax*1+0x0]
+02380  mov    QWORD PTR [rsp],r14                       | 02380  mov    QWORD PTR [rsp],r14
+02384  mov    rdi,r13                                   | 02384  mov    rdi,r13
+02387  mov    rsi,r14                                   | 02387  mov    rsi,r14
+0238a  mov    rdx,r12                                   | 0238a  mov    rdx,r12
+0238d  mov    rcx,rbp                                   | 0238d  mov    rcx,rbp
+02390  call   37b0                                      | 02390  call   37b0
+02395  cmp    BYTE PTR [rsp+0x30],0x1                   | 02395  cmp    BYTE PTR [rsp+0x30],0x1
+0239a  jne    23f2                                      | 0239a  jne    23f2
+0239c  add    r12,0x20                                  | 0239c  add    r12,0x20
+023a0  add    r15,0xffffffffffffffe0                    | 023a0  add    r15,0xffffffffffffffe0
+023a4  jne    2380                                      | 023a4  jne    2380
+023a6  mov    QWORD PTR [rsp],r14                       | 023a6  mov    QWORD PTR [rsp],r14
+023aa  mov    QWORD PTR [rsp+0x10],r14                  | 023aa  mov    QWORD PTR [rsp+0x10],r14
+023af  mov    QWORD PTR [rsp+0x8],r14                   | 023af  mov    QWORD PTR [rsp+0x8],r14
+023b4  lea    rdi,[rsp+0x18]                            | 023b4  lea    rdi,[rsp+0x18]
+023b9  mov    rdx,rsp                                   | 023b9  mov    rdx,rsp
+023bc  lea    rcx,[rsp+0x10]                            | 023bc  lea    rcx,[rsp+0x10]
+023c1  lea    r8,[rsp+0x8]                              | 023c1  lea    r8,[rsp+0x8]
+023c6  mov    rsi,r14                                   | 023c6  mov    rsi,r14
+023c9  call   70a0                                      | 023c9  call   70a0
+023ce  cmp    BYTE PTR [rsp+0x40],0x1                   | 023ce  cmp    BYTE PTR [rsp+0x40],0x1
+023d3  jne    23f2                                      | 023d3  jne    23f2
+023d5  movzx  eax,BYTE PTR [rsp+0x38]                   | 023d5  movzx  eax,BYTE PTR [rsp+0x38]
+023da  movups xmm0,XMMWORD PTR [rsp+0x18]               | 023da  movups xmm0,XMMWORD PTR [rsp+0x18]
+023df  movups xmm1,XMMWORD PTR [rsp+0x28]               | 023df  movups xmm1,XMMWORD PTR [rsp+0x28]
+023e4  movups XMMWORD PTR [rbx+0x10],xmm1               | 023e4  movups XMMWORD PTR [rbx+0x10],xmm1
+023e8  movups XMMWORD PTR [rbx],xmm0                    | 023e8  movups XMMWORD PTR [rbx],xmm0
+023eb  mov    BYTE PTR [rbx+0x20],al                    | 023eb  mov    BYTE PTR [rbx+0x20],al
+023ee  mov    al,0x1                                    | 023ee  mov    al,0x1
+023f0  jmp    23f4                                      | 023f0  jmp    23f4
+023f2  xor    eax,eax                                   | 023f2  xor    eax,eax
+023f4  add    rsp,0x308                                 | 023f4  add    rsp,0x308
+023fb  pop    rbx                                       | 023fb  pop    rbx
+023fc  pop    r12                                       | 023fc  pop    r12
+023fe  pop    r13                                       | 023fe  pop    r13
+02400  pop    r14                                       | 02400  pop    r14
+02402  pop    r15                                       | 02402  pop    r15
+02404  pop    rbp                                       | 02404  pop    rbp
+02405  ret                                              | 02405  ret
+
+walk   alias (left)    member (right)
+02610  mov    rax,rdi                                   | 02610  mov    rax,rdi
+02613  mov    rdx,QWORD PTR [rip+0x8d46]                | 02613  mov    rdx,QWORD PTR [rip+0x8d46]
+0261a  test   rdx,rdx                                   | 0261a  test   rdx,rdx
+0261d  je     2680                                      | 0261d  je     2680
+0261f  mov    rsi,QWORD PTR [rip+0x8d2a]                | 0261f  mov    rsi,QWORD PTR [rip+0x8d2a]
+02626  bsr    rcx,rdx                                   | 02626  bsr    rcx,rdx
+0262a  jmp    2671                                      | 0262a  jmp    2671
+0262c  nop    DWORD PTR [rax+0x0]                       | 0262c  nop    DWORD PTR [rax+0x0]
+02630  mov    r8,0xffffffffffffffff                     | 02630  mov    r8,0xffffffffffffffff
+02637  shl    r8,cl                                     | 02637  shl    r8,cl
+0263a  not    r8                                        | 0263a  not    r8
+0263d  and    r8,rdx                                    | 0263d  and    r8,rdx
+02640  mov    edi,0x7f                                  | 02640  mov    edi,0x7f
+02645  bsr    rdi,r8                                    | 02645  bsr    rdi,r8
+02649  xor    edi,0xffffffc0                            | 02649  xor    edi,0xffffffc0
+0264c  add    edi,0x40                                  | 0264c  add    edi,0x40
+0264f  mov    ecx,ecx                                   | 0264f  mov    ecx,ecx
+02651  mov    r8,rcx                                    | 02651  mov    r8,rcx
+02654  shl    r8,0x5                                    | 02654  shl    r8,0x5
+02658  lea    rcx,[r8+rcx*2]                            | 02658  lea    rcx,[r8+rcx*2]
+0265c  mov    r8,rax                                    | 0265c  mov    r8,rax
+0265f  rol    r8,0x7                                    | 0265f  rol    r8,0x7
+02663  movzx  eax,BYTE PTR [rsi+rcx*1]                  | 02663  movzx  eax,BYTE PTR [rsi+rcx*1]
+02667  xor    rax,r8                                    | 02667  xor    rax,r8
+0266a  mov    ecx,edi                                   | 0266a  mov    ecx,edi
+0266c  cmp    edi,0xffffffff                            | 0266c  cmp    edi,0xffffffff
+0266f  je     2680                                      | 0266f  je     2680
+02671  test   ecx,ecx                                   | 02671  test   ecx,ecx
+02673  jle    2630                                      | 02673  jle    2630
+02675  lea    edi,[rcx-0x1]                             | 02675  lea    edi,[rcx-0x1]
+02678  bt     rdx,rdi                                   | 02678  bt     rdx,rdi
+0267c  jb     264f                                      | 0267c  jb     264f
+0267e  jmp    2630                                      | 0267e  jmp    2630
+02680  ret                                              | 02680  ret
+
+reverse   alias (left)    member (right)
+02690  mov    rax,rdi                                   | 02690  mov    rax,rdi
+02693  mov    rdx,QWORD PTR [rip+0x8cc6]                | 02693  mov    rdx,QWORD PTR [rip+0x8cc6]
+0269a  test   rdx,rdx                                   | 0269a  test   rdx,rdx
+0269d  je     2717                                      | 0269d  je     2717
+0269f  mov    rsi,QWORD PTR [rip+0x8caa]                | 0269f  mov    rsi,QWORD PTR [rip+0x8caa]
+026a6  mov    edi,0x7f                                  | 026a6  mov    edi,0x7f
+026ab  bsr    rdi,rdx                                   | 026ab  bsr    rdi,rdx
+026af  xor    edi,0xffffffc0                            | 026af  xor    edi,0xffffffc0
+026b2  add    edi,0x40                                  | 026b2  add    edi,0x40
+026b5  mov    ecx,0xffffffff                            | 026b5  mov    ecx,0xffffffff
+026ba  xor    r8d,r8d                                   | 026ba  xor    r8d,r8d
+026bd  mov    r9,0xffffffffffffffff                     | 026bd  mov    r9,0xffffffffffffffff
+026c4  data16 data16 cs nop WORD PTR [rax+rax*1+0x0]    | 026c4  data16 data16 cs nop WORD PTR [rax+rax*1+0x0]
+026d0  mov    r10d,0x1                                  | 026d0  mov    r10d,0x1
+026d6  shl    r10,cl                                    | 026d6  shl    r10,cl
+026d9  test   ecx,ecx                                   | 026d9  test   ecx,ecx
+026db  cmovs  r10,r8                                    | 026db  cmovs  r10,r8
+026df  lea    r11,[r10-0x1]                             | 026df  lea    r11,[r10-0x1]
+026e3  or     r11,r10                                   | 026e3  or     r11,r10
+026e6  test   ecx,ecx                                   | 026e6  test   ecx,ecx
+026e8  not    r11                                       | 026e8  not    r11
+026eb  cmovs  r11,r9                                    | 026eb  cmovs  r11,r9
+026ef  and    r11,rdx                                   | 026ef  and    r11,rdx
+026f2  mov    ecx,0x40                                  | 026f2  mov    ecx,0x40
+026f7  tzcnt  rcx,r11                                   | 026f7  tzcnt  rcx,r11
+026fc  mov    r10d,ecx                                  | 026fc  mov    r10d,ecx
+026ff  shl    r10d,0x5                                  | 026ff  shl    r10d,0x5
+02703  rol    rax,0x7                                   | 02703  rol    rax,0x7
+02707  lea    r10,[r10+rcx*2]                           | 02707  lea    r10,[r10+rcx*2]
+0270b  movzx  r10d,BYTE PTR [rsi+r10*1]                 | 0270b  movzx  r10d,BYTE PTR [rsi+r10*1]
+02710  xor    rax,r10                                   | 02710  xor    rax,r10
+02713  cmp    edi,ecx                                   | 02713  cmp    edi,ecx
+02715  jne    26d0                                      | 02715  jne    26d0
+02717  ret                                              | 02717  ret
+
+pair   bear (left)    bear_direct (right)
+02560  push   rbx                                       | 01400  push   rbx
+02561  sub    rsp,0xa0                                  | 01401  sub    rsp,0x90
+02568  mov    rbx,rsi                                   | 01408  mov    rbx,rsi
+0256b  movups xmm0,XMMWORD PTR [rdi]                    | 0140b  movdqu xmm0,XMMWORD PTR [rdi]
+0256e  movups xmm1,XMMWORD PTR [rdi+0x10]               | 0140f  movdqu xmm1,XMMWORD PTR [rdi+0x10]
+02572  movaps XMMWORD PTR [rsp+0x50],xmm1               | 01414  movdqa XMMWORD PTR [rsp+0x40],xmm1
+02577  movaps XMMWORD PTR [rsp+0x40],xmm0               | 0141a  movdqa XMMWORD PTR [rsp+0x30],xmm0
+0257c  mov    BYTE PTR [rsp+0x60],0x0                   | 01420  mov    BYTE PTR [rsp+0x50],0x0
+02581  mov    BYTE PTR [rsp+0x68],0x1                   | 01425  mov    BYTE PTR [rsp+0x58],0x1
+02586  movups xmm0,XMMWORD PTR [rdi+0x20]               | 0142a  movdqu xmm2,XMMWORD PTR [rdi+0x20]
+0258a  movups xmm1,XMMWORD PTR [rdi+0x30]               | 0142f  movdqu xmm3,XMMWORD PTR [rdi+0x30]
+0258e  movaps XMMWORD PTR [rsp+0x20],xmm1               | 01434  movdqa XMMWORD PTR [rsp+0x10],xmm3
+02593  movaps XMMWORD PTR [rsp+0x10],xmm0               | 0143a  movdqa XMMWORD PTR [rsp],xmm2
+02598  mov    BYTE PTR [rsp+0x30],0x0                   | 0143f  mov    BYTE PTR [rsp+0x20],0x0
+0259d  mov    BYTE PTR [rsp+0x38],0x1                   | 01444  mov    BYTE PTR [rsp+0x28],0x1
+025a2  mov    QWORD PTR [rsp+0x8],0x0                   | 01449  pcmpeqb xmm1,xmm3
+025ab  lea    rdi,[rsp+0x70]                            | 0144d  pcmpeqb xmm0,xmm2
+025b0  lea    rsi,[rsp+0x7]                             | 01451  pand   xmm0,xmm1
+025b5  lea    rdx,[rsp+0x8]                             | 01455  pmovmskb eax,xmm0
+025ba  lea    rcx,[rsp+0x40]                            | 01459  xor    ecx,ecx
+025bf  lea    r8,[rsp+0x10]                             | 0145b  cmp    eax,0xffff
+025c4  call   3b90                                      | 01460  sete   cl
+025c9  movzx  eax,BYTE PTR [rsp+0x98]                   | 01463  lea    rdi,[rsp+0x60]
+025d1  cmp    al,0x1                                    | 01468  lea    rsi,[rsp+0x30]
+025d3  jne    25f4                                      | 0146d  mov    rdx,rsp
+025d5  movzx  ecx,BYTE PTR [rsp+0x90]                   | 01470  call   1f10
+025dd  movups xmm0,XMMWORD PTR [rsp+0x70]               | 01475  movzx  eax,BYTE PTR [rsp+0x88]
+025e2  movups xmm1,XMMWORD PTR [rsp+0x80]               | 0147d  cmp    al,0x1
+025ea  movups XMMWORD PTR [rbx+0x10],xmm1               | 0147f  jne    14a1
+025ee  movups XMMWORD PTR [rbx],xmm0                    | 01481  movzx  ecx,BYTE PTR [rsp+0x80]
+025f1  mov    BYTE PTR [rbx+0x20],cl                    | 01489  movdqu xmm0,XMMWORD PTR [rsp+0x60]
+025f4  cmp    al,0x1                                    | 0148f  movdqu xmm1,XMMWORD PTR [rsp+0x70]
+025f6  sete   al                                        | 01495  movdqu XMMWORD PTR [rbx+0x10],xmm1
+025f9  add    rsp,0xa0                                  | 0149a  movdqu XMMWORD PTR [rbx],xmm0
+02600  pop    rbx                                       | 0149e  mov    BYTE PTR [rbx+0x20],cl
+02601  ret                                              | 014a1  cmp    al,0x1
+                                                        | 014a3  sete   al
+                                                        | 014a6  add    rsp,0x90
+                                                        | 014ad  pop    rbx
+                                                        | 014ae  ret
+
+BearSSL SHA-256 call sites across the whole image.
+
+bear
+0000000000003d00 <_ZNK6webcpp9intrusive8examples7support13hash_providerINS_4hash7digests8sha2_256ENS4_8backends7bearsslEEclENS4_11byte_piecesE>:
+    3d79:	call   4da0 <br_sha256_init>
+    3f0e:	call   5300 <br_sha224_update>
+    3f89:	call   55b0 <br_sha256_out>
+
+bear_direct
+0000000000001f10 <_ZNK6webcpp9intrusive8examples7bitcoin13basic_bitcoinIN12_GLOBAL__N_111bear_directEE7combineERKSt5arrayIhLm32EESA_b>:
+    1f5f:	call   2870 <br_sha256_init>
+    2004:	call   2dd0 <br_sha224_update>
+    2014:	call   2dd0 <br_sha224_update>
+    2031:	call   3080 <br_sha256_out>
+    20db:	call   2870 <br_sha256_init>
+    2189:	call   2dd0 <br_sha224_update>
+    21a6:	call   3080 <br_sha256_out>
+
+Direct calls and tail jumps in the entry, in address order.
+
+alias pair
+_ZNK6webcpp9intrusive8examples7bitcoin13basic_bitcoinINS1_7support13hash_providerINS_4hash7digests8sha2_256ENS6_8backends5hash2EEEE6parentERKmRKNS2_18bitcoin_commitmentESH_
+
+alias reduce
+_ZN6webcpp9intrusive6detail10carry_leafITkNS0_19appendable_frontierENS0_14basic_frontierINS0_8examples7bitcoin18bitcoin_commitmentENS5_13basic_bitcoinINS4_7support13hash_providerINS_4hash7digests8sha2_256ENSA_8backends5hash2EEEEEmEERKSt5arrayIhLm32EETkNS0_14ordered_parentINSt12remove_cvrefIDTclsr15frontier_accessINSN_IT_E4typeEEE6accessclsr3stdE7declvalIRKSQ_EEEEE4type10value_typeEEERKZNS0_6appendITkNS0_19appendable_frontierESH_SL_Qsr6detailE12accepts_leafISO_T0_EEEN5boost6system6resultIvNS10_10error_codeEEERSO_OSY_EUlmRKS6_S17_E_Qsr3stdE31is_nothrow_move_constructible_vISW_EEES13_S14_S15_OT1_
+_ZN6webcpp9intrusive6detail10final_rootITkNS0_17readable_frontierENS0_14basic_frontierINS0_8examples7bitcoin18bitcoin_commitmentENS5_13basic_bitcoinINS4_7support13hash_providerINS_4hash7digests8sha2_256ENSA_8backends5hash2EEEEEmEETkNS0_14ordered_parentINSt12remove_cvrefIDTclsr15frontier_accessINSJ_IT_E4typeEEE6accessclsr3stdE7declvalIRKSM_EEEEE4type10value_typeEEEZNS0_4rootITkNS0_17readable_frontierESH_Qaasr6detailE11bound_rulesISK_E14root_reductionINSK_11traits_typeESS_EEEN5boost6system6resultISS_NSW_10error_codeEEERKSK_EUlmRKS6_S13_E_ZNST_ITkNS0_17readable_frontierESH_Qaasr6detailE11bound_rulesISK_E14root_reductionISU_SS_EEESZ_S11_EUlmS13_E_ZNST_ITkNS0_17readable_frontierESH_Qaasr6detailE11bound_rulesISK_E14root_reductionISU_SS_EEESZ_S11_EUlvE_Qsr6detailE21finishes_ordered_treeIT1_T2_SS_EEESZ_S11_OT0_OS17_OS18_
+
+member pair
+_ZNK6webcpp9intrusive8examples7bitcoin13basic_bitcoinINS1_7support13hash_providerINS_4hash7digests8sha2_256ENS6_8backends5hash2EEEE6parentERKmRKNS2_18bitcoin_commitmentESH_
+
+member reduce
+_ZN6webcpp9intrusive6detail10carry_leafITkNS0_19appendable_frontierENS0_14basic_frontierINS0_8examples7bitcoin18bitcoin_commitmentENS5_13basic_bitcoinINS4_7support13hash_providerINS_4hash7digests8sha2_256ENSA_8backends5hash2EEEEEmEERKSt5arrayIhLm32EETkNS0_14ordered_parentINSt12remove_cvrefIDTclsr15frontier_accessINSN_IT_E4typeEEE6accessclsr3stdE7declvalIRKSQ_EEEEE4type10value_typeEEERKZNS0_6appendITkNS0_19appendable_frontierESH_SL_Qsr6detailE12accepts_leafISO_T0_EEEN5boost6system6resultIvNS10_10error_codeEEERSO_OSY_EUlmRKS6_S17_E_Qsr3stdE31is_nothrow_move_constructible_vISW_EEES13_S14_S15_OT1_
+_ZN6webcpp9intrusive6detail10final_rootITkNS0_17readable_frontierENS0_14basic_frontierINS0_8examples7bitcoin18bitcoin_commitmentENS5_13basic_bitcoinINS4_7support13hash_providerINS_4hash7digests8sha2_256ENSA_8backends5hash2EEEEEmEETkNS0_14ordered_parentINSt12remove_cvrefIDTclsr15frontier_accessINSJ_IT_E4typeEEE6accessclsr3stdE7declvalIRKSM_EEEEE4type10value_typeEEEZNS0_4rootITkNS0_17readable_frontierESH_Qaasr6detailE11bound_rulesISK_E14root_reductionINSK_11traits_typeESS_EEEN5boost6system6resultISS_NSW_10error_codeEEERKSK_EUlmRKS6_S13_E_ZNST_ITkNS0_17readable_frontierESH_Qaasr6detailE11bound_rulesISK_E14root_reductionISU_SS_EEESZ_S11_EUlmS13_E_ZNST_ITkNS0_17readable_frontierESH_Qaasr6detailE11bound_rulesISK_E14root_reductionISU_SS_EEESZ_S11_EUlvE_Qsr6detailE21finishes_ordered_treeIT1_T2_SS_EEESZ_S11_OT0_OS17_OS18_
+
+direct pair
+_ZNK6webcpp9intrusive8examples7bitcoin13basic_bitcoinIN12_GLOBAL__N_16directEE6parentERKmRKNS2_18bitcoin_commitmentESB_
+
+direct reduce
+_ZN6webcpp9intrusive12append_rangeITkNS0_19appendable_frontierENS0_14basic_frontierINS0_8examples7bitcoin18bitcoin_commitmentENS4_13basic_bitcoinIN12_GLOBAL__N_16directEEEmEETkSt14input_iteratorN9__gnu_cxx17__normal_iteratorIPK11transactionSt4spanISE_Lm18446744073709551615EEEETkSt12sentinel_forIT0_ESI_MSD_St5arrayIhLm32EEQsr6detailE12accepts_leafIT_NSt13invoke_resultIRT2_JDTdeclsr3stdE7declvalIRSK_EEEEE4typeEEEEN5boost6system6resultIvNSX_10error_codeEEERSO_SK_T1_SQ_
+_ZN6webcpp9intrusive4rootITkNS0_17readable_frontierENS0_14basic_frontierINS0_8examples7bitcoin18bitcoin_commitmentENS4_13basic_bitcoinIN12_GLOBAL__N_16directEEEmEEQaasr6detailE11bound_rulesIT_E14root_reductionINSB_11traits_typeENSt12remove_cvrefIDTclsr15frontier_accessINSD_ISB_E4typeEEE6accessclsr3stdE7declvalIRKSF_EEEEE4type10value_typeEEEEN5boost6system6resultISL_NSN_10error_codeEEERKSB_
+
+bear pair
+_ZNK6webcpp9intrusive8examples7bitcoin13basic_bitcoinINS1_7support13hash_providerINS_4hash7digests8sha2_256ENS6_8backends7bearsslEEEE6parentERKmRKNS2_18bitcoin_commitmentESH_
+
+bear reduce
+_ZN6webcpp9intrusive6detail10carry_leafITkNS0_19appendable_frontierENS0_14basic_frontierINS0_8examples7bitcoin18bitcoin_commitmentENS5_13basic_bitcoinINS4_7support13hash_providerINS_4hash7digests8sha2_256ENSA_8backends7bearsslEEEEEmEERKSt5arrayIhLm32EETkNS0_14ordered_parentINSt12remove_cvrefIDTclsr15frontier_accessINSN_IT_E4typeEEE6accessclsr3stdE7declvalIRKSQ_EEEEE4type10value_typeEEERKZNS0_6appendITkNS0_19appendable_frontierESH_SL_Qsr6detailE12accepts_leafISO_T0_EEEN5boost6system6resultIvNS10_10error_codeEEERSO_OSY_EUlmRKS6_S17_E_Qsr3stdE31is_nothrow_move_constructible_vISW_EEES13_S14_S15_OT1_
+_ZN6webcpp9intrusive6detail10final_rootITkNS0_17readable_frontierENS0_14basic_frontierINS0_8examples7bitcoin18bitcoin_commitmentENS5_13basic_bitcoinINS4_7support13hash_providerINS_4hash7digests8sha2_256ENSA_8backends7bearsslEEEEEmEETkNS0_14ordered_parentINSt12remove_cvrefIDTclsr15frontier_accessINSJ_IT_E4typeEEE6accessclsr3stdE7declvalIRKSM_EEEEE4type10value_typeEEEZNS0_4rootITkNS0_17readable_frontierESH_Qaasr6detailE11bound_rulesISK_E14root_reductionINSK_11traits_typeESS_EEEN5boost6system6resultISS_NSW_10error_codeEEERKSK_EUlmRKS6_S13_E_ZNST_ITkNS0_17readable_frontierESH_Qaasr6detailE11bound_rulesISK_E14root_reductionISU_SS_EEESZ_S11_EUlmS13_E_ZNST_ITkNS0_17readable_frontierESH_Qaasr6detailE11bound_rulesISK_E14root_reductionISU_SS_EEESZ_S11_EUlvE_Qsr6detailE21finishes_ordered_treeIT1_T2_SS_EEESZ_S11_OT0_OS17_OS18_
+
+bear_direct pair
+_ZNK6webcpp9intrusive8examples7bitcoin13basic_bitcoinIN12_GLOBAL__N_111bear_directEE7combineERKSt5arrayIhLm32EESA_b
+
+bear_direct reduce
+_ZN6webcpp9intrusive12append_rangeITkNS0_19appendable_frontierENS0_14basic_frontierINS0_8examples7bitcoin18bitcoin_commitmentENS4_13basic_bitcoinIN12_GLOBAL__N_111bear_directEEEmEETkSt14input_iteratorN9__gnu_cxx17__normal_iteratorIPK11transactionSt4spanISE_Lm18446744073709551615EEEETkSt12sentinel_forIT0_ESI_MSD_St5arrayIhLm32EEQsr6detailE12accepts_leafIT_NSt13invoke_resultIRT2_JDTdeclsr3stdE7declvalIRSK_EEEEE4typeEEEEN5boost6system6resultIvNSX_10error_codeEEERSO_SK_T1_SQ_
+_ZN6webcpp9intrusive4rootITkNS0_17readable_frontierENS0_14basic_frontierINS0_8examples7bitcoin18bitcoin_commitmentENS4_13basic_bitcoinIN12_GLOBAL__N_111bear_directEEEmEEQaasr6detailE11bound_rulesIT_E14root_reductionINSB_11traits_typeENSt12remove_cvrefIDTclsr15frontier_accessINSD_ISB_E4typeEEE6accessclsr3stdE7declvalIRKSF_EEEEE4type10value_typeEEEEN5boost6system6resultISL_NSN_10error_codeEEERKSB_

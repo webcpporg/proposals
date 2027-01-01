@@ -1,0 +1,11 @@
+example/taproot.cpp:28:16: error: ‘boost::system::result<std::array<unsigned char, 32>, boost::system::error_code> {anonymous}::script_root(bool)’ declared ‘static’ but never defined [-Werror=unused-function]
+   28 | result<digest> script_root(bool reverse_pair);
+      |                ^~~~~~~~~~~
+example/taproot.cpp:29:16: error: ‘boost::system::result<std::array<unsigned char, 32>, boost::system::error_code> {anonymous}::tweak_hash(const example::digest&)’ declared ‘static’ but never defined [-Werror=unused-function]
+   29 | result<digest> tweak_hash(digest const& merkle_root);
+      |                ^~~~~~~~~~
+example/taproot.cpp:29:16: error: ‘boost::system::result<std::array<unsigned char, 32>, boost::system::error_code> {anonymous}::tweak_hash(const example::digest&)’ used but never defined [-Werror]
+example/taproot.cpp:28:16: error: ‘boost::system::result<std::array<unsigned char, 32>, boost::system::error_code> {anonymous}::script_root(bool)’ used but never defined [-Werror]
+   28 | result<digest> script_root(bool reverse_pair);
+      |                ^~~~~~~~~~~
+cc1plus: all warnings being treated as errors

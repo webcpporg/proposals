@@ -1,0 +1,3 @@
+migration.csv 315 {'partial': 96, 'compose': 76, 'mapped': 124, 'deferred': 14, 'adapter': 5}
+legacy-examples.csv 21 {'related': 16, 'test-only': 5}
+specialization.csv 31 {'adapter': 17, 'type': 9, 'evaluated': 3, 'outside': 1, 'view': 1}

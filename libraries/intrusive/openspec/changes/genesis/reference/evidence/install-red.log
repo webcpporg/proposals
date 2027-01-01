@@ -1,0 +1,14 @@
+python3 -B controls/install_test.py InstallTest.test_delivered_programs
+F
+======================================================================
+FAIL: test_delivered_programs (__main__.InstallTest.test_delivered_programs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "controls/install_test.py", line 27, in setUp
+    self.assertTrue(path.is_file(), "missing " + path.name)
+AssertionError: False is not true : missing install-results.csv
+
+----------------------------------------------------------------------
+Ran 1 test in 0.002s
+
+FAILED (failures=1)

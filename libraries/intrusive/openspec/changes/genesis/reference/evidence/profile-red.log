@@ -1,0 +1,12 @@
+CUT-008 python3 -B controls/profile_test.py
+exit 1
+ModuleNotFoundError: No module named 'profile_check'
+CUT-008 python3 -B controls/profile_test.py (evidence closure and dependency isolation)
+exit 1
+AttributeError: module 'profile_check' has no attribute 'audit'
+AttributeError: module 'profile_check' has no attribute 'project_path'
+FAILED (errors=2)
+CUT-008 python3 -B controls/profile_test.py Profiles.test_duplicated_source_selection
+exit 1
+AttributeError: module 'profile_check' has no attribute 'verify_selection'
+FAILED (errors=1)

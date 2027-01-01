@@ -1,0 +1,12 @@
+PASS double inclusion, reversed input order and ODR
+No errors detected.
+PASS umbrella_test without hash/secure/crypto/container
+No errors detected.
+PASS fold_test without hash/secure/crypto/container
+No errors detected.
+PASS geometry_test without hash/secure/crypto/container
+No errors detected.
+PASS frontier_container without hash/secure/crypto/container
+No errors detected.
+PASS merkle_structures without hash/secure/crypto/container
+PASS hash without intrusive/container

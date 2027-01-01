@@ -1,0 +1,38 @@
+g++ (Debian 14.2.0-19) 14.2.0
+intrusive/geometry.hpp binary bytes 15864
+48 8d 47 ff          	lea    rax,[rdi-0x1]
+48 89 fa             	mov    rdx,rdi
+48 31 c2             	xor    rdx,rax
+48 39 d0             	cmp    rax,rdx
+73 05                	jae    1164 <root_of+0x14>
+48 85 ff             	test   rdi,rdi
+75 02                	jne    1166 <root_of+0x16>
+31 c0                	xor    eax,eax
+c3                   	ret
+intrusive.hpp binary bytes 18728
+48 8d 47 ff          	lea    rax,[rdi-0x1]
+48 89 fa             	mov    rdx,rdi
+48 31 c2             	xor    rdx,rax
+48 39 d0             	cmp    rax,rdx
+73 05                	jae    11d4 <root_of+0x14>
+48 85 ff             	test   rdi,rdi
+75 02                	jne    11d6 <root_of+0x16>
+31 c0                	xor    eax,eax
+c3                   	ret
+Same instruction bytes: True
+clang version 24.0.0git (https:/github.com/llvm/llvm-project f718ebe873411a562ef6e5c27da36d75b7aaec98)
+intrusive/geometry.hpp binary bytes 15888
+48 8d 4f ff          	lea    rcx,[rdi-0x1]
+48 31 cf             	xor    rdi,rcx
+31 c0                	xor    eax,eax
+48 39 cf             	cmp    rdi,rcx
+48 0f 47 c1          	cmova  rax,rcx
+c3                   	ret
+intrusive.hpp binary bytes 15888
+48 8d 4f ff          	lea    rcx,[rdi-0x1]
+48 31 cf             	xor    rdi,rcx
+31 c0                	xor    eax,eax
+48 39 cf             	cmp    rdi,rcx
+48 0f 47 c1          	cmova  rax,rcx
+c3                   	ret
+Same instruction bytes: True

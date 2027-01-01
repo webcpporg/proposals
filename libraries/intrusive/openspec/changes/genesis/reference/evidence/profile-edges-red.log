@@ -1,0 +1,7 @@
+CUT-008 bash controls/profile_edges.sh "$WEB_CPP" "$BOOST_INCLUDE" "$OUT"
+exit 1
+g++ (Debian 14.2.0-19) 14.2.0
+Checked eight MLS diagnostics
+Oracle records 178
+cc1plus: fatal error: controls/profile_edges.cpp: No such file or directory
+compilation terminated.

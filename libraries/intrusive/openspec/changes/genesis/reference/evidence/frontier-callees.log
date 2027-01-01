@@ -1,0 +1,1200 @@
+Standalone Bitcoin alias executable. Linux x86-64, Intel syntax.
+The left column precedes the split and the right column follows it.
+The .text field is the SHA-256 of the executable code section.
+Numeric call targets are kept. Columns align by ordinal, not by meaning.
+Sizes come from nm -S. Repeated symbols at the same address count once.
+Instruction counts include alignment instructions inside the reported symbol extent.
+
+gcc probe_reduce
+
+.text edd224068d189ac9446de7af86cb82881245efd57a0177bbad9a14b87779cb99           | .text 069a5314a2e7d8bda5bb01b6ac25eb098c5595010af594ce06112f6e986a4119
+Address 0x9370                                                                   | Address 0x93d0
+Size 300 bytes                                                                   | Size 300 bytes
+Instructions 76                                                                  | Instructions 76
+Calls 3                                                                          | Calls 3
+Conditional jumps 6                                                              | Conditional jumps 6
+Entry SHA-256 d96fc8a79b1d5843db0384743e6282c3ea0e657540652259c7c85d848d200293   | Entry SHA-256 6ea89ec8d287c85cde78479dfa5a4a502f337d8549d61282f1d7501e20c8cc5f
+09370  push   r12                                                                | 093d0  push   r12
+09372  xor    eax,eax                                                            | 093d2  xor    eax,eax
+09374  mov    r9,rdi                                                             | 093d4  mov    r9,rdi
+09377  mov    ecx,0x55                                                           | 093d7  mov    ecx,0x55
+0937c  push   rbp                                                                | 093dc  push   rbp
+0937d  push   rbx                                                                | 093dd  push   rbx
+0937e  mov    rbx,rdx                                                            | 093de  mov    rbx,rdx
+09381  sub    rsp,0x330                                                          | 093e1  sub    rsp,0x330
+09388  lea    rdi,[rsp+0x70]                                                     | 093e8  lea    rdi,[rsp+0x70]
+0938d  mov    QWORD PTR [rsp+0x320],0x14                                         | 093ed  mov    QWORD PTR [rsp+0x320],0x14
+09399  rep stos QWORD PTR es:[rdi],rax                                           | 093f9  rep stos QWORD PTR es:[rdi],rax
+0939c  lea    rax,[rsp+0x70]                                                     | 093fc  lea    rax,[rsp+0x70]
+093a1  lea    rcx,[rsp+0x91]                                                     | 09401  lea    rcx,[rsp+0x91]
+093a9  mov    QWORD PTR [rsp+0x318],rax                                          | 09409  mov    QWORD PTR [rsp+0x318],rax
+093b1  lea    rdi,[rsp+0x339]                                                    | 09411  lea    rdi,[rsp+0x339]
+093b9  mov    rax,rcx                                                            | 09419  mov    rax,rcx
+093bc  nop    DWORD PTR [rax+0x0]                                                | 0941c  nop    DWORD PTR [rax+0x0]
+093c0  mov    BYTE PTR [rax],0x0                                                 | 09420  mov    BYTE PTR [rax],0x0
+093c3  add    rax,0x44                                                           | 09423  add    rax,0x44
+093c7  mov    BYTE PTR [rax-0x22],0x0                                            | 09427  mov    BYTE PTR [rax-0x22],0x0
+093cb  cmp    rdi,rax                                                            | 0942b  cmp    rdi,rax
+093ce  jne    93c0                                                               | 0942e  jne    9420
+093d0  mov    rax,rdi                                                            | 09430  mov    rax,rdi
+093d3  shl    rsi,0x5                                                            | 09433  shl    rsi,0x5
+093d7  sub    rax,rcx                                                            | 09437  sub    rax,rcx
+093da  lea    rdx,[r9+rsi*1]                                                     | 0943a  lea    rdx,[r9+rsi*1]
+093de  test   al,0x2                                                             | 0943e  test   al,0x2
+093e0  je     93f0                                                               | 09440  je     9450
+093e2  mov    BYTE PTR [rcx],0x0                                                 | 09442  mov    BYTE PTR [rcx],0x0
+093e5  add    rcx,0x22                                                           | 09445  add    rcx,0x22
+093e9  cmp    rcx,rdi                                                            | 09449  cmp    rcx,rdi
+093ec  je     9400                                                               | 0944c  je     9460
+093ee  xchg   ax,ax                                                              | 0944e  xchg   ax,ax
+093f0  mov    BYTE PTR [rcx],0x0                                                 | 09450  mov    BYTE PTR [rcx],0x0
+093f3  add    rcx,0x44                                                           | 09453  add    rcx,0x44
+093f7  mov    BYTE PTR [rcx-0x22],0x0                                            | 09457  mov    BYTE PTR [rcx-0x22],0x0
+093fb  cmp    rcx,rdi                                                            | 0945b  cmp    rcx,rdi
+093fe  jne    93f0                                                               | 0945e  jne    9450
+09400  lea    rbp,[rsp+0x318]                                                    | 09460  lea    rbp,[rsp+0x318]
+09408  lea    r12,[rsp+0x40]                                                     | 09468  lea    r12,[rsp+0x40]
+0940d  mov    rsi,r9                                                             | 0946d  mov    rsi,r9
+09410  mov    QWORD PTR [rsp+0x328],0x0                                          | 09470  mov    QWORD PTR [rsp+0x328],0x0
+0941c  lea    rdi,[rsp+0x20]                                                     | 0947c  lea    rdi,[rsp+0x20]
+09421  mov    r8,rbp                                                             | 09481  mov    r8,rbp
+09424  mov    rcx,r12                                                            | 09484  mov    rcx,r12
+09427  mov    QWORD PTR [rsp+0x40],0x0                                           | 09487  mov    QWORD PTR [rsp+0x40],0x0
+09430  call   8d80                                                               | 09490  call   8da0
+09435  cmp    BYTE PTR [rsp+0x38],0x1                                            | 09495  cmp    BYTE PTR [rsp+0x38],0x1
+0943a  je     9450                                                               | 0949a  je     94b0
+0943c  add    rsp,0x330                                                          | 0949c  add    rsp,0x330
+09443  xor    eax,eax                                                            | 094a3  xor    eax,eax
+09445  pop    rbx                                                                | 094a5  pop    rbx
+09446  pop    rbp                                                                | 094a6  pop    rbp
+09447  pop    r12                                                                | 094a7  pop    r12
+09449  ret                                                                       | 094a9  ret
+0944a  nop    WORD PTR [rax+rax*1+0x0]                                           | 094aa  nop    WORD PTR [rax+rax*1+0x0]
+09450  lea    rcx,[rsp+0x10]                                                     | 094b0  lea    rcx,[rsp+0x10]
+09455  lea    rdx,[rsp+0x8]                                                      | 094b5  lea    rdx,[rsp+0x18]
+0945a  mov    rsi,rbp                                                            | 094ba  mov    rsi,rbp
+0945d  mov    rdi,r12                                                            | 094bd  mov    rdi,r12
+09460  lea    r8,[rsp+0x18]                                                      | 094c0  lea    r8,[rsp+0x8]
+09465  mov    QWORD PTR [rsp+0x18],rbp                                           | 094c5  mov    QWORD PTR [rsp+0x8],rbp
+0946a  mov    QWORD PTR [rsp+0x10],rbp                                           | 094ca  mov    QWORD PTR [rsp+0x10],rbp
+0946f  mov    QWORD PTR [rsp+0x8],rbp                                            | 094cf  mov    QWORD PTR [rsp+0x18],rbp
+09474  call   8730                                                               | 094d4  call   8730
+09479  cmp    BYTE PTR [rsp+0x68],0x1                                            | 094d9  cmp    BYTE PTR [rsp+0x68],0x1
+0947e  jne    943c                                                               | 094de  jne    949c
+09480  mov    rsi,rbx                                                            | 094e0  mov    rsi,rbx
+09483  mov    rdi,r12                                                            | 094e3  mov    rdi,r12
+09486  call   86d0                                                               | 094e6  call   86d0
+0948b  add    rsp,0x330                                                          | 094eb  add    rsp,0x330
+09492  mov    eax,0x1                                                            | 094f2  mov    eax,0x1
+09497  pop    rbx                                                                | 094f7  pop    rbx
+09498  pop    rbp                                                                | 094f8  pop    rbp
+09499  pop    r12                                                                | 094f9  pop    r12
+0949b  ret                                                                       | 094fb  ret
+
+gcc detail::ingest
+
+.text edd224068d189ac9446de7af86cb82881245efd57a0177bbad9a14b87779cb99           | .text 069a5314a2e7d8bda5bb01b6ac25eb098c5595010af594ce06112f6e986a4119
+Address 0x8d80                                                                   | Address 0x8da0
+Size 1512 bytes                                                                  | Size 1576 bytes
+Instructions 289                                                                 | Instructions 295
+Calls 2                                                                          | Calls 2
+Conditional jumps 22                                                             | Conditional jumps 23
+Entry SHA-256 6922073ca9aca7c2703817438ec925fc59806ba21d498c5740c2f12453fccf33   | Entry SHA-256 7431915b362592e211a87c7550e5df56cb674dc686a54e4fb237acad97f02df7
+08d80  push   r15                                                                | 08da0  push   r15
+08d82  push   r14                                                                | 08da2  push   r14
+08d84  mov    r14,rdi                                                            | 08da4  push   r13
+08d87  push   r13                                                                | 08da6  push   r12
+08d89  push   r12                                                                | 08da8  mov    r12,rdi
+08d8b  push   rbp                                                                | 08dab  push   rbp
+08d8c  push   rbx                                                                | 08dac  mov    rbp,rsi
+08d8d  sub    rsp,0x118                                                          | 08daf  push   rbx
+08d94  lea    rax,[rsp+0xb0]                                                     | 08db0  sub    rsp,0x108
+08d9c  mov    QWORD PTR [rsp+0x8],rax                                            | 08db7  cmp    rsi,rdx
+08da1  cmp    rsi,rdx                                                            | 08dba  je     9151
+08da4  je     9306                                                               | 08dc0  mov    r13,rdi
+08daa  mov    rbx,r8                                                             | 08dc3  mov    rsi,rcx
+08dad  mov    r15,rdx                                                            | 08dc6  mov    rbx,r8
+08db0  mov    rdi,rcx                                                            | 08dc9  mov    rdi,rdx
+08db3  mov    rbp,rsi                                                            | 08dcc  nop    DWORD PTR [rax+0x0]
+08db6  lea    r8,[rsp+0x80]                                                      | 08dd0  mov    rcx,QWORD PTR [rbx+0x8]
+08dbe  mov    QWORD PTR [rsp+0x20],r8                                            | 08dd4  mov    rax,QWORD PTR [rbx+0x10]
+08dc3  mov    r8,r14                                                             | 08dd8  cmp    rcx,0x3f
+08dc6  cs nop WORD PTR [rax+rax*1+0x0]                                           | 08ddc  ja     8eb0
+08dd0  mov    rax,QWORD PTR [rbx+0x10]                                           | 08de2  cmp    rax,0xffffffffffffffff
+08dd4  cmp    rax,0xffffffffffffffff                                             | 08de6  je     9090
+08dd8  je     8e90                                                               | 08dec  mov    edx,0x1
+08dde  mov    rcx,QWORD PTR [rbx+0x8]                                            | 08df1  shl    rdx,cl
+08de2  cmp    rcx,0x40                                                           | 08df4  sub    rdx,0x1
+08de6  je     8ec0                                                               | 08df8  cmp    rax,rdx
+08dec  mov    edx,0x1                                                            | 08dfb  jb     8eba
+08df1  shl    rdx,cl                                                             | 08e01  lea    rax,[rip+0x32b8]
+08df4  sub    rdx,0x1                                                            | 08e08  mov    r12,r13
+08df8  cmp    rax,rdx                                                            | 08e0b  mov    DWORD PTR [rsp+0xd0],0x2
+08dfb  jb     8ec0                                                               | 08e16  mov    QWORD PTR [rsp+0xd8],rax
+08e01  lea    rax,[rip+0x32b8]                                                   | 08e1e  mov    QWORD PTR [rsp+0xe0],0x3
+08e08  mov    r14,r8                                                             | 08e2a  mov    rax,QWORD PTR [rsp+0xe0]
+08e0b  mov    DWORD PTR [rsp+0xb0],0x2                                           | 08e32  movdqa xmm0,XMMWORD PTR [rsp+0xd0]
+08e16  mov    QWORD PTR [rsp+0xb8],rax                                           | 08e3b  mov    QWORD PTR [rsp+0xb0],rax
+08e1e  mov    QWORD PTR [rsp+0xc0],0x3                                           | 08e43  movaps XMMWORD PTR [rsp+0xa0],xmm0
+08e2a  movdqa xmm0,XMMWORD PTR [rsp+0xb0]                                        | 08e4b  movdqa xmm0,XMMWORD PTR [rsp+0xa0]
+08e33  mov    eax,DWORD PTR [rsp+0xb0]                                           | 08e54  mov    eax,DWORD PTR [rsp+0xa0]
+08e3a  mov    BYTE PTR [r14+0x18],0x2                                            | 08e5b  mov    BYTE PTR [r12+0x18],0x2
+08e3f  movaps XMMWORD PTR [rsp+0xe0],xmm0                                        | 08e61  movaps XMMWORD PTR [rsp+0xd0],xmm0
+08e47  mov    DWORD PTR [rsp+0xe0],eax                                           | 08e69  mov    DWORD PTR [rsp+0xd0],eax
+08e4e  mov    rax,QWORD PTR [rsp+0xb8]                                           | 08e70  mov    rax,QWORD PTR [rsp+0xa8]
+08e56  mov    QWORD PTR [rsp+0xe8],rax                                           | 08e78  mov    QWORD PTR [rsp+0xd8],rax
+08e5e  mov    rax,QWORD PTR [rsp+0xc0]                                           | 08e80  mov    rax,QWORD PTR [rsp+0xb0]
+08e66  movdqa xmm0,XMMWORD PTR [rsp+0xe0]                                        | 08e88  movdqa xmm0,XMMWORD PTR [rsp+0xd0]
+08e6f  mov    QWORD PTR [r14+0x10],rax                                           | 08e91  mov    QWORD PTR [r12+0x10],rax
+08e73  movups XMMWORD PTR [r14],xmm0                                             | 08e96  movups XMMWORD PTR [r12],xmm0
+08e77  add    rsp,0x118                                                          | 08e9b  add    rsp,0x108
+08e7e  mov    rax,r14                                                            | 08ea2  mov    rax,r12
+08e81  pop    rbx                                                                | 08ea5  pop    rbx
+08e82  pop    rbp                                                                | 08ea6  pop    rbp
+08e83  pop    r12                                                                | 08ea7  pop    r12
+08e85  pop    r13                                                                | 08ea9  pop    r13
+08e87  pop    r14                                                                | 08eab  pop    r14
+08e89  pop    r15                                                                | 08ead  pop    r15
+08e8b  ret                                                                       | 08eaf  ret
+08e8c  nop    DWORD PTR [rax+0x0]                                                | 08eb0  cmp    rax,0xffffffffffffffff
+08e90  lea    rax,[rip+0x3229]                                                   | 08eb4  je     9090
+08e97  mov    r14,r8                                                             | 08eba  mov    rdx,QWORD PTR [rsi]
+08e9a  mov    DWORD PTR [rsp+0xb0],0x4                                           | 08ebd  not    rax
+08ea5  mov    QWORD PTR [rsp+0xb8],rax                                           | 08ec0  mov    BYTE PTR [rsp+0xc0],0x0
+08ead  mov    QWORD PTR [rsp+0xc0],0x3                                           | 08ec8  tzcnt  rax,rax
+08eb9  jmp    8e2a                                                               | 08ecd  mov    BYTE PTR [rsp+0xf0],0x0
+08ebe  xchg   ax,ax                                                              | 08ed5  movdqu xmm0,XMMWORD PTR [rbp+rdx*1+0x0]
+08ec0  mov    rdx,QWORD PTR [rdi]                                                | 08edb  movdqu xmm1,XMMWORD PTR [rbp+rdx*1+0x10]
+08ec3  not    rax                                                                | 08ee1  movsxd r8,eax
+08ec6  mov    BYTE PTR [rsp+0xd0],0x0                                            | 08ee4  mov    BYTE PTR [rsp+0x90],0x0
+08ece  tzcnt  rax,rax                                                            | 08eec  mov    BYTE PTR [rsp+0x91],0x1
+08ed3  mov    BYTE PTR [rsp+0x100],0x0                                           | 08ef4  movaps XMMWORD PTR [rsp+0xa0],xmm0
+08edb  movdqu xmm0,XMMWORD PTR [rbp+rdx*1+0x0]                                   | 08efc  movaps XMMWORD PTR [rsp+0xb0],xmm1
+08ee1  movdqu xmm1,XMMWORD PTR [rbp+rdx*1+0x10]                                  | 08f04  movaps XMMWORD PTR [rsp+0xd0],xmm0
+08ee7  movsxd r9,eax                                                             | 08f0c  movaps XMMWORD PTR [rsp+0xe0],xmm1
+08eea  mov    BYTE PTR [rsp+0xa0],0x0                                            | 08f14  movaps XMMWORD PTR [rsp+0x70],xmm0
+08ef2  mov    BYTE PTR [rsp+0xa1],0x1                                            | 08f19  movaps XMMWORD PTR [rsp+0x80],xmm1
+08efa  movaps XMMWORD PTR [rsp+0xb0],xmm0                                        | 08f21  test   eax,eax
+08f02  movaps XMMWORD PTR [rsp+0xc0],xmm1                                        | 08f23  je     911a
+08f0a  movaps XMMWORD PTR [rsp+0xe0],xmm0                                        | 08f29  mov    QWORD PTR [rsp+0x18],rdi
+08f12  movaps XMMWORD PTR [rsp+0xf0],xmm1                                        | 08f2e  xor    r15d,r15d
+08f1a  movaps XMMWORD PTR [rsp+0x80],xmm0                                        | 08f31  xor    r14d,r14d
+08f22  movaps XMMWORD PTR [rsp+0x90],xmm1                                        | 08f34  mov    r12,r13
+08f2a  test   eax,eax                                                            | 08f37  mov    QWORD PTR [rsp+0x20],rsi
+08f2c  je     9338                                                               | 08f3c  mov    QWORD PTR [rsp+0x10],rbp
+08f32  mov    QWORD PTR [rsp],r9                                                 | 08f41  mov    rbp,r15
+08f36  xor    r13d,r13d                                                          | 08f44  mov    r15,rbx
+08f39  xor    r14d,r14d                                                          | 08f47  mov    rbx,r8
+08f3c  mov    rdx,rcx                                                            | 08f4a  mov    rax,QWORD PTR [r15]
+08f3f  mov    QWORD PTR [rsp+0x38],rdi                                           | 08f4d  cmp    r14,rcx
+08f44  mov    QWORD PTR [rsp+0x28],rbp                                           | 08f50  jae    90c0
+08f49  mov    rbp,r13                                                            | 08f56  add    rax,rbp
+08f4c  mov    r13,rbx                                                            | 08f59  cmp    BYTE PTR [rax+0x21],0x0
+08f4f  mov    rbx,r14                                                            | 08f5d  je     90c0
+08f52  mov    QWORD PTR [rsp+0x30],r15                                           | 08f63  movzx  r13d,BYTE PTR [rax+0x20]
+08f57  mov    r15,r8                                                             | 08f68  test   r13b,r13b
+08f5a  cmp    rbp,rdx                                                            | 08f6b  jne    8fa0
+08f5d  jae    90a8                                                               | 08f6d  movzx  r13d,BYTE PTR [rsp+0x90]
+08f63  mov    rdx,QWORD PTR [r13+0x0]                                            | 08f76  test   r13b,r13b
+08f67  add    rdx,rbx                                                            | 08f79  jne    8fa0
+08f6a  cmp    BYTE PTR [rdx+0x21],0x0                                            | 08f7b  mov    rdx,QWORD PTR [rax]
+08f6e  je     90a8                                                               | 08f7e  mov    rcx,QWORD PTR [rax+0x8]
+08f74  movzx  r14d,BYTE PTR [rdx+0x20]                                           | 08f82  xor    rdx,QWORD PTR [rsp+0x70]
+08f79  mov    rsi,QWORD PTR [rsp+0x20]                                           | 08f87  xor    rcx,QWORD PTR [rsp+0x78]
+08f7e  test   r14b,r14b                                                          | 08f8c  or     rdx,rcx
+08f81  jne    8fc4                                                               | 08f8f  je     93a0
+08f83  movzx  r14d,BYTE PTR [rsp+0xa0]                                           | 08f95  mov    edx,0x1
+08f8c  test   r14b,r14b                                                          | 08f9a  test   edx,edx
+08f8f  jne    8fc4                                                               | 08f9c  sete   r13b
+08f91  mov    rdi,QWORD PTR [rdx]                                                | 08fa0  lea    rcx,[rsp+0xa0]
+08f94  mov    r9,QWORD PTR [rdx+0x8]                                             | 08fa8  mov    QWORD PTR [rsp+0xa0],rax
+08f98  lea    rsi,[rsp+0x80]                                                     | 08fb0  mov    edx,0x2
+08fa0  xor    rdi,QWORD PTR [rsp+0x80]                                           | 08fb5  lea    rax,[rsp+0x70]
+08fa8  xor    r9,QWORD PTR [rsp+0x88]                                            | 08fba  lea    rdi,[rsp+0xd0]
+08fb0  or     rdi,r9                                                             | 08fc2  mov    rsi,rcx
+08fb3  je     9310                                                               | 08fc5  mov    QWORD PTR [rsp+0xb0],rax
+08fb9  mov    edi,0x1                                                            | 08fcd  mov    QWORD PTR [rsp],rcx
+08fbe  test   edi,edi                                                            | 08fd1  mov    QWORD PTR [rsp+0xa8],0x20
+08fc0  sete   r14b                                                               | 08fdd  mov    QWORD PTR [rsp+0xb8],0x20
+08fc4  mov    r10,QWORD PTR [rsp+0x8]                                            | 08fe9  mov    QWORD PTR [rsp+0x28],rdi
+08fc9  lea    r12,[rsp+0xe0]                                                     | 08fee  call   7d00
+08fd1  mov    QWORD PTR [rsp+0xb0],rdx                                           | 08ff3  movzx  eax,BYTE PTR [rsp+0xf0]
+08fd9  mov    edx,0x2                                                            | 08ffb  mov    rcx,QWORD PTR [rsp]
+08fde  mov    QWORD PTR [rsp+0xc0],rsi                                           | 08fff  cmp    al,0x1
+08fe6  mov    rdi,r12                                                            | 09001  je     9160
+08fe9  mov    QWORD PTR [rsp+0xb8],0x20                                          | 09007  cmp    al,0x2
+08ff5  mov    rsi,r10                                                            | 09009  je     90f0
+08ff8  mov    QWORD PTR [rsp+0xc8],0x20                                          | 0900f  xor    ecx,ecx
+09004  call   7d00                                                               | 09011  xor    eax,eax
+09009  movzx  edx,BYTE PTR [rsp+0x100]                                           | 09013  xor    edx,edx
+09011  cmp    dl,0x1                                                             | 09015  mov    DWORD PTR [rsp+0x40],edx
+09014  je     9110                                                               | 09019  mov    QWORD PTR [rsp+0x48],rax
+0901a  mov    r14,r15                                                            | 0901e  movdqa xmm0,XMMWORD PTR [rsp+0x40]
+0901d  cmp    dl,0x2                                                             | 09024  movaps XMMWORD PTR [rsp+0xa0],xmm0
+09020  je     90e0                                                               | 0902c  mov    DWORD PTR [rsp+0xa0],edx
+09026  xor    ecx,ecx                                                            | 09033  mov    QWORD PTR [rsp+0xa8],rax
+09028  xor    eax,eax                                                            | 0903b  movdqa xmm0,XMMWORD PTR [rsp+0xa0]
+0902a  xor    edx,edx                                                            | 09044  movaps XMMWORD PTR [rsp+0x40],xmm0
+0902c  mov    DWORD PTR [rsp+0x50],edx                                           | 09049  mov    DWORD PTR [rsp+0x40],edx
+09030  mov    QWORD PTR [rsp+0x58],rax                                           | 0904d  mov    QWORD PTR [rsp+0x48],rax
+09035  movdqa xmm0,XMMWORD PTR [rsp+0x50]                                        | 09052  movdqa xmm0,XMMWORD PTR [rsp+0x40]
+0903b  movaps XMMWORD PTR [rsp+0xb0],xmm0                                        | 09058  mov    QWORD PTR [rsp+0xb0],rcx
+09043  mov    DWORD PTR [rsp+0xb0],edx                                           | 09060  movaps XMMWORD PTR [rsp+0xd0],xmm0
+0904a  mov    QWORD PTR [rsp+0xb8],rax                                           | 09068  mov    DWORD PTR [rsp+0xd0],edx
+09052  movdqa xmm0,XMMWORD PTR [rsp+0xb0]                                        | 0906f  mov    QWORD PTR [rsp+0xd8],rax
+0905b  movaps XMMWORD PTR [rsp+0x50],xmm0                                        | 09077  movdqa xmm0,XMMWORD PTR [rsp+0xd0]
+09060  mov    DWORD PTR [rsp+0x50],edx                                           | 09080  movaps XMMWORD PTR [rsp+0xa0],xmm0
+09064  mov    QWORD PTR [rsp+0x58],rax                                           | 09088  jmp    8e4b
+09069  movdqa xmm0,XMMWORD PTR [rsp+0x50]                                        | 0908d  nop    DWORD PTR [rax]
+0906f  mov    QWORD PTR [rsp+0xc0],rcx                                           | 09090  lea    rax,[rip+0x3029]
+09077  movaps XMMWORD PTR [rsp+0xe0],xmm0                                        | 09097  mov    r12,r13
+0907f  mov    DWORD PTR [rsp+0xe0],edx                                           | 0909a  mov    DWORD PTR [rsp+0xd0],0x4
+09086  mov    QWORD PTR [rsp+0xe8],rax                                           | 090a5  mov    QWORD PTR [rsp+0xd8],rax
+0908e  movdqa xmm0,XMMWORD PTR [rsp+0xe0]                                        | 090ad  mov    QWORD PTR [rsp+0xe0],0x3
+09097  movaps XMMWORD PTR [rsp+0xb0],xmm0                                        | 090b9  jmp    8e2a
+0909f  jmp    8e2a                                                               | 090be  xchg   ax,ax
+090a4  nop    DWORD PTR [rax+0x0]                                                | 090c0  lea    rax,[rip+0x2ff9]
+090a8  lea    rax,[rip+0x3011]                                                   | 090c7  mov    DWORD PTR [rsp+0xa0],0x3
+090af  mov    r14,r15                                                            | 090d2  mov    QWORD PTR [rsp+0xa8],rax
+090b2  mov    DWORD PTR [rsp+0xb0],0x3                                           | 090da  mov    QWORD PTR [rsp+0xb0],0x3
+090bd  mov    QWORD PTR [rsp+0xb8],rax                                           | 090e6  jmp    8e4b
+090c5  mov    QWORD PTR [rsp+0xc0],0x3                                           | 090eb  nop    DWORD PTR [rax+rax*1+0x0]
+090d1  jmp    8e2a                                                               | 090f0  movdqa xmm0,XMMWORD PTR [rsp+0xd0]
+090d6  cs nop WORD PTR [rax+rax*1+0x0]                                           | 090f9  mov    edx,DWORD PTR [rsp+0xd0]
+090e0  movdqa xmm0,XMMWORD PTR [rsp+0xe0]                                        | 09100  mov    rax,QWORD PTR [rsp+0xd8]
+090e9  mov    edx,DWORD PTR [rsp+0xe0]                                           | 09108  mov    rcx,QWORD PTR [rsp+0xe0]
+090f0  mov    rax,QWORD PTR [rsp+0xe8]                                           | 09110  movaps XMMWORD PTR [rsp+0x40],xmm0
+090f8  mov    rcx,QWORD PTR [rsp+0xf0]                                           | 09115  jmp    9015
+09100  movaps XMMWORD PTR [rsp+0x50],xmm0                                        | 0911a  mov    rax,QWORD PTR [rbx]
+09105  jmp    902c                                                               | 0911d  movups XMMWORD PTR [rax],xmm0
+0910a  nop    WORD PTR [rax+rax*1+0x0]                                           | 09120  movdqa xmm0,XMMWORD PTR [rsp+0x80]
+09110  mov    rdi,QWORD PTR [rsp+0x18]                                           | 09129  movups XMMWORD PTR [rax+0x10],xmm0
+09115  lea    rdx,[rsp+0x50]                                                     | 0912d  movzx  edx,BYTE PTR [rsp+0x90]
+0911a  mov    QWORD PTR [rsp+0x50],r12                                           | 09135  mov    BYTE PTR [rax+0x21],0x1
+0911f  mov    QWORD PTR [rsp+0x10],rdx                                           | 09139  mov    BYTE PTR [rax+0x20],dl
+09124  mov    rsi,QWORD PTR [rsp+0x10]                                           | 0913c  add    rbp,0x20
+09129  mov    edx,0x1                                                            | 09140  add    QWORD PTR [rbx+0x10],0x1
+0912e  mov    QWORD PTR [rsp+0x18],rdi                                           | 09145  cmp    rdi,rbp
+09133  mov    rdi,QWORD PTR [rsp+0x8]                                            | 09148  jne    8dd0
+09138  mov    QWORD PTR [rsp+0x40],r10                                           | 0914e  mov    r12,r13
+0913d  mov    QWORD PTR [rsp+0x48],r11                                           | 09151  mov    BYTE PTR [r12+0x18],0x1
+09142  mov    QWORD PTR [rsp+0x58],0x20                                          | 09157  jmp    8e9b
+0914b  call   7d00                                                               | 0915c  nop    DWORD PTR [rax+0x0]
+09150  movzx  esi,BYTE PTR [rsp+0xd0]                                            | 09160  mov    rax,QWORD PTR [rsp+0x28]
+09158  mov    edx,DWORD PTR [rsp+0xb0]                                           | 09165  mov    rdi,QWORD PTR [rsp+0x38]
+0915f  mov    r12,QWORD PTR [rsp+0xb8]                                           | 0916a  mov    edx,0x1
+09167  mov    rdi,QWORD PTR [rsp+0xc0]                                           | 0916f  mov    QWORD PTR [rsp],r10
+0916f  cmp    sil,0x1                                                            | 09173  mov    QWORD PTR [rsp+0x8],r11
+09173  jne    922c                                                               | 09178  mov    QWORD PTR [rsp+0x40],rax
+09179  mov    BYTE PTR [rsp+0x70],r14b                                           | 0917d  lea    rax,[rsp+0x40]
+0917e  add    rbp,0x1                                                            | 09182  mov    QWORD PTR [rsp+0x30],rax
+09182  add    rbx,0x22                                                           | 09187  mov    rsi,QWORD PTR [rsp+0x30]
+09186  movdqa xmm0,XMMWORD PTR [rsp+0xb0]                                        | 0918c  mov    QWORD PTR [rsp+0x38],rdi
+0918f  mov    BYTE PTR [rsp+0x100],r14b                                          | 09191  mov    rdi,rcx
+09197  movaps XMMWORD PTR [rsp+0x50],xmm0                                        | 09194  mov    QWORD PTR [rsp+0x48],0x20
+0919c  movdqa xmm0,XMMWORD PTR [rsp+0xc0]                                        | 0919d  call   7d00
+091a5  mov    DWORD PTR [rsp+0x50],edx                                           | 091a2  movzx  edi,BYTE PTR [rsp+0xc0]
+091a9  movaps XMMWORD PTR [rsp+0x60],xmm0                                        | 091aa  mov    edx,DWORD PTR [rsp+0xa0]
+091ae  mov    QWORD PTR [rsp+0x58],r12                                           | 091b1  mov    rax,QWORD PTR [rsp+0xa8]
+091b3  movdqa xmm0,XMMWORD PTR [rsp+0x50]                                        | 091b9  mov    rsi,QWORD PTR [rsp+0xb0]
+091b9  mov    QWORD PTR [rsp+0x60],rdi                                           | 091c1  cmp    dil,0x1
+091be  movaps XMMWORD PTR [rsp+0xe0],xmm0                                        | 091c5  jne    9284
+091c6  movdqa xmm0,XMMWORD PTR [rsp+0x60]                                        | 091cb  movdqa xmm0,XMMWORD PTR [rsp+0xa0]
+091cc  mov    DWORD PTR [rsp+0xe0],edx                                           | 091d4  cmp    BYTE PTR [rsp+0x91],0x0
+091d3  movaps XMMWORD PTR [rsp+0xf0],xmm0                                        | 091dc  mov    BYTE PTR [rsp+0x60],r13b
+091db  mov    QWORD PTR [rsp+0xe8],r12                                           | 091e1  mov    BYTE PTR [rsp+0xf0],r13b
+091e3  movdqa xmm0,XMMWORD PTR [rsp+0xe0]                                        | 091e9  movaps XMMWORD PTR [rsp+0x40],xmm0
+091ec  mov    QWORD PTR [rsp+0xf0],rdi                                           | 091ee  movdqa xmm0,XMMWORD PTR [rsp+0xb0]
+091f4  movaps XMMWORD PTR [rsp+0x80],xmm0                                        | 091f7  mov    DWORD PTR [rsp+0x40],edx
+091fc  movdqa xmm0,XMMWORD PTR [rsp+0xf0]                                        | 091fb  movaps XMMWORD PTR [rsp+0x50],xmm0
+09205  mov    BYTE PTR [rsp+0xa0],r14b                                           | 09200  mov    QWORD PTR [rsp+0x48],rax
+0920d  mov    BYTE PTR [rsp+0xa1],0x1                                            | 09205  movdqa xmm0,XMMWORD PTR [rsp+0x40]
+09215  movaps XMMWORD PTR [rsp+0x90],xmm0                                        | 0920b  mov    QWORD PTR [rsp+0x50],rsi
+0921d  cmp    QWORD PTR [rsp],rbp                                                | 09210  movaps XMMWORD PTR [rsp+0xd0],xmm0
+09221  je     9250                                                               | 09218  movdqa xmm0,XMMWORD PTR [rsp+0x50]
+09223  mov    rdx,QWORD PTR [r13+0x8]                                            | 0921e  movaps XMMWORD PTR [rsp+0xe0],xmm0
+09227  jmp    8f5a                                                               | 09226  je     92a0
+0922c  mov    rcx,rdi                                                            | 09228  mov    DWORD PTR [rsp+0xd0],edx
+0922f  mov    rax,r12                                                            | 0922f  add    r14,0x1
+09232  mov    r14,r15                                                            | 09233  add    rbp,0x22
+09235  cmp    sil,0x2                                                            | 09237  mov    QWORD PTR [rsp+0xd8],rax
+09239  je     9043                                                               | 0923f  movdqa xmm0,XMMWORD PTR [rsp+0xd0]
+0923f  xor    ecx,ecx                                                            | 09248  mov    QWORD PTR [rsp+0xe0],rsi
+09241  xor    eax,eax                                                            | 09250  movaps XMMWORD PTR [rsp+0x70],xmm0
+09243  xor    edx,edx                                                            | 09255  movdqa xmm0,XMMWORD PTR [rsp+0xe0]
+09245  jmp    9060                                                               | 0925e  mov    BYTE PTR [rsp+0x90],r13b
+0924a  nop    WORD PTR [rax+rax*1+0x0]                                           | 09266  mov    BYTE PTR [rsp+0x91],0x1
+09250  mov    r9,QWORD PTR [rsp]                                                 | 0926e  movaps XMMWORD PTR [rsp+0x80],xmm0
+09254  mov    rax,QWORD PTR [r13+0x0]                                            | 09276  cmp    rbx,r14
+09258  mov    r8,r15                                                             | 09279  je     92f3
+0925b  mov    rbx,r13                                                            | 0927b  mov    rcx,QWORD PTR [r15+0x8]
+0925e  mov    rbp,QWORD PTR [rsp+0x28]                                           | 0927f  jmp    8f4a
+09263  mov    r15,QWORD PTR [rsp+0x30]                                           | 09284  mov    rcx,rsi
+09268  mov    rdx,r9                                                             | 09287  cmp    dil,0x2
+0926b  mov    rdi,QWORD PTR [rsp+0x38]                                           | 0928b  je     902c
+09270  shl    rdx,0x4                                                            | 09291  xor    ecx,ecx
+09274  add    rdx,r9                                                             | 09293  xor    eax,eax
+09277  add    rdx,rdx                                                            | 09295  xor    edx,edx
+0927a  add    rax,rdx                                                            | 09297  jmp    9049
+0927d  movdqa xmm0,XMMWORD PTR [rsp+0x80]                                        | 0929c  nop    DWORD PTR [rax+0x0]
+09286  movups XMMWORD PTR [rax],xmm0                                             | 092a0  mov    DWORD PTR [rsp+0xd0],edx
+09289  movdqa xmm0,XMMWORD PTR [rsp+0x90]                                        | 092a7  add    r14,0x1
+09292  movups XMMWORD PTR [rax+0x10],xmm0                                        | 092ab  add    rbp,0x22
+09296  movzx  ecx,BYTE PTR [rsp+0xa0]                                            | 092af  mov    QWORD PTR [rsp+0xd8],rax
+0929e  mov    BYTE PTR [rax+0x21],0x1                                            | 092b7  movdqa xmm0,XMMWORD PTR [rsp+0xd0]
+092a2  mov    BYTE PTR [rax+0x20],cl                                             | 092c0  mov    QWORD PTR [rsp+0xe0],rsi
+092a5  mov    rax,QWORD PTR [rbx]                                                | 092c8  movaps XMMWORD PTR [rsp+0x70],xmm0
+092a8  add    rdx,rax                                                            | 092cd  movdqa xmm0,XMMWORD PTR [rsp+0xe0]
+092ab  cmp    rax,rdx                                                            | 092d6  mov    BYTE PTR [rsp+0x90],r13b
+092ae  je     92f1                                                               | 092de  mov    BYTE PTR [rsp+0x91],0x1
+092b0  mov    rcx,rdx                                                            | 092e6  movaps XMMWORD PTR [rsp+0x80],xmm0
+092b3  sub    rcx,rax                                                            | 092ee  cmp    r14,rbx
+092b6  and    ecx,0x2                                                            | 092f1  jne    927b
+092b9  je     92e0                                                               | 092f3  mov    r8,rbx
+092bb  mov    BYTE PTR [rax+0x21],0x0                                            | 092f6  mov    rcx,QWORD PTR [r15]
+092bf  add    rax,0x22                                                           | 092f9  movdqa xmm0,XMMWORD PTR [rsp+0x70]
+092c3  cmp    rdx,rax                                                            | 092ff  mov    r13,r12
+092c6  je     92f1                                                               | 09302  mov    rax,r8
+092c8  data16 cs nop WORD PTR [rax+rax*1+0x0]                                    | 09305  mov    rbp,QWORD PTR [rsp+0x10]
+092d3  data16 cs nop WORD PTR [rax+rax*1+0x0]                                    | 0930a  mov    rdi,QWORD PTR [rsp+0x18]
+092de  xchg   ax,ax                                                              | 0930f  mov    rbx,r15
+092e0  mov    BYTE PTR [rax+0x21],0x0                                            | 09312  shl    rax,0x4
+092e4  add    rax,0x44                                                           | 09316  mov    rsi,QWORD PTR [rsp+0x20]
+092e8  mov    BYTE PTR [rax-0x1],0x0                                             | 0931b  add    rax,r8
+092ec  cmp    rdx,rax                                                            | 0931e  lea    rdx,[rcx+rax*2]
+092ef  jne    92e0                                                               | 09322  movups XMMWORD PTR [rdx],xmm0
+092f1  add    rbp,0x20                                                           | 09325  mov    r9,rdx
+092f5  add    QWORD PTR [rbx+0x10],0x1                                           | 09328  movdqa xmm0,XMMWORD PTR [rsp+0x80]
+092fa  cmp    r15,rbp                                                            | 09331  sub    r9,rcx
+092fd  jne    8dd0                                                               | 09334  movups XMMWORD PTR [rdx+0x10],xmm0
+09303  mov    r14,r8                                                             | 09338  movzx  eax,BYTE PTR [rsp+0x90]
+09306  mov    BYTE PTR [r14+0x18],0x1                                            | 09340  and    r9d,0x2
+0930b  jmp    8e77                                                               | 09344  mov    BYTE PTR [rdx+0x21],0x1
+09310  mov    rdi,QWORD PTR [rdx+0x10]                                           | 09348  mov    BYTE PTR [rdx+0x20],al
+09314  mov    r9,QWORD PTR [rdx+0x18]                                            | 0934b  mov    rax,rcx
+09318  xor    rdi,QWORD PTR [rsp+0x90]                                           | 0934e  je     9380
+09320  xor    r9,QWORD PTR [rsp+0x98]                                            | 09350  add    rax,0x22
+09328  or     rdi,r9                                                             | 09354  mov    BYTE PTR [rcx+0x21],0x0
+0932b  jne    8fb9                                                               | 09358  cmp    rdx,rax
+09331  xor    edi,edi                                                            | 0935b  je     913c
+09333  jmp    8fbe                                                               | 09361  data16 cs nop WORD PTR [rax+rax*1+0x0]
+09338  mov    rax,QWORD PTR [rbx]                                                | 0936c  data16 cs nop WORD PTR [rax+rax*1+0x0]
+0933b  xor    edx,edx                                                            | 09377  nop    WORD PTR [rax+rax*1+0x0]
+0933d  cmp    BYTE PTR [rax+0x21],0x0                                            | 09380  mov    BYTE PTR [rax+0x21],0x0
+09341  jne    927d                                                               | 09384  add    rax,0x44
+09347  movups XMMWORD PTR [rax],xmm0                                             | 09388  mov    BYTE PTR [rax-0x1],0x0
+0934a  movdqa xmm0,XMMWORD PTR [rsp+0x90]                                        | 0938c  cmp    rdx,rax
+09353  movups XMMWORD PTR [rax+0x10],xmm0                                        | 0938f  jne    9380
+09357  movzx  edx,BYTE PTR [rsp+0xa0]                                            | 09391  jmp    913c
+0935f  mov    BYTE PTR [rax+0x21],0x1                                            | 09396  cs nop WORD PTR [rax+rax*1+0x0]
+09363  mov    BYTE PTR [rax+0x20],dl                                             | 093a0  mov    rdx,QWORD PTR [rax+0x10]
+09366  jmp    92f1                                                               | 093a4  mov    rcx,QWORD PTR [rax+0x18]
+                                                                                 | 093a8  xor    rdx,QWORD PTR [rsp+0x80]
+                                                                                 | 093b0  xor    rcx,QWORD PTR [rsp+0x88]
+                                                                                 | 093b8  or     rdx,rcx
+                                                                                 | 093bb  jne    8f95
+                                                                                 | 093c1  xor    edx,edx
+                                                                                 | 093c3  jmp    8f9a
+
+gcc detail::final_root
+
+.text edd224068d189ac9446de7af86cb82881245efd57a0177bbad9a14b87779cb99           | .text 069a5314a2e7d8bda5bb01b6ac25eb098c5595010af594ce06112f6e986a4119
+Address 0x8730                                                                   | Address 0x8730
+Size 1614 bytes                                                                  | Size 1644 bytes
+Instructions 296                                                                 | Instructions 299
+Calls 4                                                                          | Calls 4
+Conditional jumps 22                                                             | Conditional jumps 23
+Entry SHA-256 4cc6c76064fac5f149381492c8d624e1eb8b5f1d6de7e14f22da109002f849bf   | Entry SHA-256 19c68d896bf1773b4db6b585f5bcfff2ee34f9649ebc4d4c8cdf2a0235b31cc7
+08730  push   r15                                                                | 08730  push   r15
+08732  push   r14                                                                | 08732  push   r14
+08734  push   r13                                                                | 08734  push   r13
+08736  push   r12                                                                | 08736  push   r12
+08738  push   rbp                                                                | 08738  push   rbp
+08739  push   rbx                                                                | 08739  push   rbx
+0873a  mov    rbx,rdi                                                            | 0873a  mov    rbx,rdi
+0873d  sub    rsp,0x148                                                          | 0873d  sub    rsp,0x148
+08744  mov    rdi,QWORD PTR [rsi+0x10]                                           | 08744  mov    r9,QWORD PTR [rsi+0x10]
+08748  test   rdi,rdi                                                            | 08748  test   r9,r9
+0874b  jne    8778                                                               | 0874b  jne    8778
+0874d  pxor   xmm0,xmm0                                                          | 0874d  pxor   xmm0,xmm0
+08751  movups XMMWORD PTR [rbx+0x20],xmm0                                        | 08751  movups XMMWORD PTR [rdi+0x20],xmm0
+08755  mov    BYTE PTR [rbx+0x28],0x1                                            | 08755  mov    BYTE PTR [rdi+0x28],0x1
+08759  movups XMMWORD PTR [rbx],xmm0                                             | 08759  movups XMMWORD PTR [rdi],xmm0
+0875c  movups XMMWORD PTR [rbx+0x10],xmm0                                        | 0875c  movups XMMWORD PTR [rdi+0x10],xmm0
+08760  add    rsp,0x148                                                          | 08760  add    rsp,0x148
+08767  mov    rax,rbx                                                            | 08767  mov    rax,rbx
+0876a  pop    rbx                                                                | 0876a  pop    rbx
+0876b  pop    rbp                                                                | 0876b  pop    rbp
+0876c  pop    r12                                                                | 0876c  pop    r12
+0876e  pop    r13                                                                | 0876e  pop    r13
+08770  pop    r14                                                                | 08770  pop    r14
+08772  pop    r15                                                                | 08772  pop    r15
+08774  ret                                                                       | 08774  ret
+08775  nop    DWORD PTR [rax]                                                    | 08775  nop    DWORD PTR [rax]
+08778  xor    r15d,r15d                                                          | 08778  xor    ecx,ecx
+0877b  tzcnt  r15,rdi                                                            | 0877a  mov    rdx,QWORD PTR [rsi]
+08780  movsxd r15,r15d                                                           | 0877d  tzcnt  rcx,r9
+08783  cmp    r15,QWORD PTR [rsi+0x8]                                            | 08782  movsxd r13,ecx
+08787  jae    884d                                                               | 08785  cmp    r13,QWORD PTR [rsi+0x8]
+0878d  mov    rax,r15                                                            | 08789  jae    8c95
+08790  mov    rdx,QWORD PTR [rsi]                                                | 0878f  mov    rax,r13
+08793  shl    rax,0x4                                                            | 08792  shl    rax,0x4
+08797  add    rax,r15                                                            | 08796  add    rax,r13
+0879a  lea    rax,[rdx+rax*2]                                                    | 08799  lea    rax,[rdx+rax*2]
+0879e  cmp    BYTE PTR [rax+0x21],0x0                                            | 0879d  cmp    BYTE PTR [rax+0x21],0x0
+087a2  je     884d                                                               | 087a1  je     8c95
+087a8  movdqu xmm0,XMMWORD PTR [rax]                                             | 087a7  movdqu xmm0,XMMWORD PTR [rax]
+087ac  lea    r14,[r15+0x1]                                                      | 087ab  lea    r15,[r13+0x1]
+087b0  movaps XMMWORD PTR [rsp+0xb0],xmm0                                        | 087af  movaps XMMWORD PTR [rsp+0xb0],xmm0
+087b8  movdqu xmm0,XMMWORD PTR [rax+0x10]                                        | 087b7  movdqu xmm0,XMMWORD PTR [rax+0x10]
+087bd  movzx  eax,BYTE PTR [rax+0x20]                                            | 087bc  movzx  eax,BYTE PTR [rax+0x20]
+087c1  mov    BYTE PTR [rsp+0xd1],0x1                                            | 087c0  mov    BYTE PTR [rsp+0xd1],0x1
+087c9  mov    BYTE PTR [rsp+0xd0],al                                             | 087c8  mov    BYTE PTR [rsp+0xd0],al
+087d0  bsr    rax,rdi                                                            | 087cf  bsr    rax,r9
+087d4  cdqe                                                                      | 087d3  cdqe
+087d6  movaps XMMWORD PTR [rsp+0xc0],xmm0                                        | 087d5  movaps XMMWORD PTR [rsp+0xc0],xmm0
+087de  mov    QWORD PTR [rsp+0x38],rax                                           | 087dd  mov    QWORD PTR [rsp+0x18],rax
+087e3  cmp    rax,r14                                                            | 087e2  cmp    rax,r15
+087e6  jb     8818                                                               | 087e5  jb     8817
+087e8  mov    QWORD PTR [rsp+0x30],rdi                                           | 087e7  mov    QWORD PTR [rsp+0x10],r9
+087ed  mov    QWORD PTR [rsp+0x50],rsi                                           | 087ec  mov    QWORD PTR [rsp+0x60],rsi
+087f2  mov    QWORD PTR [rsp+0x8],rbx                                            | 087f1  mov    QWORD PTR [rsp+0x8],rbx
+087f7  mov    rbx,r14                                                            | 087f6  mov    rbx,r15
+087fa  mov    r14,r15                                                            | 087f9  mov    r15,r13
+087fd  mov    rax,QWORD PTR [rsp+0x30]                                           | 087fc  mov    rax,QWORD PTR [rsp+0x10]
+08802  bt     rax,rbx                                                            | 08801  bt     rax,rbx
+08806  jb     8870                                                               | 08805  jb     8848
+08808  add    rbx,0x1                                                            | 08807  add    rbx,0x1
+0880c  cmp    QWORD PTR [rsp+0x38],rbx                                           | 0880b  cmp    QWORD PTR [rsp+0x18],rbx
+08811  jae    87fd                                                               | 08810  jae    87fc
+08813  mov    rbx,QWORD PTR [rsp+0x8]                                            | 08812  mov    rbx,QWORD PTR [rsp+0x8]
+08818  movdqa xmm0,XMMWORD PTR [rsp+0xb0]                                        | 08817  movdqa xmm0,XMMWORD PTR [rsp+0xb0]
+08821  movzx  eax,BYTE PTR [rsp+0xd0]                                            | 08820  movzx  eax,BYTE PTR [rsp+0xd0]
+08829  movups XMMWORD PTR [rbx],xmm0                                             | 08828  movups XMMWORD PTR [rbx],xmm0
+0882c  movdqa xmm0,XMMWORD PTR [rsp+0xc0]                                        | 0882b  movdqa xmm0,XMMWORD PTR [rsp+0xc0]
+08835  mov    BYTE PTR [rbx+0x20],al                                             | 08834  mov    BYTE PTR [rbx+0x20],al
+08838  mov    BYTE PTR [rbx+0x28],0x1                                            | 08837  mov    BYTE PTR [rbx+0x28],0x1
+0883c  movups XMMWORD PTR [rbx+0x10],xmm0                                        | 0883b  movups XMMWORD PTR [rbx+0x10],xmm0
+08840  jmp    8760                                                               | 0883f  jmp    8760
+08845  nop    DWORD PTR [rax]                                                    | 08844  nop    DWORD PTR [rax+0x0]
+08848  mov    rbx,QWORD PTR [rsp+0x8]                                            | 08848  mov    rax,QWORD PTR [rsp+0x60]
+0884d  lea    rax,[rip+0x386c]                                                   | 0884d  mov    rdx,QWORD PTR [rax]
+08854  mov    DWORD PTR [rbx],0x3                                                | 08850  cmp    rbx,QWORD PTR [rax+0x8]
+0885a  mov    QWORD PTR [rbx+0x8],rax                                            | 08854  jae    8c90
+0885e  mov    QWORD PTR [rbx+0x10],0x3                                           | 0885a  mov    rax,rbx
+08866  mov    BYTE PTR [rbx+0x28],0x2                                            | 0885d  shl    rax,0x4
+0886a  jmp    8760                                                               | 08861  add    rax,rbx
+0886f  nop                                                                       | 08864  lea    r13,[rdx+rax*2]
+08870  mov    rcx,QWORD PTR [rsp+0x50]                                           | 08868  cmp    BYTE PTR [r13+0x21],0x0
+08875  cmp    rbx,QWORD PTR [rcx+0x8]                                            | 0886d  je     8c90
+08879  jae    8848                                                               | 08873  lea    rax,[rsp+0x80]
+0887b  mov    rax,rbx                                                            | 0887b  lea    rbp,[rsp+0xb0]
+0887e  mov    rdx,QWORD PTR [rcx]                                                | 08883  mov    QWORD PTR [rsp+0x40],rax
+08881  shl    rax,0x4                                                            | 08888  lea    r12,[rsp+0xe0]
+08885  add    rax,rbx                                                            | 08890  lea    r14,[rsp+0x110]
+08888  lea    rax,[rdx+rax*2]                                                    | 08898  cmp    r15,rbx
+0888c  cmp    BYTE PTR [rax+0x21],0x0                                            | 0889b  jae    8b10
+08890  mov    QWORD PTR [rsp+0x58],rax                                           | 088a1  mov    QWORD PTR [rsp+0x68],r13
+08895  je     8848                                                               | 088a6  mov    r13,rbp
+08897  lea    rax,[rsp+0x80]                                                     | 088a9  mov    rbp,rbx
+0889f  lea    rbp,[rsp+0xb0]                                                     | 088ac  mov    rbx,r15
+088a7  mov    QWORD PTR [rsp+0x40],rax                                           | 088af  nop
+088ac  lea    r12,[rsp+0xe0]                                                     | 088b0  mov    rsi,r12
+088b4  lea    r13,[rsp+0x110]                                                    | 088b3  mov    edx,0x2
+088bc  cmp    r14,rbx                                                            | 088b8  mov    rdi,r14
+088bf  jae    8b2c                                                               | 088bb  mov    QWORD PTR [rsp+0xe0],r13
+088c5  mov    r15,rbp                                                            | 088c3  mov    QWORD PTR [rsp+0xe8],0x20
+088c8  mov    rbp,rbx                                                            | 088cf  movzx  r15d,BYTE PTR [rsp+0xd0]
+088cb  mov    rbx,r14                                                            | 088d8  mov    QWORD PTR [rsp+0xf0],r13
+088ce  xchg   ax,ax                                                              | 088e0  mov    QWORD PTR [rsp+0xf8],0x20
+088d0  mov    rsi,r12                                                            | 088ec  call   7d00
+088d3  mov    edx,0x2                                                            | 088f1  movzx  eax,BYTE PTR [rsp+0x130]
+088d8  mov    rdi,r13                                                            | 088f9  cmp    al,0x1
+088db  mov    QWORD PTR [rsp+0xe0],r15                                           | 088fb  je     89d0
+088e3  mov    QWORD PTR [rsp+0xe8],0x20                                          | 08901  mov    rbx,QWORD PTR [rsp+0x8]
+088ef  movzx  r14d,BYTE PTR [rsp+0xd0]                                           | 08906  cmp    al,0x2
+088f8  mov    QWORD PTR [rsp+0xf0],r15                                           | 08908  je     89a0
+08900  mov    QWORD PTR [rsp+0xf8],0x20                                          | 0890e  xor    esi,esi
+0890c  call   7d00                                                               | 08910  xor    eax,eax
+08911  movzx  eax,BYTE PTR [rsp+0x130]                                           | 08912  xor    edx,edx
+08919  cmp    al,0x1                                                             | 08914  mov    DWORD PTR [rsp+0x80],edx
+0891b  je     89f0                                                               | 0891b  mov    QWORD PTR [rsp+0x88],rax
+08921  mov    rbx,QWORD PTR [rsp+0x8]                                            | 08923  movdqa xmm0,XMMWORD PTR [rsp+0x80]
+08926  cmp    al,0x2                                                             | 0892c  movaps XMMWORD PTR [rsp+0xe0],xmm0
+08928  je     89c0                                                               | 08934  mov    DWORD PTR [rsp+0xe0],edx
+0892e  xor    ecx,ecx                                                            | 0893b  mov    QWORD PTR [rsp+0xe8],rax
+08930  xor    eax,eax                                                            | 08943  movdqa xmm0,XMMWORD PTR [rsp+0xe0]
+08932  xor    edx,edx                                                            | 0894c  movaps XMMWORD PTR [rsp+0x80],xmm0
+08934  mov    DWORD PTR [rsp+0x80],edx                                           | 08954  mov    DWORD PTR [rsp+0x80],edx
+0893b  mov    QWORD PTR [rsp+0x88],rax                                           | 0895b  mov    QWORD PTR [rsp+0x88],rax
+08943  movdqa xmm0,XMMWORD PTR [rsp+0x80]                                        | 08963  movdqa xmm0,XMMWORD PTR [rsp+0x80]
+0894c  movaps XMMWORD PTR [rsp+0xe0],xmm0                                        | 0896c  movaps XMMWORD PTR [rsp+0x110],xmm0
+08954  mov    DWORD PTR [rsp+0xe0],edx                                           | 08974  mov    DWORD PTR [rsp+0x110],edx
+0895b  mov    QWORD PTR [rsp+0xe8],rax                                           | 0897b  mov    QWORD PTR [rsp+0x118],rax
+08963  movdqa xmm0,XMMWORD PTR [rsp+0xe0]                                        | 08983  movdqa xmm0,XMMWORD PTR [rsp+0x110]
+0896c  movaps XMMWORD PTR [rsp+0x80],xmm0                                        | 0898c  mov    QWORD PTR [rbx+0x10],rsi
+08974  mov    DWORD PTR [rsp+0x80],edx                                           | 08990  mov    BYTE PTR [rbx+0x28],0x2
+0897b  mov    QWORD PTR [rsp+0x88],rax                                           | 08994  movups XMMWORD PTR [rbx],xmm0
+08983  movdqa xmm0,XMMWORD PTR [rsp+0x80]                                        | 08997  jmp    8760
+0898c  movaps XMMWORD PTR [rsp+0x110],xmm0                                       | 0899c  nop    DWORD PTR [rax+0x0]
+08994  mov    DWORD PTR [rsp+0x110],edx                                          | 089a0  movdqa xmm0,XMMWORD PTR [rsp+0x110]
+0899b  mov    QWORD PTR [rsp+0x118],rax                                          | 089a9  mov    edx,DWORD PTR [rsp+0x110]
+089a3  movdqa xmm0,XMMWORD PTR [rsp+0x110]                                       | 089b0  mov    rax,QWORD PTR [rsp+0x118]
+089ac  mov    QWORD PTR [rbx+0x10],rcx                                           | 089b8  mov    rsi,QWORD PTR [rsp+0x120]
+089b0  mov    BYTE PTR [rbx+0x28],0x2                                            | 089c0  movaps XMMWORD PTR [rsp+0x80],xmm0
+089b4  movups XMMWORD PTR [rbx],xmm0                                             | 089c8  jmp    8914
+089b7  jmp    8760                                                               | 089cd  nop    DWORD PTR [rax]
+089bc  nop    DWORD PTR [rax+0x0]                                                | 089d0  mov    rsi,QWORD PTR [rsp+0x40]
+089c0  movdqa xmm0,XMMWORD PTR [rsp+0x110]                                       | 089d5  mov    edx,0x1
+089c9  mov    edx,DWORD PTR [rsp+0x110]                                          | 089da  mov    rdi,r12
+089d0  mov    rax,QWORD PTR [rsp+0x118]                                          | 089dd  mov    QWORD PTR [rsp+0x30],r10
+089d8  mov    rcx,QWORD PTR [rsp+0x120]                                          | 089e2  mov    QWORD PTR [rsp+0x38],r11
+089e0  movaps XMMWORD PTR [rsp+0x80],xmm0                                        | 089e7  mov    QWORD PTR [rsp+0x80],r14
+089e8  jmp    8934                                                               | 089ef  mov    QWORD PTR [rsp+0x88],0x20
+089ed  nop    DWORD PTR [rax]                                                    | 089fb  call   7d00
+089f0  mov    rsi,QWORD PTR [rsp+0x40]                                           | 08a00  movzx  edi,BYTE PTR [rsp+0x100]
+089f5  mov    edx,0x1                                                            | 08a08  mov    edx,DWORD PTR [rsp+0xe0]
+089fa  mov    rdi,r12                                                            | 08a0f  mov    rax,QWORD PTR [rsp+0xe8]
+089fd  mov    QWORD PTR [rsp+0x20],r10                                           | 08a17  mov    rsi,QWORD PTR [rsp+0xf0]
+08a02  mov    QWORD PTR [rsp+0x28],r11                                           | 08a1f  cmp    dil,0x1
+08a07  mov    QWORD PTR [rsp+0x80],r13                                           | 08a23  mov    r10,QWORD PTR [rsp+0x30]
+08a0f  mov    QWORD PTR [rsp+0x88],0x20                                          | 08a28  mov    r11,QWORD PTR [rsp+0x38]
+08a1b  call   7d00                                                               | 08a2d  jne    8c60
+08a20  mov    r10,QWORD PTR [rsp+0x20]                                           | 08a33  movdqa xmm0,XMMWORD PTR [rsp+0xe0]
+08a25  mov    r11,QWORD PTR [rsp+0x28]                                           | 08a3c  add    rbx,0x1
+08a2a  movzx  r9d,BYTE PTR [rsp+0x100]                                           | 08a40  cmp    BYTE PTR [rsp+0xd1],0x0
+08a33  mov    edx,DWORD PTR [rsp+0xe0]                                           | 08a48  mov    BYTE PTR [rsp+0xa0],r15b
+08a3a  mov    rax,QWORD PTR [rsp+0xe8]                                           | 08a50  mov    BYTE PTR [rsp+0x130],r15b
+08a42  mov    rsi,QWORD PTR [rsp+0xf0]                                           | 08a58  movaps XMMWORD PTR [rsp+0x80],xmm0
+08a4a  cmp    r9b,0x1                                                            | 08a60  movdqa xmm0,XMMWORD PTR [rsp+0xf0]
+08a4e  jne    8d28                                                               | 08a69  mov    DWORD PTR [rsp+0x80],edx
+08a54  movdqa xmm0,XMMWORD PTR [rsp+0xe0]                                        | 08a70  movaps XMMWORD PTR [rsp+0x90],xmm0
+08a5d  add    rbx,0x1                                                            | 08a78  mov    QWORD PTR [rsp+0x88],rax
+08a61  cmp    BYTE PTR [rsp+0xd1],0x0                                            | 08a80  movdqa xmm0,XMMWORD PTR [rsp+0x80]
+08a69  mov    BYTE PTR [rsp+0xa0],r14b                                           | 08a89  mov    QWORD PTR [rsp+0x90],rsi
+08a71  mov    BYTE PTR [rsp+0x130],r14b                                          | 08a91  movaps XMMWORD PTR [rsp+0x110],xmm0
+08a79  movaps XMMWORD PTR [rsp+0x80],xmm0                                        | 08a99  movdqa xmm0,XMMWORD PTR [rsp+0x90]
+08a81  movdqa xmm0,XMMWORD PTR [rsp+0xf0]                                        | 08aa2  mov    DWORD PTR [rsp+0x110],edx
+08a8a  mov    DWORD PTR [rsp+0x80],edx                                           | 08aa9  movaps XMMWORD PTR [rsp+0x120],xmm0
+08a91  movaps XMMWORD PTR [rsp+0x90],xmm0                                        | 08ab1  mov    QWORD PTR [rsp+0x118],rax
+08a99  mov    QWORD PTR [rsp+0x88],rax                                           | 08ab9  movdqa xmm0,XMMWORD PTR [rsp+0x110]
+08aa1  movdqa xmm0,XMMWORD PTR [rsp+0x80]                                        | 08ac2  mov    QWORD PTR [rsp+0x120],rsi
+08aaa  mov    QWORD PTR [rsp+0x90],rsi                                           | 08aca  movaps XMMWORD PTR [rsp+0xb0],xmm0
+08ab2  movaps XMMWORD PTR [rsp+0x110],xmm0                                       | 08ad2  movdqa xmm0,XMMWORD PTR [rsp+0x120]
+08aba  movdqa xmm0,XMMWORD PTR [rsp+0x90]                                        | 08adb  mov    BYTE PTR [rsp+0xd0],r15b
+08ac3  mov    DWORD PTR [rsp+0x110],edx                                          | 08ae3  mov    BYTE PTR [rsp+0xd1],0x1
+08aca  movaps XMMWORD PTR [rsp+0x120],xmm0                                       | 08aeb  movaps XMMWORD PTR [rsp+0xc0],xmm0
+08ad2  mov    QWORD PTR [rsp+0x118],rax                                          | 08af3  je     8c80
+08ada  movdqa xmm0,XMMWORD PTR [rsp+0x110]                                       | 08af9  cmp    rbp,rbx
+08ae3  mov    QWORD PTR [rsp+0x120],rsi                                          | 08afc  jne    88b0
+08aeb  movaps XMMWORD PTR [rsp+0xb0],xmm0                                        | 08b02  mov    rbx,rbp
+08af3  movdqa xmm0,XMMWORD PTR [rsp+0x120]                                       | 08b05  mov    rbp,r13
+08afc  mov    BYTE PTR [rsp+0xd0],r14b                                           | 08b08  mov    r13,QWORD PTR [rsp+0x68]
+08b04  mov    BYTE PTR [rsp+0xd1],0x1                                            | 08b0d  mov    r15,rbx
+08b0c  movaps XMMWORD PTR [rsp+0xc0],xmm0                                        | 08b10  movzx  r8d,BYTE PTR [r13+0x20]
+08b14  je     8d48                                                               | 08b15  test   r8b,r8b
+08b1a  cmp    rbp,rbx                                                            | 08b18  jne    8b54
+08b1d  jne    88d0                                                               | 08b1a  movzx  r8d,BYTE PTR [rsp+0xd0]
+08b23  mov    rbx,rbp                                                            | 08b23  test   r8b,r8b
+08b26  mov    rbp,r15                                                            | 08b26  jne    8b54
+08b29  mov    r14,rbx                                                            | 08b28  mov    rax,QWORD PTR [r13+0x0]
+08b2c  mov    rdi,QWORD PTR [rsp+0x58]                                           | 08b2c  mov    rdx,QWORD PTR [r13+0x8]
+08b31  movzx  ecx,BYTE PTR [rdi+0x20]                                            | 08b30  xor    rax,QWORD PTR [rsp+0xb0]
+08b35  test   cl,cl                                                              | 08b38  xor    rdx,QWORD PTR [rsp+0xb8]
+08b37  jne    8b6f                                                               | 08b40  or     rax,rdx
+08b39  movzx  ecx,BYTE PTR [rsp+0xd0]                                            | 08b43  je     8d74
+08b41  test   cl,cl                                                              | 08b49  mov    eax,0x1
+08b43  jne    8b6f                                                               | 08b4e  test   eax,eax
+08b45  mov    rax,QWORD PTR [rdi]                                                | 08b50  sete   r8b
+08b48  mov    rdx,QWORD PTR [rdi+0x8]                                            | 08b54  mov    rdx,QWORD PTR [rsp+0x58]
+08b4c  xor    rax,QWORD PTR [rsp+0xb0]                                           | 08b59  mov    QWORD PTR [rsp+0x50],r12
+08b54  xor    rdx,QWORD PTR [rsp+0xb8]                                           | 08b5e  mov    rdi,r14
+08b5c  or     rax,rdx                                                            | 08b61  mov    rsi,QWORD PTR [rsp+0x50]
+08b5f  je     8d56                                                               | 08b66  mov    QWORD PTR [rsp+0x40],r10
+08b65  mov    eax,0x1                                                            | 08b6b  mov    QWORD PTR [rsp+0x58],rdx
+08b6a  test   eax,eax                                                            | 08b70  mov    edx,0x2
+08b6c  sete   cl                                                                 | 08b75  mov    QWORD PTR [rsp+0x48],r11
+08b6f  mov    rdx,QWORD PTR [rsp+0x68]                                           | 08b7a  mov    BYTE PTR [rsp+0x30],r8b
+08b74  mov    rax,QWORD PTR [rsp+0x58]                                           | 08b7f  mov    QWORD PTR [rsp+0xe0],r13
+08b79  mov    QWORD PTR [rsp+0x60],r12                                           | 08b87  mov    QWORD PTR [rsp+0xe8],0x20
+08b7e  mov    rdi,r13                                                            | 08b93  mov    QWORD PTR [rsp+0xf0],rbp
+08b81  mov    rsi,QWORD PTR [rsp+0x60]                                           | 08b9b  mov    QWORD PTR [rsp+0xf8],0x20
+08b86  mov    QWORD PTR [rsp+0x40],r10                                           | 08ba7  call   7d00
+08b8b  mov    QWORD PTR [rsp+0x68],rdx                                           | 08bac  movzx  r8d,BYTE PTR [rsp+0x30]
+08b90  mov    edx,0x2                                                            | 08bb2  mov    r10,QWORD PTR [rsp+0x40]
+08b95  mov    QWORD PTR [rsp+0x48],r11                                           | 08bb7  movzx  eax,BYTE PTR [rsp+0x130]
+08b9a  mov    BYTE PTR [rsp+0x20],cl                                             | 08bbf  mov    r11,QWORD PTR [rsp+0x48]
+08b9e  mov    QWORD PTR [rsp+0xe0],rax                                           | 08bc4  cmp    al,0x1
+08ba6  mov    QWORD PTR [rsp+0xe8],0x20                                          | 08bc6  jne    8901
+08bb2  mov    QWORD PTR [rsp+0xf0],rbp                                           | 08bcc  lea    rax,[rsp+0x80]
+08bba  mov    QWORD PTR [rsp+0xf8],0x20                                          | 08bd4  mov    rbp,QWORD PTR [rsp+0x78]
+08bc6  call   7d00                                                               | 08bd9  mov    edx,0x1
+08bcb  movzx  ecx,BYTE PTR [rsp+0x20]                                            | 08bde  mov    rdi,r12
+08bd0  mov    r10,QWORD PTR [rsp+0x40]                                           | 08be1  mov    QWORD PTR [rsp+0x70],rax
+08bd5  movzx  eax,BYTE PTR [rsp+0x130]                                           | 08be6  mov    rsi,QWORD PTR [rsp+0x70]
+08bdd  mov    r11,QWORD PTR [rsp+0x48]                                           | 08beb  mov    QWORD PTR [rsp+0x40],r10
+08be2  cmp    al,0x1                                                             | 08bf0  mov    QWORD PTR [rsp+0x48],r11
+08be4  jne    8921                                                               | 08bf5  mov    BYTE PTR [rsp+0x30],r8b
+08bea  lea    rax,[rsp+0x80]                                                     | 08bfa  mov    QWORD PTR [rsp+0x80],r14
+08bf2  mov    rbp,QWORD PTR [rsp+0x78]                                           | 08c02  mov    QWORD PTR [rsp+0x88],0x20
+08bf7  mov    edx,0x1                                                            | 08c0e  mov    QWORD PTR [rsp+0x78],rbp
+08bfc  mov    rdi,r12                                                            | 08c13  call   7d00
+08bff  mov    QWORD PTR [rsp+0x70],rax                                           | 08c18  movzx  edi,BYTE PTR [rsp+0x100]
+08c04  mov    rsi,QWORD PTR [rsp+0x70]                                           | 08c20  mov    edx,DWORD PTR [rsp+0xe0]
+08c09  mov    QWORD PTR [rsp+0x40],r10                                           | 08c27  mov    rax,QWORD PTR [rsp+0xe8]
+08c0e  mov    QWORD PTR [rsp+0x48],r11                                           | 08c2f  mov    rsi,QWORD PTR [rsp+0xf0]
+08c13  mov    BYTE PTR [rsp+0x20],cl                                             | 08c37  cmp    dil,0x1
+08c17  mov    QWORD PTR [rsp+0x80],r13                                           | 08c3b  movzx  r8d,BYTE PTR [rsp+0x30]
+08c1f  mov    QWORD PTR [rsp+0x88],0x20                                          | 08c41  mov    r10,QWORD PTR [rsp+0x40]
+08c2b  mov    QWORD PTR [rsp+0x78],rbp                                           | 08c46  mov    r11,QWORD PTR [rsp+0x48]
+08c30  call   7d00                                                               | 08c4b  je     8cb7
+08c35  movzx  ecx,BYTE PTR [rsp+0x20]                                            | 08c4d  mov    rbx,QWORD PTR [rsp+0x8]
+08c3a  mov    r10,QWORD PTR [rsp+0x40]                                           | 08c52  cmp    dil,0x2
+08c3f  movzx  r9d,BYTE PTR [rsp+0x100]                                           | 08c56  jne    8c6f
+08c48  mov    edx,DWORD PTR [rsp+0xe0]                                           | 08c58  jmp    8934
+08c4f  mov    rax,QWORD PTR [rsp+0xe8]                                           | 08c5d  nop    DWORD PTR [rax]
+08c57  mov    rsi,QWORD PTR [rsp+0xf0]                                           | 08c60  mov    rbx,QWORD PTR [rsp+0x8]
+08c5f  cmp    r9b,0x1                                                            | 08c65  cmp    dil,0x2
+08c63  mov    r11,QWORD PTR [rsp+0x48]                                           | 08c69  je     8934
+08c68  jne    8d28                                                               | 08c6f  xor    esi,esi
+08c6e  movdqa xmm0,XMMWORD PTR [rsp+0xe0]                                        | 08c71  xor    eax,eax
+08c77  mov    BYTE PTR [rsp+0xa0],cl                                             | 08c73  xor    edx,edx
+08c7e  add    r14,0x1                                                            | 08c75  jmp    8954
+08c82  mov    BYTE PTR [rsp+0x130],cl                                            | 08c7a  nop    WORD PTR [rax+rax*1+0x0]
+08c89  movaps XMMWORD PTR [rsp+0x80],xmm0                                        | 08c80  cmp    rbx,rbp
+08c91  movdqa xmm0,XMMWORD PTR [rsp+0xf0]                                        | 08c83  jne    88b0
+08c9a  mov    DWORD PTR [rsp+0x80],edx                                           | 08c89  jmp    8b02
+08ca1  movaps XMMWORD PTR [rsp+0x90],xmm0                                        | 08c8e  xchg   ax,ax
+08ca9  mov    QWORD PTR [rsp+0x88],rax                                           | 08c90  mov    rbx,QWORD PTR [rsp+0x8]
+08cb1  movdqa xmm0,XMMWORD PTR [rsp+0x80]                                        | 08c95  lea    rax,[rip+0x3424]
+08cba  mov    QWORD PTR [rsp+0x90],rsi                                           | 08c9c  mov    DWORD PTR [rbx],0x3
+08cc2  movaps XMMWORD PTR [rsp+0x110],xmm0                                       | 08ca2  mov    QWORD PTR [rbx+0x8],rax
+08cca  movdqa xmm0,XMMWORD PTR [rsp+0x90]                                        | 08ca6  mov    QWORD PTR [rbx+0x10],0x3
+08cd3  mov    DWORD PTR [rsp+0x110],edx                                          | 08cae  mov    BYTE PTR [rbx+0x28],0x2
+08cda  movaps XMMWORD PTR [rsp+0x120],xmm0                                       | 08cb2  jmp    8760
+08ce2  mov    QWORD PTR [rsp+0x118],rax                                          | 08cb7  movdqa xmm0,XMMWORD PTR [rsp+0xe0]
+08cea  movdqa xmm0,XMMWORD PTR [rsp+0x110]                                       | 08cc0  mov    BYTE PTR [rsp+0xa0],r8b
+08cf3  mov    QWORD PTR [rsp+0x120],rsi                                          | 08cc8  add    r15,0x1
+08cfb  movaps XMMWORD PTR [rsp+0xb0],xmm0                                        | 08ccc  mov    BYTE PTR [rsp+0x130],r8b
+08d03  movdqa xmm0,XMMWORD PTR [rsp+0x120]                                       | 08cd4  movaps XMMWORD PTR [rsp+0x80],xmm0
+08d0c  mov    BYTE PTR [rsp+0xd0],cl                                             | 08cdc  movdqa xmm0,XMMWORD PTR [rsp+0xf0]
+08d13  mov    BYTE PTR [rsp+0xd1],0x1                                            | 08ce5  mov    DWORD PTR [rsp+0x80],edx
+08d1b  movaps XMMWORD PTR [rsp+0xc0],xmm0                                        | 08cec  movaps XMMWORD PTR [rsp+0x90],xmm0
+08d23  jmp    8808                                                               | 08cf4  mov    QWORD PTR [rsp+0x88],rax
+08d28  mov    rbx,QWORD PTR [rsp+0x8]                                            | 08cfc  movdqa xmm0,XMMWORD PTR [rsp+0x80]
+08d2d  mov    rcx,rsi                                                            | 08d05  mov    QWORD PTR [rsp+0x90],rsi
+08d30  cmp    r9b,0x2                                                            | 08d0d  movaps XMMWORD PTR [rsp+0x110],xmm0
+08d34  je     8954                                                               | 08d15  movdqa xmm0,XMMWORD PTR [rsp+0x90]
+08d3a  xor    ecx,ecx                                                            | 08d1e  mov    DWORD PTR [rsp+0x110],edx
+08d3c  xor    eax,eax                                                            | 08d25  movaps XMMWORD PTR [rsp+0x120],xmm0
+08d3e  xor    edx,edx                                                            | 08d2d  mov    QWORD PTR [rsp+0x118],rax
+08d40  jmp    8974                                                               | 08d35  movdqa xmm0,XMMWORD PTR [rsp+0x110]
+08d45  nop    DWORD PTR [rax]                                                    | 08d3e  mov    QWORD PTR [rsp+0x120],rsi
+08d48  cmp    rbx,rbp                                                            | 08d46  movaps XMMWORD PTR [rsp+0xb0],xmm0
+08d4b  jne    88d0                                                               | 08d4e  movdqa xmm0,XMMWORD PTR [rsp+0x120]
+08d51  jmp    8b23                                                               | 08d57  mov    BYTE PTR [rsp+0xd0],r8b
+08d56  mov    rax,QWORD PTR [rdi+0x10]                                           | 08d5f  mov    BYTE PTR [rsp+0xd1],0x1
+08d5a  mov    rdx,QWORD PTR [rdi+0x18]                                           | 08d67  movaps XMMWORD PTR [rsp+0xc0],xmm0
+08d5e  xor    rax,QWORD PTR [rsp+0xc0]                                           | 08d6f  jmp    8807
+08d66  xor    rdx,QWORD PTR [rsp+0xc8]                                           | 08d74  mov    rax,QWORD PTR [r13+0x10]
+08d6e  or     rax,rdx                                                            | 08d78  mov    rdx,QWORD PTR [r13+0x18]
+08d71  jne    8b65                                                               | 08d7c  xor    rax,QWORD PTR [rsp+0xc0]
+08d77  xor    eax,eax                                                            | 08d84  xor    rdx,QWORD PTR [rsp+0xc8]
+08d79  jmp    8b6a                                                               | 08d8c  or     rax,rdx
+                                                                                 | 08d8f  jne    8b49
+                                                                                 | 08d95  xor    eax,eax
+                                                                                 | 08d97  jmp    8b4e
+
+clang probe_reduce
+
+.text 1082c48d8b97e5a047d71b8de4d721ba58b6c3e1533e17de8eb968a96e24d9ac           | .text 2c4e38a0d8d749d514c318f1efd0d46c9da5f8e78bc55e6cce71eba3f3695c10
+Address 0x2270                                                                   | Address 0x2270
+Size 406 bytes                                                                   | Size 406 bytes
+Instructions 82                                                                  | Instructions 82
+Calls 2                                                                          | Calls 2
+Conditional jumps 4                                                              | Conditional jumps 4
+Entry SHA-256 9076e67d2edd845aa8cee0f8c4520b3a71b3e4b1614601d6c56e6ace408c4a6f   | Entry SHA-256 55a46f550645801ef71f595bf99ffe77ed7fa3a01733d3b5dd4a7e69408dc193
+02270  push   rbp                                                                | 02270  push   rbp
+02271  push   r15                                                                | 02271  push   r15
+02273  push   r14                                                                | 02273  push   r14
+02275  push   r13                                                                | 02275  push   r13
+02277  push   r12                                                                | 02277  push   r12
+02279  push   rbx                                                                | 02279  push   rbx
+0227a  sub    rsp,0x308                                                          | 0227a  sub    rsp,0x308
+02281  mov    rbx,rdx                                                            | 02281  mov    rbx,rdx
+02284  lea    r14,[rsp+0x2f0]                                                    | 02284  lea    r14,[rsp+0x2f0]
+0228c  lea    rax,[rsp+0x48]                                                     | 0228c  lea    rax,[rsp+0x48]
+02291  mov    QWORD PTR [rsp+0x2f0],rax                                          | 02291  mov    QWORD PTR [rsp+0x2f0],rax
+02299  mov    QWORD PTR [rsp+0x2f8],0x14                                         | 02299  mov    QWORD PTR [rsp+0x2f8],0x14
+022a5  mov    BYTE PTR [rsp+0x69],0x0                                            | 022a5  mov    BYTE PTR [rsp+0x69],0x0
+022aa  mov    BYTE PTR [rsp+0x8b],0x0                                            | 022aa  mov    BYTE PTR [rsp+0x8b],0x0
+022b2  mov    BYTE PTR [rsp+0xad],0x0                                            | 022b2  mov    BYTE PTR [rsp+0xad],0x0
+022ba  mov    BYTE PTR [rsp+0xcf],0x0                                            | 022ba  mov    BYTE PTR [rsp+0xcf],0x0
+022c2  mov    BYTE PTR [rsp+0xf1],0x0                                            | 022c2  mov    BYTE PTR [rsp+0xf1],0x0
+022ca  mov    BYTE PTR [rsp+0x113],0x0                                           | 022ca  mov    BYTE PTR [rsp+0x113],0x0
+022d2  mov    BYTE PTR [rsp+0x135],0x0                                           | 022d2  mov    BYTE PTR [rsp+0x135],0x0
+022da  mov    BYTE PTR [rsp+0x157],0x0                                           | 022da  mov    BYTE PTR [rsp+0x157],0x0
+022e2  mov    BYTE PTR [rsp+0x179],0x0                                           | 022e2  mov    BYTE PTR [rsp+0x179],0x0
+022ea  mov    BYTE PTR [rsp+0x19b],0x0                                           | 022ea  mov    BYTE PTR [rsp+0x19b],0x0
+022f2  mov    BYTE PTR [rsp+0x1bd],0x0                                           | 022f2  mov    BYTE PTR [rsp+0x1bd],0x0
+022fa  mov    BYTE PTR [rsp+0x1df],0x0                                           | 022fa  mov    BYTE PTR [rsp+0x1df],0x0
+02302  mov    BYTE PTR [rsp+0x201],0x0                                           | 02302  mov    BYTE PTR [rsp+0x201],0x0
+0230a  mov    BYTE PTR [rsp+0x223],0x0                                           | 0230a  mov    BYTE PTR [rsp+0x223],0x0
+02312  mov    BYTE PTR [rsp+0x245],0x0                                           | 02312  mov    BYTE PTR [rsp+0x245],0x0
+0231a  mov    BYTE PTR [rsp+0x267],0x0                                           | 0231a  mov    BYTE PTR [rsp+0x267],0x0
+02322  mov    BYTE PTR [rsp+0x289],0x0                                           | 02322  mov    BYTE PTR [rsp+0x289],0x0
+0232a  mov    BYTE PTR [rsp+0x2ab],0x0                                           | 0232a  mov    BYTE PTR [rsp+0x2ab],0x0
+02332  mov    BYTE PTR [rsp+0x2cd],0x0                                           | 02332  mov    BYTE PTR [rsp+0x2cd],0x0
+0233a  mov    BYTE PTR [rsp+0x2ef],0x0                                           | 0233a  mov    BYTE PTR [rsp+0x2ef],0x0
+02342  mov    BYTE PTR [rsp+0x69],0x0                                            | 02342  mov    BYTE PTR [rsp+0x69],0x0
+02347  mov    BYTE PTR [rsp+0x8b],0x0                                            | 02347  mov    BYTE PTR [rsp+0x8b],0x0
+0234f  mov    QWORD PTR [rsp+0x300],0x0                                          | 0234f  mov    QWORD PTR [rsp+0x300],0x0
+0235b  test   rsi,rsi                                                            | 0235b  test   rsi,rsi
+0235e  je     23a6                                                               | 0235e  je     23a6
+02360  mov    r15,rsi                                                            | 02360  mov    r15,rsi
+02363  mov    r12,rdi                                                            | 02363  mov    r12,rdi
+02366  shl    r15,0x5                                                            | 02366  shl    r15,0x5
+0236a  lea    r13,[rsp+0x18]                                                     | 0236a  lea    r13,[rsp+0x18]
+0236f  mov    rbp,rsp                                                            | 0236f  mov    rbp,rsp
+02372  data16 data16 data16 data16 cs nop WORD PTR [rax+rax*1+0x0]               | 02372  data16 data16 data16 data16 cs nop WORD PTR [rax+rax*1+0x0]
+02380  mov    QWORD PTR [rsp],r14                                                | 02380  mov    QWORD PTR [rsp],r14
+02384  mov    rdi,r13                                                            | 02384  mov    rdi,r13
+02387  mov    rsi,r14                                                            | 02387  mov    rsi,r14
+0238a  mov    rdx,r12                                                            | 0238a  mov    rdx,r12
+0238d  mov    rcx,rbp                                                            | 0238d  mov    rcx,rbp
+02390  call   33a0                                                               | 02390  call   33a0
+02395  cmp    BYTE PTR [rsp+0x30],0x1                                            | 02395  cmp    BYTE PTR [rsp+0x30],0x1
+0239a  jne    23f2                                                               | 0239a  jne    23f2
+0239c  add    r12,0x20                                                           | 0239c  add    r12,0x20
+023a0  add    r15,0xffffffffffffffe0                                             | 023a0  add    r15,0xffffffffffffffe0
+023a4  jne    2380                                                               | 023a4  jne    2380
+023a6  mov    QWORD PTR [rsp],r14                                                | 023a6  mov    QWORD PTR [rsp],r14
+023aa  mov    QWORD PTR [rsp+0x10],r14                                           | 023aa  mov    QWORD PTR [rsp+0x10],r14
+023af  mov    QWORD PTR [rsp+0x8],r14                                            | 023af  mov    QWORD PTR [rsp+0x8],r14
+023b4  lea    rdi,[rsp+0x18]                                                     | 023b4  lea    rdi,[rsp+0x18]
+023b9  mov    rdx,rsp                                                            | 023b9  mov    rdx,rsp
+023bc  lea    rcx,[rsp+0x10]                                                     | 023bc  lea    rcx,[rsp+0x10]
+023c1  lea    r8,[rsp+0x8]                                                       | 023c1  lea    r8,[rsp+0x8]
+023c6  mov    rsi,r14                                                            | 023c6  mov    rsi,r14
+023c9  call   6c90                                                               | 023c9  call   6c80
+023ce  cmp    BYTE PTR [rsp+0x40],0x1                                            | 023ce  cmp    BYTE PTR [rsp+0x40],0x1
+023d3  jne    23f2                                                               | 023d3  jne    23f2
+023d5  movzx  eax,BYTE PTR [rsp+0x38]                                            | 023d5  movzx  eax,BYTE PTR [rsp+0x38]
+023da  movups xmm0,XMMWORD PTR [rsp+0x18]                                        | 023da  movups xmm0,XMMWORD PTR [rsp+0x18]
+023df  movups xmm1,XMMWORD PTR [rsp+0x28]                                        | 023df  movups xmm1,XMMWORD PTR [rsp+0x28]
+023e4  movups XMMWORD PTR [rbx+0x10],xmm1                                        | 023e4  movups XMMWORD PTR [rbx+0x10],xmm1
+023e8  movups XMMWORD PTR [rbx],xmm0                                             | 023e8  movups XMMWORD PTR [rbx],xmm0
+023eb  mov    BYTE PTR [rbx+0x20],al                                             | 023eb  mov    BYTE PTR [rbx+0x20],al
+023ee  mov    al,0x1                                                             | 023ee  mov    al,0x1
+023f0  jmp    23f4                                                               | 023f0  jmp    23f4
+023f2  xor    eax,eax                                                            | 023f2  xor    eax,eax
+023f4  add    rsp,0x308                                                          | 023f4  add    rsp,0x308
+023fb  pop    rbx                                                                | 023fb  pop    rbx
+023fc  pop    r12                                                                | 023fc  pop    r12
+023fe  pop    r13                                                                | 023fe  pop    r13
+02400  pop    r14                                                                | 02400  pop    r14
+02402  pop    r15                                                                | 02402  pop    r15
+02404  pop    rbp                                                                | 02404  pop    rbp
+02405  ret                                                                       | 02405  ret
+
+clang detail::carry_leaf
+
+.text 1082c48d8b97e5a047d71b8de4d721ba58b6c3e1533e17de8eb968a96e24d9ac           | .text 2c4e38a0d8d749d514c318f1efd0d46c9da5f8e78bc55e6cce71eba3f3695c10
+Address 0x33a0                                                                   | Address 0x33a0
+Size 687 bytes                                                                   | Size 667 bytes
+Instructions 165                                                                 | Instructions 160
+Calls 4                                                                          | Calls 3
+Conditional jumps 12                                                             | Conditional jumps 12
+Entry SHA-256 11369770dab53a5bf14f08e0441a236879aaa7a9f580c9898070ce4c3f66384e   | Entry SHA-256 94ad999e2b71bd7046846f628a66859c23b2641b42b37db64ee0819af7064563
+033a0  push   rbp                                                                | 033a0  push   rbp
+033a1  push   r15                                                                | 033a1  push   r15
+033a3  push   r14                                                                | 033a3  push   r14
+033a5  push   r13                                                                | 033a5  push   r13
+033a7  push   r12                                                                | 033a7  push   r12
+033a9  push   rbx                                                                | 033a9  push   rbx
+033aa  sub    rsp,0x78                                                           | 033aa  sub    rsp,0x78
+033ae  mov    rbx,rdi                                                            | 033ae  mov    rbx,rdi
+033b1  mov    rax,QWORD PTR [rsi+0x10]                                           | 033b1  mov    rax,QWORD PTR [rsi+0x10]
+033b5  cmp    rax,0xffffffffffffffff                                             | 033b5  cmp    rax,0xffffffffffffffff
+033b9  je     34e3                                                               | 033b9  je     34e3
+033bf  mov    r15,rcx                                                            | 033bf  mov    r15,rcx
+033c2  mov    r14,rsi                                                            | 033c2  mov    r14,rsi
+033c5  mov    rcx,QWORD PTR [rsi+0x8]                                            | 033c5  mov    rcx,QWORD PTR [rsi+0x8]
+033c9  mov    rsi,0xffffffffffffffff                                             | 033c9  mov    rsi,0xffffffffffffffff
+033d0  mov    rdi,0xffffffffffffffff                                             | 033d0  mov    rdi,0xffffffffffffffff
+033d7  shl    rdi,cl                                                             | 033d7  shl    rdi,cl
+033da  cmp    rcx,0x40                                                           | 033da  cmp    rcx,0x40
+033de  not    rdi                                                                | 033de  not    rdi
+033e1  cmove  rdi,rsi                                                            | 033e1  cmovae rdi,rsi
+033e5  cmp    rax,rdi                                                            | 033e5  cmp    rax,rdi
+033e8  jae    352a                                                               | 033e8  jae    354c
+033ee  not    rax                                                                | 033ee  not    rax
+033f1  tzcnt  r12,rax                                                            | 033f1  tzcnt  r12,rax
+033f6  movups xmm0,XMMWORD PTR [rdx]                                             | 033f6  movups xmm0,XMMWORD PTR [rdx]
+033f9  movups xmm1,XMMWORD PTR [rdx+0x10]                                        | 033f9  movups xmm1,XMMWORD PTR [rdx+0x10]
+033fd  movaps XMMWORD PTR [rsp+0x10],xmm1                                        | 033fd  movaps XMMWORD PTR [rsp+0x10],xmm1
+03402  movaps XMMWORD PTR [rsp],xmm0                                             | 03402  movaps XMMWORD PTR [rsp],xmm0
+03406  mov    WORD PTR [rsp+0x20],0x100                                          | 03406  mov    WORD PTR [rsp+0x20],0x100
+0340d  test   r12,r12                                                            | 0340d  test   r12,r12
+03410  je     356e                                                               | 03410  je     3577
+03416  mov    r13d,0x21                                                          | 03416  mov    r13d,0x21
+0341c  xor    ebp,ebp                                                            | 0341c  xor    ebp,ebp
+0341e  xchg   ax,ax                                                              | 0341e  xchg   ax,ax
+03420  cmp    rbp,QWORD PTR [r14+0x8]                                            | 03420  cmp    rbp,QWORD PTR [r14+0x8]
+03424  jae    35aa                                                               | 03424  jae    35b3
+0342a  mov    rax,QWORD PTR [r14]                                                | 0342a  mov    rax,QWORD PTR [r14]
+0342d  cmp    BYTE PTR [rax+r13*1],0x0                                           | 0342d  cmp    BYTE PTR [rax+r13*1],0x0
+03432  je     35aa                                                               | 03432  je     35b3
+03438  lea    rcx,[rax+r13*1]                                                    | 03438  lea    rcx,[rax+r13*1]
+0343c  add    rcx,0xffffffffffffffdf                                             | 0343c  add    rcx,0xffffffffffffffdf
+03440  mov    QWORD PTR [rsp+0x30],rbp                                           | 03440  mov    QWORD PTR [rsp+0x30],rbp
+03445  mov    rsi,QWORD PTR [r15]                                                | 03445  mov    rsi,QWORD PTR [r15]
+03448  lea    rdi,[rsp+0x48]                                                     | 03448  lea    rdi,[rsp+0x48]
+0344d  lea    rdx,[rsp+0x30]                                                     | 0344d  lea    rdx,[rsp+0x30]
+03452  mov    r8,rsp                                                             | 03452  mov    r8,rsp
+03455  call   3780                                                               | 03455  call   3770
+0345a  movzx  eax,BYTE PTR [rsp+0x70]                                            | 0345a  movzx  eax,BYTE PTR [rsp+0x70]
+0345f  cmp    al,0x1                                                             | 0345f  cmp    al,0x1
+03461  jne    3611                                                               | 03461  jne    35fa
+03467  movzx  eax,BYTE PTR [rsp+0x68]                                            | 03467  movzx  eax,BYTE PTR [rsp+0x68]
+0346c  mov    BYTE PTR [rsp+0x20],al                                             | 0346c  mov    BYTE PTR [rsp+0x20],al
+03470  movups xmm0,XMMWORD PTR [rsp+0x48]                                        | 03470  movups xmm0,XMMWORD PTR [rsp+0x48]
+03475  movups xmm1,XMMWORD PTR [rsp+0x58]                                        | 03475  movups xmm1,XMMWORD PTR [rsp+0x58]
+0347a  movaps XMMWORD PTR [rsp+0x10],xmm1                                        | 0347a  movaps XMMWORD PTR [rsp+0x10],xmm1
+0347f  movaps XMMWORD PTR [rsp],xmm0                                             | 0347f  movaps XMMWORD PTR [rsp],xmm0
+03483  mov    BYTE PTR [rsp+0x21],0x1                                            | 03483  mov    BYTE PTR [rsp+0x21],0x1
+03488  inc    rbp                                                                | 03488  inc    rbp
+0348b  add    r13,0x22                                                           | 0348b  add    r13,0x22
+0348f  cmp    r12,rbp                                                            | 0348f  cmp    r12,rbp
+03492  jne    3420                                                               | 03492  jne    3420
+03494  mov    rcx,QWORD PTR [r14]                                                | 03494  mov    rax,QWORD PTR [r14]
+03497  mov    eax,r12d                                                           | 03497  mov    ecx,r12d
+0349a  shl    eax,0x5                                                            | 0349a  shl    ecx,0x5
+0349d  lea    rax,[rax+r12*2]                                                    | 0349d  lea    rcx,[rcx+r12*2]
+034a1  mov    BYTE PTR [rcx+rax*1+0x21],0x0                                      | 034a1  mov    BYTE PTR [rax+rcx*1+0x21],0x0
+034a6  movaps xmm0,XMMWORD PTR [rsp]                                             | 034a6  movaps xmm0,XMMWORD PTR [rsp]
+034aa  movaps xmm1,XMMWORD PTR [rsp+0x10]                                        | 034aa  movaps xmm1,XMMWORD PTR [rsp+0x10]
+034af  movups XMMWORD PTR [rcx+rax*1],xmm0                                       | 034af  movups XMMWORD PTR [rax+rcx*1],xmm0
+034b3  movups XMMWORD PTR [rcx+rax*1+0x10],xmm1                                  | 034b3  movups XMMWORD PTR [rax+rcx*1+0x10],xmm1
+034b8  movzx  edx,BYTE PTR [rsp+0x20]                                            | 034b8  movzx  edx,BYTE PTR [rsp+0x20]
+034bd  mov    BYTE PTR [rcx+rax*1+0x20],dl                                       | 034bd  mov    BYTE PTR [rax+rcx*1+0x20],dl
+034c1  mov    BYTE PTR [rcx+rax*1+0x21],0x1                                      | 034c1  mov    BYTE PTR [rax+rcx*1+0x21],0x1
+034c6  mov    rcx,QWORD PTR [r14]                                                | 034c6  xor    edx,edx
+034c9  xor    edx,edx                                                            | 034c8  nop    DWORD PTR [rax+rax*1+0x0]
+034cb  nop    DWORD PTR [rax+rax*1+0x0]                                          | 034d0  mov    BYTE PTR [rax+rdx*1+0x21],0x0
+034d0  mov    BYTE PTR [rcx+rdx*1+0x21],0x0                                      | 034d5  add    rdx,0x22
+034d5  add    rdx,0x22                                                           | 034d9  cmp    rcx,rdx
+034d9  cmp    rax,rdx                                                            | 034dc  jne    34d0
+034dc  jne    34d0                                                               | 034de  jmp    35a9
+034de  jmp    35a0                                                               | 034e3  mov    rcx,QWORD PTR [rip+0x6bbe]
+034e3  mov    rcx,QWORD PTR [rip+0x6bbe]                                         | 034ea  shr    rcx,1
+034ea  shr    rcx,1                                                              | 034ed  mov    esi,0x4
+034ed  mov    eax,0x3                                                            | 034f2  mov    eax,0x3
+034f2  movabs rdx,0x595588bd12bf6fe8                                             | 034f7  mov    r14d,0x4
+034fc  cmp    rcx,rdx                                                            | 034fd  movabs rdx,0x595588bd12bf6fe8
+034ff  je     351e                                                               | 03507  cmp    rcx,rdx
+03501  mov    rax,QWORD PTR [rip+0x6b98]                                         | 0350a  je     3524
+03508  lea    rdi,[rip+0x6b91]                                                   | 0350c  mov    rax,QWORD PTR [rip+0x6b8d]
+0350f  mov    esi,0x4                                                            | 03513  lea    rdi,[rip+0x6b86]
+03514  call   QWORD PTR [rax+0x30]                                               | 0351a  call   QWORD PTR [rax+0x30]
+03517  movzx  eax,al                                                             | 0351d  movzx  eax,al
+0351a  or     rax,0x2                                                            | 03520  or     rax,0x2
+0351e  mov    QWORD PTR [rbx],0x4                                                | 03524  mov    QWORD PTR [rbx],r14
+03525  jmp    35ec                                                               | 03527  lea    rcx,[rip+0x6b72]
+0352a  mov    rcx,QWORD PTR [rip+0x6b77]                                         | 0352e  mov    QWORD PTR [rbx+0x8],rcx
+03531  shr    rcx,1                                                              | 03532  mov    QWORD PTR [rbx+0x10],rax
+03534  mov    eax,0x3                                                            | 03536  mov    BYTE PTR [rbx+0x18],0x2
+03539  movabs rdx,0x595588bd12bf6fe8                                             | 0353a  mov    rax,rbx
+03543  cmp    rcx,rdx                                                            | 0353d  add    rsp,0x78
+03546  je     3565                                                               | 03541  pop    rbx
+03548  mov    rax,QWORD PTR [rip+0x6b51]                                         | 03542  pop    r12
+0354f  lea    rdi,[rip+0x6b4a]                                                   | 03544  pop    r13
+03556  mov    esi,0x2                                                            | 03546  pop    r14
+0355b  call   QWORD PTR [rax+0x30]                                               | 03548  pop    r15
+0355e  movzx  eax,al                                                             | 0354a  pop    rbp
+03561  or     rax,0x2                                                            | 0354b  ret
+03565  mov    QWORD PTR [rbx],0x2                                                | 0354c  mov    rcx,QWORD PTR [rip+0x6b55]
+0356c  jmp    35ec                                                               | 03553  shr    rcx,1
+0356e  mov    rax,QWORD PTR [r14]                                                | 03556  mov    esi,0x2
+03571  mov    ecx,r12d                                                           | 0355b  mov    eax,0x3
+03574  shl    ecx,0x5                                                            | 03560  mov    r14d,0x2
+03577  lea    rcx,[rcx+r12*2]                                                    | 03566  movabs rdx,0x595588bd12bf6fe8
+0357b  mov    BYTE PTR [rax+rcx*1+0x21],0x0                                      | 03570  cmp    rcx,rdx
+03580  movaps xmm0,XMMWORD PTR [rsp]                                             | 03573  jne    350c
+03584  movaps xmm1,XMMWORD PTR [rsp+0x10]                                        | 03575  jmp    3524
+03589  movups XMMWORD PTR [rax+rcx*1],xmm0                                       | 03577  mov    rax,QWORD PTR [r14]
+0358d  movups XMMWORD PTR [rax+rcx*1+0x10],xmm1                                  | 0357a  mov    ecx,r12d
+03592  movzx  edx,BYTE PTR [rsp+0x20]                                            | 0357d  shl    ecx,0x5
+03597  mov    BYTE PTR [rax+rcx*1+0x20],dl                                       | 03580  lea    rcx,[rcx+r12*2]
+0359b  mov    BYTE PTR [rax+rcx*1+0x21],0x1                                      | 03584  mov    BYTE PTR [rax+rcx*1+0x21],0x0
+035a0  inc    QWORD PTR [r14+0x10]                                               | 03589  movaps xmm0,XMMWORD PTR [rsp]
+035a4  mov    BYTE PTR [rbx+0x18],0x1                                            | 0358d  movaps xmm1,XMMWORD PTR [rsp+0x10]
+035a8  jmp    35ff                                                               | 03592  movups XMMWORD PTR [rax+rcx*1],xmm0
+035aa  mov    rcx,QWORD PTR [rip+0x6af7]                                         | 03596  movups XMMWORD PTR [rax+rcx*1+0x10],xmm1
+035b1  shr    rcx,1                                                              | 0359b  movzx  edx,BYTE PTR [rsp+0x20]
+035b4  mov    eax,0x3                                                            | 035a0  mov    BYTE PTR [rax+rcx*1+0x20],dl
+035b9  movabs rdx,0x595588bd12bf6fe8                                             | 035a4  mov    BYTE PTR [rax+rcx*1+0x21],0x1
+035c3  cmp    rcx,rdx                                                            | 035a9  inc    QWORD PTR [r14+0x10]
+035c6  je     35e5                                                               | 035ad  mov    BYTE PTR [rbx+0x18],0x1
+035c8  mov    rax,QWORD PTR [rip+0x6ad1]                                         | 035b1  jmp    353a
+035cf  lea    rdi,[rip+0x6aca]                                                   | 035b3  mov    rcx,QWORD PTR [rip+0x6aee]
+035d6  mov    esi,0x3                                                            | 035ba  shr    rcx,1
+035db  call   QWORD PTR [rax+0x30]                                               | 035bd  mov    eax,0x3
+035de  movzx  eax,al                                                             | 035c2  movabs rdx,0x595588bd12bf6fe8
+035e1  or     rax,0x2                                                            | 035cc  cmp    rcx,rdx
+035e5  mov    QWORD PTR [rbx],0x3                                                | 035cf  je     35ee
+035ec  lea    rcx,[rip+0x6aad]                                                   | 035d1  mov    rax,QWORD PTR [rip+0x6ac8]
+035f3  mov    QWORD PTR [rbx+0x8],rcx                                            | 035d8  lea    rdi,[rip+0x6ac1]
+035f7  mov    QWORD PTR [rbx+0x10],rax                                           | 035df  mov    esi,0x3
+035fb  mov    BYTE PTR [rbx+0x18],0x2                                            | 035e4  call   QWORD PTR [rax+0x30]
+035ff  mov    rax,rbx                                                            | 035e7  movzx  eax,al
+03602  add    rsp,0x78                                                           | 035ea  or     rax,0x2
+03606  pop    rbx                                                                | 035ee  mov    QWORD PTR [rbx],0x3
+03607  pop    r12                                                                | 035f5  jmp    3527
+03609  pop    r13                                                                | 035fa  cmp    al,0x2
+0360b  pop    r14                                                                | 035fc  jne    3614
+0360d  pop    r15                                                                | 035fe  mov    rax,QWORD PTR [rsp+0x58]
+0360f  pop    rbp                                                                | 03603  mov    QWORD PTR [rsp+0x40],rax
+03610  ret                                                                       | 03608  movups xmm0,XMMWORD PTR [rsp+0x48]
+03611  cmp    al,0x2                                                             | 0360d  movaps XMMWORD PTR [rsp+0x30],xmm0
+03613  jne    362b                                                               | 03612  jmp    3625
+03615  mov    rax,QWORD PTR [rsp+0x58]                                           | 03614  xorps  xmm0,xmm0
+0361a  mov    QWORD PTR [rsp+0x40],rax                                           | 03617  movaps XMMWORD PTR [rsp+0x30],xmm0
+0361f  movups xmm0,XMMWORD PTR [rsp+0x48]                                        | 0361c  mov    QWORD PTR [rsp+0x40],0x0
+03624  movaps XMMWORD PTR [rsp+0x30],xmm0                                        | 03625  mov    rax,QWORD PTR [rsp+0x40]
+03629  jmp    363c                                                               | 0362a  mov    QWORD PTR [rbx+0x10],rax
+0362b  xorps  xmm0,xmm0                                                          | 0362e  movaps xmm0,XMMWORD PTR [rsp+0x30]
+0362e  movaps XMMWORD PTR [rsp+0x30],xmm0                                        | 03633  movups XMMWORD PTR [rbx],xmm0
+03633  mov    QWORD PTR [rsp+0x40],0x0                                           | 03636  jmp    3536
+0363c  mov    rax,QWORD PTR [rsp+0x40]                                           |
+03641  mov    QWORD PTR [rbx+0x10],rax                                           |
+03645  movaps xmm0,XMMWORD PTR [rsp+0x30]                                        |
+0364a  movups XMMWORD PTR [rbx],xmm0                                             |
+0364d  jmp    35fb                                                               |
+
+clang detail::final_root
+
+.text 1082c48d8b97e5a047d71b8de4d721ba58b6c3e1533e17de8eb968a96e24d9ac           | .text 2c4e38a0d8d749d514c318f1efd0d46c9da5f8e78bc55e6cce71eba3f3695c10
+Address 0x6c90                                                                   | Address 0x6c80
+Size 1039 bytes                                                                  | Size 1039 bytes
+Instructions 217                                                                 | Instructions 217
+Calls 4                                                                          | Calls 4
+Conditional jumps 17                                                             | Conditional jumps 17
+Entry SHA-256 431c60f9b7cbebfb0dd4d10a05182801dca65b9f38e4911e5c48f704b6bf9350   | Entry SHA-256 c348b079a1a8c85beb05e56efe7bf233d4a574be611f3b16b534ec23b06e2f1d
+06c90  push   rbp                                                                | 06c80  push   rbp
+06c91  push   r15                                                                | 06c81  push   r15
+06c93  push   r14                                                                | 06c83  push   r14
+06c95  push   r13                                                                | 06c85  push   r13
+06c97  push   r12                                                                | 06c87  push   r12
+06c99  push   rbx                                                                | 06c89  push   rbx
+06c9a  sub    rsp,0x118                                                          | 06c8a  sub    rsp,0x118
+06ca1  mov    rbx,rdi                                                            | 06c91  mov    rbx,rdi
+06ca4  mov    rdi,QWORD PTR [rsi+0x10]                                           | 06c94  mov    rdi,QWORD PTR [rsi+0x10]
+06ca8  test   rdi,rdi                                                            | 06c98  test   rdi,rdi
+06cab  je     6d48                                                               | 06c9b  je     6d38
+06cb1  tzcnt  r15,rdi                                                            | 06ca1  tzcnt  r15,rdi
+06cb6  cmp    r15,QWORD PTR [rsi+0x8]                                            | 06ca6  cmp    r15,QWORD PTR [rsi+0x8]
+06cba  jae    6f24                                                               | 06caa  jae    6f14
+06cc0  mov    r13,rcx                                                            | 06cb0  mov    r13,rcx
+06cc3  mov    rax,QWORD PTR [rsi]                                                | 06cb3  mov    rax,QWORD PTR [rsi]
+06cc6  mov    ecx,r15d                                                           | 06cb6  mov    ecx,r15d
+06cc9  shl    ecx,0x5                                                            | 06cb9  shl    ecx,0x5
+06ccc  lea    rcx,[rcx+r15*2]                                                    | 06cbc  lea    rcx,[rcx+r15*2]
+06cd0  cmp    BYTE PTR [rax+rcx*1+0x21],0x0                                      | 06cc0  cmp    BYTE PTR [rax+rcx*1+0x21],0x0
+06cd5  je     6f24                                                               | 06cc5  je     6f14
+06cdb  add    rax,rcx                                                            | 06ccb  add    rax,rcx
+06cde  movzx  ecx,BYTE PTR [rax+0x20]                                            | 06cce  movzx  ecx,BYTE PTR [rax+0x20]
+06ce2  mov    BYTE PTR [rsp+0x30],cl                                             | 06cd2  mov    BYTE PTR [rsp+0x30],cl
+06ce6  movups xmm0,XMMWORD PTR [rax]                                             | 06cd6  movups xmm0,XMMWORD PTR [rax]
+06ce9  movups xmm1,XMMWORD PTR [rax+0x10]                                        | 06cd9  movups xmm1,XMMWORD PTR [rax+0x10]
+06ced  movaps XMMWORD PTR [rsp+0x20],xmm1                                        | 06cdd  movaps XMMWORD PTR [rsp+0x20],xmm1
+06cf2  movaps XMMWORD PTR [rsp+0x10],xmm0                                        | 06ce2  movaps XMMWORD PTR [rsp+0x10],xmm0
+06cf7  mov    BYTE PTR [rsp+0x31],0x1                                            | 06ce7  mov    BYTE PTR [rsp+0x31],0x1
+06cfc  bsr    rax,rdi                                                            | 06cec  bsr    rax,rdi
+06d00  cmp    r15d,eax                                                           | 06cf0  cmp    r15d,eax
+06d03  jae    6f8e                                                               | 06cf3  jae    6f7e
+06d09  xor    rax,0x3f                                                           | 06cf9  xor    rax,0x3f
+06d0d  lea    r14,[r15+0x1]                                                      | 06cfd  lea    r14,[r15+0x1]
+06d11  mov    ebp,0x40                                                           | 06d01  mov    ebp,0x40
+06d16  sub    rbp,rax                                                            | 06d06  sub    rbp,rax
+06d19  lea    r12,[rsp+0x90]                                                     | 06d09  lea    r12,[rsp+0x90]
+06d21  mov    QWORD PTR [rsp+0xc0],rdx                                           | 06d11  mov    QWORD PTR [rsp+0xc0],rdx
+06d29  mov    QWORD PTR [rsp+0xe8],rsi                                           | 06d19  mov    QWORD PTR [rsp+0xe8],rsi
+06d31  mov    QWORD PTR [rsp+0xc8],rbp                                           | 06d21  mov    QWORD PTR [rsp+0xc8],rbp
+06d39  mov    QWORD PTR [rsp+0xe0],rdi                                           | 06d29  mov    QWORD PTR [rsp+0xe0],rdi
+06d41  mov    QWORD PTR [rsp+0x8],rbx                                            | 06d31  mov    QWORD PTR [rsp+0x8],rbx
+06d46  jmp    6d6c                                                               | 06d36  jmp    6d5c
+06d48  xorps  xmm0,xmm0                                                          | 06d38  xorps  xmm0,xmm0
+06d4b  movups XMMWORD PTR [rbx+0x10],xmm0                                        | 06d3b  movups XMMWORD PTR [rbx+0x10],xmm0
+06d4f  movups XMMWORD PTR [rbx],xmm0                                             | 06d3f  movups XMMWORD PTR [rbx],xmm0
+06d52  mov    BYTE PTR [rbx+0x20],0x0                                            | 06d42  mov    BYTE PTR [rbx+0x20],0x0
+06d56  mov    BYTE PTR [rbx+0x28],0x1                                            | 06d46  mov    BYTE PTR [rbx+0x28],0x1
+06d5a  jmp    6f79                                                               | 06d4a  jmp    6f69
+06d5f  nop                                                                       | 06d4f  nop
+06d60  inc    r14                                                                | 06d50  inc    r14
+06d63  cmp    r14,rbp                                                            | 06d53  cmp    r14,rbp
+06d66  je     6f8e                                                               | 06d56  je     6f7e
+06d6c  bt     rdi,r14                                                            | 06d5c  bt     rdi,r14
+06d70  jae    6d60                                                               | 06d60  jae    6d50
+06d72  cmp    r14,QWORD PTR [rsi+0x8]                                            | 06d62  cmp    r14,QWORD PTR [rsi+0x8]
+06d76  jae    6f24                                                               | 06d66  jae    6f14
+06d7c  mov    rcx,QWORD PTR [rsi]                                                | 06d6c  mov    rcx,QWORD PTR [rsi]
+06d7f  mov    rax,r14                                                            | 06d6f  mov    rax,r14
+06d82  shl    rax,0x5                                                            | 06d72  shl    rax,0x5
+06d86  lea    rax,[rax+r14*2]                                                    | 06d76  lea    rax,[rax+r14*2]
+06d8a  cmp    BYTE PTR [rcx+rax*1+0x21],0x1                                      | 06d7a  cmp    BYTE PTR [rcx+rax*1+0x21],0x1
+06d8f  jne    6f24                                                               | 06d7f  jne    6f14
+06d95  cmp    r15,r14                                                            | 06d85  cmp    r15,r14
+06d98  jae    6ea4                                                               | 06d88  jae    6e94
+06d9e  mov    QWORD PTR [rsp+0xd0],rax                                           | 06d8e  mov    QWORD PTR [rsp+0xd0],rax
+06da6  mov    QWORD PTR [rsp+0xd8],rcx                                           | 06d96  mov    QWORD PTR [rsp+0xd8],rcx
+06dae  movzx  eax,BYTE PTR [rsp+0x30]                                            | 06d9e  movzx  eax,BYTE PTR [rsp+0x30]
+06db3  mov    BYTE PTR [rsp+0x7],al                                              | 06da3  mov    BYTE PTR [rsp+0x7],al
+06db7  nop    WORD PTR [rax+rax*1+0x0]                                           | 06da7  nop    WORD PTR [rax+rax*1+0x0]
+06dc0  mov    rbp,r13                                                            | 06db0  mov    rbp,r13
+06dc3  mov    r13,QWORD PTR [r13+0x0]                                            | 06db3  mov    r13,QWORD PTR [r13+0x0]
+06dc7  lea    rax,[rsp+0x10]                                                     | 06db7  lea    rax,[rsp+0x10]
+06dcc  mov    QWORD PTR [rsp+0x40],rax                                           | 06dbc  mov    QWORD PTR [rsp+0x40],rax
+06dd1  mov    QWORD PTR [rsp+0x48],0x20                                          | 06dc1  mov    QWORD PTR [rsp+0x48],0x20
+06dda  mov    QWORD PTR [rsp+0x50],rax                                           | 06dca  mov    QWORD PTR [rsp+0x50],rax
+06ddf  mov    QWORD PTR [rsp+0x58],0x20                                          | 06dcf  mov    QWORD PTR [rsp+0x58],0x20
+06de8  mov    ecx,0x2                                                            | 06dd8  mov    ecx,0x2
+06ded  mov    rdi,r12                                                            | 06ddd  mov    rdi,r12
+06df0  mov    rsi,r13                                                            | 06de0  mov    rsi,r13
+06df3  lea    rbx,[rsp+0x40]                                                     | 06de3  lea    rbx,[rsp+0x40]
+06df8  mov    rdx,rbx                                                            | 06de8  mov    rdx,rbx
+06dfb  call   38f0                                                               | 06deb  call   38e0
+06e00  movzx  eax,BYTE PTR [rsp+0xb0]                                            | 06df0  movzx  eax,BYTE PTR [rsp+0xb0]
+06e08  cmp    al,0x1                                                             | 06df8  cmp    al,0x1
+06e0a  jne    6fac                                                               | 06dfa  jne    6f9c
+06e10  mov    QWORD PTR [rsp+0x40],r12                                           | 06e00  mov    QWORD PTR [rsp+0x40],r12
+06e15  mov    QWORD PTR [rsp+0x48],0x20                                          | 06e05  mov    QWORD PTR [rsp+0x48],0x20
+06e1e  mov    ecx,0x1                                                            | 06e0e  mov    ecx,0x1
+06e23  lea    rdi,[rsp+0x60]                                                     | 06e13  lea    rdi,[rsp+0x60]
+06e28  mov    rsi,r13                                                            | 06e18  mov    rsi,r13
+06e2b  mov    rdx,rbx                                                            | 06e1b  mov    rdx,rbx
+06e2e  call   38f0                                                               | 06e1e  call   38e0
+06e33  movzx  eax,BYTE PTR [rsp+0x80]                                            | 06e23  movzx  eax,BYTE PTR [rsp+0x80]
+06e3b  cmp    al,0x1                                                             | 06e2b  cmp    al,0x1
+06e3d  jne    6fcc                                                               | 06e2d  jne    6fbc
+06e43  movaps xmm0,XMMWORD PTR [rsp+0x60]                                        | 06e33  movaps xmm0,XMMWORD PTR [rsp+0x60]
+06e48  movaps xmm1,XMMWORD PTR [rsp+0x70]                                        | 06e38  movaps xmm1,XMMWORD PTR [rsp+0x70]
+06e4d  movaps XMMWORD PTR [rsp+0x10],xmm0                                        | 06e3d  movaps XMMWORD PTR [rsp+0x10],xmm0
+06e52  movaps XMMWORD PTR [rsp+0x20],xmm1                                        | 06e42  movaps XMMWORD PTR [rsp+0x20],xmm1
+06e57  movzx  eax,BYTE PTR [rsp+0x7]                                             | 06e47  movzx  eax,BYTE PTR [rsp+0x7]
+06e5c  mov    BYTE PTR [rsp+0x30],al                                             | 06e4c  mov    BYTE PTR [rsp+0x30],al
+06e60  mov    BYTE PTR [rsp+0x31],0x1                                            | 06e50  mov    BYTE PTR [rsp+0x31],0x1
+06e65  inc    r15                                                                | 06e55  inc    r15
+06e68  cmp    r14,r15                                                            | 06e58  cmp    r14,r15
+06e6b  mov    r13,rbp                                                            | 06e5b  mov    r13,rbp
+06e6e  lea    r12,[rsp+0x90]                                                     | 06e5e  lea    r12,[rsp+0x90]
+06e76  jne    6dc0                                                               | 06e66  jne    6db0
+06e7c  mov    r15,r14                                                            | 06e6c  mov    r15,r14
+06e7f  mov    rdx,QWORD PTR [rsp+0xc0]                                           | 06e6f  mov    rdx,QWORD PTR [rsp+0xc0]
+06e87  mov    rbp,QWORD PTR [rsp+0xc8]                                           | 06e77  mov    rbp,QWORD PTR [rsp+0xc8]
+06e8f  mov    rbx,QWORD PTR [rsp+0x8]                                            | 06e7f  mov    rbx,QWORD PTR [rsp+0x8]
+06e94  mov    rcx,QWORD PTR [rsp+0xd8]                                           | 06e84  mov    rcx,QWORD PTR [rsp+0xd8]
+06e9c  mov    rax,QWORD PTR [rsp+0xd0]                                           | 06e8c  mov    rax,QWORD PTR [rsp+0xd0]
+06ea4  add    rcx,rax                                                            | 06e94  add    rcx,rax
+06ea7  mov    QWORD PTR [rsp+0x60],r15                                           | 06e97  mov    QWORD PTR [rsp+0x60],r15
+06eac  mov    rsi,QWORD PTR [rdx]                                                | 06e9c  mov    rsi,QWORD PTR [rdx]
+06eaf  mov    rdi,r12                                                            | 06e9f  mov    rdi,r12
+06eb2  lea    rdx,[rsp+0x60]                                                     | 06ea2  lea    rdx,[rsp+0x60]
+06eb7  lea    r8,[rsp+0x10]                                                      | 06ea7  lea    r8,[rsp+0x10]
+06ebc  call   3780                                                               | 06eac  call   3770
+06ec1  movzx  eax,BYTE PTR [rsp+0xb8]                                            | 06eb1  movzx  eax,BYTE PTR [rsp+0xb8]
+06ec9  cmp    al,0x1                                                             | 06eb9  cmp    al,0x1
+06ecb  jne    705e                                                               | 06ebb  jne    704e
+06ed1  movzx  eax,BYTE PTR [rsp+0xb0]                                            | 06ec1  movzx  eax,BYTE PTR [rsp+0xb0]
+06ed9  mov    BYTE PTR [rsp+0x30],al                                             | 06ec9  mov    BYTE PTR [rsp+0x30],al
+06edd  movups xmm0,XMMWORD PTR [rsp+0x90]                                        | 06ecd  movups xmm0,XMMWORD PTR [rsp+0x90]
+06ee5  movups xmm1,XMMWORD PTR [rsp+0xa0]                                        | 06ed5  movups xmm1,XMMWORD PTR [rsp+0xa0]
+06eed  movaps XMMWORD PTR [rsp+0x20],xmm1                                        | 06edd  movaps XMMWORD PTR [rsp+0x20],xmm1
+06ef2  movaps XMMWORD PTR [rsp+0x10],xmm0                                        | 06ee2  movaps XMMWORD PTR [rsp+0x10],xmm0
+06ef7  mov    BYTE PTR [rsp+0x31],0x1                                            | 06ee7  mov    BYTE PTR [rsp+0x31],0x1
+06efc  inc    r15                                                                | 06eec  inc    r15
+06eff  mov    rdx,QWORD PTR [rsp+0xc0]                                           | 06eef  mov    rdx,QWORD PTR [rsp+0xc0]
+06f07  mov    rsi,QWORD PTR [rsp+0xe8]                                           | 06ef7  mov    rsi,QWORD PTR [rsp+0xe8]
+06f0f  lea    r12,[rsp+0x90]                                                     | 06eff  lea    r12,[rsp+0x90]
+06f17  mov    rdi,QWORD PTR [rsp+0xe0]                                           | 06f07  mov    rdi,QWORD PTR [rsp+0xe0]
+06f1f  jmp    6d60                                                               | 06f0f  jmp    6d50
+06f24  mov    rcx,QWORD PTR [rip+0x317d]                                         | 06f14  mov    rcx,QWORD PTR [rip+0x318d]
+06f2b  shr    rcx,1                                                              | 06f1b  shr    rcx,1
+06f2e  mov    eax,0x3                                                            | 06f1e  mov    eax,0x3
+06f33  movabs rdx,0x595588bd12bf6fe8                                             | 06f23  movabs rdx,0x595588bd12bf6fe8
+06f3d  cmp    rcx,rdx                                                            | 06f2d  cmp    rcx,rdx
+06f40  je     6f5f                                                               | 06f30  je     6f4f
+06f42  mov    rax,QWORD PTR [rip+0x3157]                                         | 06f32  mov    rax,QWORD PTR [rip+0x3167]
+06f49  lea    rdi,[rip+0x3150]                                                   | 06f39  lea    rdi,[rip+0x3160]
+06f50  mov    esi,0x3                                                            | 06f40  mov    esi,0x3
+06f55  call   QWORD PTR [rax+0x30]                                               | 06f45  call   QWORD PTR [rax+0x30]
+06f58  movzx  eax,al                                                             | 06f48  movzx  eax,al
+06f5b  or     rax,0x2                                                            | 06f4b  or     rax,0x2
+06f5f  mov    QWORD PTR [rbx],0x3                                                | 06f4f  mov    QWORD PTR [rbx],0x3
+06f66  lea    rcx,[rip+0x3133]                                                   | 06f56  lea    rcx,[rip+0x3143]
+06f6d  mov    QWORD PTR [rbx+0x8],rcx                                            | 06f5d  mov    QWORD PTR [rbx+0x8],rcx
+06f71  mov    QWORD PTR [rbx+0x10],rax                                           | 06f61  mov    QWORD PTR [rbx+0x10],rax
+06f75  mov    BYTE PTR [rbx+0x28],0x2                                            | 06f65  mov    BYTE PTR [rbx+0x28],0x2
+06f79  mov    rax,rbx                                                            | 06f69  mov    rax,rbx
+06f7c  add    rsp,0x118                                                          | 06f6c  add    rsp,0x118
+06f83  pop    rbx                                                                | 06f73  pop    rbx
+06f84  pop    r12                                                                | 06f74  pop    r12
+06f86  pop    r13                                                                | 06f76  pop    r13
+06f88  pop    r14                                                                | 06f78  pop    r14
+06f8a  pop    r15                                                                | 06f7a  pop    r15
+06f8c  pop    rbp                                                                | 06f7c  pop    rbp
+06f8d  ret                                                                       | 06f7d  ret
+06f8e  movzx  eax,BYTE PTR [rsp+0x30]                                            | 06f7e  movzx  eax,BYTE PTR [rsp+0x30]
+06f93  mov    BYTE PTR [rbx+0x20],al                                             | 06f83  mov    BYTE PTR [rbx+0x20],al
+06f96  movaps xmm0,XMMWORD PTR [rsp+0x10]                                        | 06f86  movaps xmm0,XMMWORD PTR [rsp+0x10]
+06f9b  movaps xmm1,XMMWORD PTR [rsp+0x20]                                        | 06f8b  movaps xmm1,XMMWORD PTR [rsp+0x20]
+06fa0  movups XMMWORD PTR [rbx+0x10],xmm1                                        | 06f90  movups XMMWORD PTR [rbx+0x10],xmm1
+06fa4  movups XMMWORD PTR [rbx],xmm0                                             | 06f94  movups XMMWORD PTR [rbx],xmm0
+06fa7  jmp    6d56                                                               | 06f97  jmp    6d46
+06fac  cmp    al,0x2                                                             | 06f9c  cmp    al,0x2
+06fae  jne    6fee                                                               | 06f9e  jne    6fde
+06fb0  mov    rax,QWORD PTR [rsp+0xa0]                                           | 06fa0  mov    rax,QWORD PTR [rsp+0xa0]
+06fb8  mov    QWORD PTR [rsp+0x50],rax                                           | 06fa8  mov    QWORD PTR [rsp+0x50],rax
+06fbd  movups xmm0,XMMWORD PTR [rsp+0x90]                                        | 06fad  movups xmm0,XMMWORD PTR [rsp+0x90]
+06fc5  movaps XMMWORD PTR [rsp+0x40],xmm0                                        | 06fb5  movaps XMMWORD PTR [rsp+0x40],xmm0
+06fca  jmp    6fff                                                               | 06fba  jmp    6fef
+06fcc  cmp    al,0x2                                                             | 06fbc  cmp    al,0x2
+06fce  mov    rbx,QWORD PTR [rsp+0x8]                                            | 06fbe  mov    rbx,QWORD PTR [rsp+0x8]
+06fd3  je     7018                                                               | 06fc3  je     7008
+06fd5  xorps  xmm0,xmm0                                                          | 06fc5  xorps  xmm0,xmm0
+06fd8  movaps XMMWORD PTR [rsp+0x90],xmm0                                        | 06fc8  movaps XMMWORD PTR [rsp+0x90],xmm0
+06fe0  mov    QWORD PTR [rsp+0xa0],0x0                                           | 06fd0  mov    QWORD PTR [rsp+0xa0],0x0
+06fec  jmp    7032                                                               | 06fdc  jmp    7022
+06fee  xorps  xmm0,xmm0                                                          | 06fde  xorps  xmm0,xmm0
+06ff1  movaps XMMWORD PTR [rsp+0x40],xmm0                                        | 06fe1  movaps XMMWORD PTR [rsp+0x40],xmm0
+06ff6  mov    QWORD PTR [rsp+0x50],0x0                                           | 06fe6  mov    QWORD PTR [rsp+0x50],0x0
+06fff  mov    rbx,QWORD PTR [rsp+0x8]                                            | 06fef  mov    rbx,QWORD PTR [rsp+0x8]
+07004  mov    rax,QWORD PTR [rsp+0x50]                                           | 06ff4  mov    rax,QWORD PTR [rsp+0x50]
+07009  mov    QWORD PTR [rsp+0x70],rax                                           | 06ff9  mov    QWORD PTR [rsp+0x70],rax
+0700e  movaps xmm0,XMMWORD PTR [rsp+0x40]                                        | 06ffe  movaps xmm0,XMMWORD PTR [rsp+0x40]
+07013  movaps XMMWORD PTR [rsp+0x60],xmm0                                        | 07003  movaps XMMWORD PTR [rsp+0x60],xmm0
+07018  mov    rax,QWORD PTR [rsp+0x70]                                           | 07008  mov    rax,QWORD PTR [rsp+0x70]
+0701d  mov    QWORD PTR [rsp+0xa0],rax                                           | 0700d  mov    QWORD PTR [rsp+0xa0],rax
+07025  movaps xmm0,XMMWORD PTR [rsp+0x60]                                        | 07015  movaps xmm0,XMMWORD PTR [rsp+0x60]
+0702a  movaps XMMWORD PTR [rsp+0x90],xmm0                                        | 0701a  movaps XMMWORD PTR [rsp+0x90],xmm0
+07032  mov    rax,QWORD PTR [rsp+0xa0]                                           | 07022  mov    rax,QWORD PTR [rsp+0xa0]
+0703a  mov    QWORD PTR [rsp+0x100],rax                                          | 0702a  mov    QWORD PTR [rsp+0x100],rax
+07042  movaps xmm0,XMMWORD PTR [rsp+0x90]                                        | 07032  movaps xmm0,XMMWORD PTR [rsp+0x90]
+0704a  movaps XMMWORD PTR [rsp+0xf0],xmm0                                        | 0703a  movaps XMMWORD PTR [rsp+0xf0],xmm0
+07052  mov    QWORD PTR [rbx+0x10],rax                                           | 07042  mov    QWORD PTR [rbx+0x10],rax
+07056  movups XMMWORD PTR [rbx],xmm0                                             | 07046  movups XMMWORD PTR [rbx],xmm0
+07059  jmp    6f75                                                               | 07049  jmp    6f65
+0705e  cmp    al,0x2                                                             | 0704e  cmp    al,0x2
+07060  jne    707e                                                               | 07050  jne    706e
+07062  mov    rax,QWORD PTR [rsp+0xa0]                                           | 07052  mov    rax,QWORD PTR [rsp+0xa0]
+0706a  mov    QWORD PTR [rsp+0x70],rax                                           | 0705a  mov    QWORD PTR [rsp+0x70],rax
+0706f  movups xmm0,XMMWORD PTR [rsp+0x90]                                        | 0705f  movups xmm0,XMMWORD PTR [rsp+0x90]
+07077  movaps XMMWORD PTR [rsp+0x60],xmm0                                        | 07067  movaps XMMWORD PTR [rsp+0x60],xmm0
+0707c  jmp    708f                                                               | 0706c  jmp    707f
+0707e  xorps  xmm0,xmm0                                                          | 0706e  xorps  xmm0,xmm0
+07081  movaps XMMWORD PTR [rsp+0x60],xmm0                                        | 07071  movaps XMMWORD PTR [rsp+0x60],xmm0
+07086  mov    QWORD PTR [rsp+0x70],0x0                                           | 07076  mov    QWORD PTR [rsp+0x70],0x0
+0708f  mov    rax,QWORD PTR [rsp+0x70]                                           | 0707f  mov    rax,QWORD PTR [rsp+0x70]
+07094  mov    QWORD PTR [rbx+0x10],rax                                           | 07084  mov    QWORD PTR [rbx+0x10],rax
+07098  movaps xmm0,XMMWORD PTR [rsp+0x60]                                        | 07088  movaps xmm0,XMMWORD PTR [rsp+0x60]
+0709d  jmp    7056                                                               | 0708d  jmp    7046

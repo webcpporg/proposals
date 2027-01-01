@@ -1,0 +1,23 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+project : requirements <library>/webcpp/intrusive//intrusive ;
+
+import webcpp ;
+
+webcpp.targets native wasip2 wasip3 emscripten ;
+webcpp.example intrusive/examples/bitcoin/bitcoin.cpp : <include>. <library>/webcpp/hash//hash ;
+webcpp.example intrusive/examples/bitcoin/bitcoin_frontier.cpp : <include>. <library>/webcpp/hash//hash ;
+webcpp.example intrusive/examples/bitcoin/taproot.cpp : <include>. <library>/webcpp/hash//hash ;
+webcpp.example intrusive/examples/bitcoin/external_frontier.cpp : <include>. <library>/webcpp/hash//hash ;
+webcpp.example intrusive/examples/torrent/bittorrent.cpp : <include>. <library>/webcpp/hash//hash ;
+webcpp.example intrusive/examples/mls/mls.cpp : <include>. <library>/webcpp/hash//hash ;
+webcpp.example intrusive/examples/mls/linked_mls.cpp ;
+webcpp.example intrusive/examples/utreexo/utreexo.cpp : <include>. <library>/webcpp/hash//hash ;
+webcpp.example intrusive/examples/mssmt/mssmt.cpp : <include>. <library>/webcpp/hash//hash ;
+webcpp.example intrusive/examples/ct/consistency.cpp : <include>. <library>/webcpp/hash//hash ;
+webcpp.example intrusive/examples/composition/merkle_profiles.cpp : <include>. <library>/webcpp/hash//hash ;
+webcpp.example intrusive/examples/trees/tree.cpp ;

@@ -1,0 +1,79 @@
+2026-12-30 GCC 14.2 -std=c++23 -Wall -Wextra -Werror -fsyntax-only test/<name>.cpp
+frontier_container.cpp:51:38: error: ‘basic_frontier’ is not a member of ‘{anonymous}::wi’; did you mean ‘make_frontier’?
+frontier_allocation.cpp:71:12: error: ‘storage_for’ is not a member of ‘model’ {aka ‘webcpp::intrusive::detail::frontier_store<unsigned int, long unsigned int>’}
+algorithm_frontier.cpp:175:20: error: ‘assign_range’ is not a member of ‘wi’
+g++ (Debian 14.2.0-19) 14.2.0
+g++ -std=c++23 -Wall -Wextra -Werror -Iinclude [hash, config, secure, Boost headers] -fsyntax-only test/merkle_profiles.cpp
+test/merkle_profiles.cpp:7:10: fatal error: webcpp/intrusive/merkle/bitcoin.hpp: No such file or directory
+    7 | #include <webcpp/intrusive/merkle/bitcoin.hpp>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+status=1
+g++ -std=c++23 -Wall -Wextra -Werror -Iinclude [hash, config, secure, Boost headers] -fsyntax-only test/interop/sequence.cpp
+test/interop/sequence.cpp:20:10: fatal error: webcpp/intrusive/merkle/bitcoin.hpp: No such file or directory
+   20 | #include <webcpp/intrusive/merkle/bitcoin.hpp>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+status=1
+g++ -std=c++23 -Wall -Wextra -Werror -Iinclude [hash, config, secure, Boost headers] -fsyntax-only test/interop/forest.cpp
+test/interop/forest.cpp:8:10: fatal error: webcpp/intrusive/merkle/utreexo.hpp: No such file or directory
+    8 | #include <webcpp/intrusive/merkle/utreexo.hpp>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+status=1
+standalone webcpp/intrusive/merkle/bitcoin.hpp
+<stdin>:1:10: fatal error: webcpp/intrusive/merkle/bitcoin.hpp: No such file or directory
+compilation terminated.
+status=1
+standalone webcpp/intrusive/merkle/bittorrent_v2.hpp
+<stdin>:1:10: fatal error: webcpp/intrusive/merkle/bittorrent_v2.hpp: No such file or directory
+compilation terminated.
+status=1
+standalone webcpp/intrusive/merkle/rfc9162.hpp
+<stdin>:1:10: fatal error: webcpp/intrusive/merkle/rfc9162.hpp: No such file or directory
+compilation terminated.
+status=1
+standalone webcpp/intrusive/merkle/utreexo.hpp
+<stdin>:1:10: fatal error: webcpp/intrusive/merkle/utreexo.hpp: No such file or directory
+compilation terminated.
+status=1
+standalone webcpp/intrusive/merkle/hash_provider.hpp
+<stdin>:1:10: fatal error: webcpp/intrusive/merkle/hash_provider.hpp: No such file or directory
+compilation terminated.
+status=1
+g++ -std=c++23 -Wall -Wextra -Werror -Iinclude [hash, config, secure, Boost headers] -fsyntax-only example/bitcoin_frontier.cpp
+example/bitcoin_frontier.cpp:8:10: fatal error: webcpp/intrusive/merkle/bitcoin.hpp: No such file or directory
+    8 | #include <webcpp/intrusive/merkle/bitcoin.hpp>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+status=1
+g++ -std=c++23 -Wall -Wextra -Werror -Iinclude [hash, config, secure, Boost headers] -fsyntax-only example/merkle_profiles.cpp
+example/merkle_profiles.cpp:8:10: fatal error: webcpp/intrusive/merkle/bittorrent_v2.hpp: No such file or directory
+    8 | #include <webcpp/intrusive/merkle/bittorrent_v2.hpp>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+status=1
+MRK-006 before structural aliases
+g++-14 -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-exceptions -Iinclude -Ilibs/config/include -isystem BOOST_INCLUDE -fsyntax-only test/merkle_structures.cpp
+test/merkle_structures.cpp:7:10: fatal error: webcpp/intrusive/merkle/structures.hpp: No such file or directory
+    7 | #include <webcpp/intrusive/merkle/structures.hpp>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+Compiler exit 1
+MRK-006 compiling only against canonical headers with the new include omitted (first error)
+sed '/merkle\/structures.hpp/d' test/merkle_structures.cpp | g++-14 -std=c++23 -Wall -Wextra -Wpedantic -Werror -fno-exceptions -Iinclude -Ilibs/config/include -isystem BOOST_INCLUDE -x c++ -fsyntax-only -fmax-errors=1 -
+<stdin>:35:24: error: ‘merkle’ is not a namespace-name
+compilation terminated due to -fmax-errors=1.
+Compiler exit 1
+frontier_container.cpp:232:15: error: static assertion failed
+  232 | static_assert(!borrows_cursor<model>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~
+red-full.cpp(275): test 'f.append(0u).error()==wi::error::insufficient_capacity' failed in function 'void {anonymous}::transactions()'
+1 error detected.
+merkle_profiles.cpp:67:15: error: static assertion failed
+   67 | static_assert(!accepts_preformed<mk::bitcoin_frontier>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+MRK-005  GCC 14.2 -std=c++23 -fsyntax-only test/merkle_profiles.cpp  status 1
+test/merkle_profiles.cpp:74:15: error: static assertion failed
+include/webcpp/intrusive/merkle/rfc9162.hpp:70:87: error: call of ‘(const {anonymous}::two_inputs) (<brace-enclosed initializer list>)’ is ambiguous
+include/webcpp/intrusive/merkle/bitcoin.hpp:107:35: error: call of ‘(const {anonymous}::two_inputs) (<brace-enclosed initializer list>)’ is ambiguous

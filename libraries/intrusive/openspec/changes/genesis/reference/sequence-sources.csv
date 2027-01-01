@@ -1,0 +1,20 @@
+project,repository,commit,source_path,license,sha256,expected
+bitcoin,https://github.com/bitcoin/bitcoin,465dde277447e2f11e01bea09d2a094d7fb6ef45,src/test/data/blockfilters.json,MIT,d9049756f744e561b882a8eff507582fb7cd74ed9cf5542bdac58257449ee2a2,valid
+bitcoin,https://github.com/bitcoin/bitcoin,465dde277447e2f11e01bea09d2a094d7fb6ef45,src/bench/merkle_root.cpp,MIT,678ddcee5cc0da0323e54a06a0bd5c0a7df7fc22d48d476ff1e833a75301ec0d,valid
+js,https://github.com/bitcoinjs/bitcoinjs-lib,213563ff6b6ee363541449ebc0f6927d4d556921,test/merkle.spec.ts,MIT,90d1ee9a965332121b7fffa11df19be81742d2e0d77c420c9ecbb77d9677e2b1,valid
+bep,https://github.com/bittorrent/bittorrent.org,7b7b41f46d57ff1d1cb1e24ed6e9bacfbf958c06,beps/bep_0052_torrent_creator.py,"Public domain document, script license unspecified",d28ede84d078ad214558f23d2381efbc1465bd3c9ad175b4839477910ba6546e,valid
+lt,https://github.com/arvidn/libtorrent,5572f354dcaf8b82cfb7e0114d5871dcab6b259a,test/test_torrents/v2_empty_file.torrent,BSD-3-Clause,365bcc643af15d64fa54129c87f3636492bf32079483009287238554817bcdc3,valid
+lt,https://github.com/arvidn/libtorrent,5572f354dcaf8b82cfb7e0114d5871dcab6b259a,test/test_torrents/v2_multipiece_file.torrent,BSD-3-Clause,29f5e1d408330ba062e93ff236eb755989b85f1dd9a9f7a7b07866e724078658,valid
+lt,https://github.com/arvidn/libtorrent,5572f354dcaf8b82cfb7e0114d5871dcab6b259a,test/test_torrents/v2_identical_files.torrent,BSD-3-Clause,5da955c3ff4191f683c6c8333b575367602ca8ef4b5b36162de1832537f04456,valid
+lt,https://github.com/arvidn/libtorrent,5572f354dcaf8b82cfb7e0114d5871dcab6b259a,test/test_torrents/v2_invalid_piece_layer.torrent,BSD-3-Clause,1c3a695f240af70f79007ff1f35dcbe5371baa781a43a787a815e7f4e5ca6777,invalid
+lt,https://github.com/arvidn/libtorrent,5572f354dcaf8b82cfb7e0114d5871dcab6b259a,test/test_torrents/v2_invalid_piece_layer_root.torrent,BSD-3-Clause,efbd786f86c8bff30221d032e5da711b7841bbc48f0531a1547c9c51fe5052bb,invalid
+lt,https://github.com/arvidn/libtorrent,5572f354dcaf8b82cfb7e0114d5871dcab6b259a,test/test_torrents/v2_invalid_piece_layer_size.torrent,BSD-3-Clause,e84d8f23235742d5eceed09cf4a51b923b02c2c5d85fae0969b1da06df201d09,invalid
+lt,https://github.com/arvidn/libtorrent,5572f354dcaf8b82cfb7e0114d5871dcab6b259a,test/test_torrents/v2_no_piece_layers.torrent,BSD-3-Clause,f760405a10251ca3af79733195680cf7144f8b26a4e470b9aa4cee12356d3c4b,incomplete
+lt,https://github.com/arvidn/libtorrent,5572f354dcaf8b82cfb7e0114d5871dcab6b259a,test/test_torrents/v2_incomplete_piece_layer.torrent,BSD-3-Clause,b5b9381ee1d0e6f6aa4a8d857c349a195cc479cc49f093130cebb20c87896324,incomplete
+ana,https://github.com/anacrolix/torrent,717d17b1e79106f222f7108140c276fde970e8bd,testdata/bittorrent-v2-test.torrent,MPL-2.0,e729044e5bb92be09963c9584f129bc2af1a830363a50e2bd01ff988b948fdeb,valid
+ana,https://github.com/anacrolix/torrent,717d17b1e79106f222f7108140c276fde970e8bd,testdata/bittorrent-v2-hybrid-test.torrent,MPL-2.0,8ba7575e64e9046cac74ca6523bff6445ff5c3e369d5d132607a793a1834e93f,valid
+ana,https://github.com/anacrolix/torrent,717d17b1e79106f222f7108140c276fde970e8bd,testdata/v2-multi-piece.torrent,MPL-2.0,7aa54c29e9865333d25ab865baf1e71b77a4f74e25dfd72164eda8c055e44e87,valid
+ct,https://github.com/transparency-dev/merkle,6287513ca898db91fa5e4b151c7a4622714dac2c,testdata/consistency/**/*.json,Apache-2.0,ebfb13ee3792619a02edea9900f3f611dbc6d725265005e1d1bf73878e14f4b9,wantErr from fixture
+ct,https://github.com/transparency-dev/merkle,6287513ca898db91fa5e4b151c7a4622714dac2c,testdata/inclusion/**/*.json,Apache-2.0,4bac25d56bb2d347cea42be95f5b9facdd7f88e009cd152b93ee81dde5e81f6b,wantErr from fixture
+ct,https://github.com/transparency-dev/merkle,6287513ca898db91fa5e4b151c7a4622714dac2c,testdata/subtreeconsistency/**/*.json,Apache-2.0,9b46e649bdef17009243a548b45f3f01a52f10ed188f0c196a2292eeb0502983,wantErr from fixture
+ct,https://github.com/transparency-dev/merkle,6287513ca898db91fa5e4b151c7a4622714dac2c,testdata/subtreeinclusion/**/*.json,Apache-2.0,b8ac7ea90c53261be7204ce0a926b95f6ebc9ff198096ecaea15ae87a9da853e,wantErr from fixture

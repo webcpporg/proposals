@@ -1,0 +1,91 @@
+scenario_id,test,evidence_detail,status
+BST-001,,Review the corresponding value and allocator interfaces against their Boost analogues.,blocked
+BST-006,test/sparse_test.cpp::profiles,AoS and SoA agree on the same V0 paths and commitments.,pass
+BST-007,test/sparse_test.cpp::profiles,Branch V0 and V1 share geometry and sum eight and match their separate anchors.,pass
+BST-008,controls/extra.cpp::interleave,Two independent sparse trees use the real Taproot Assets V0 and V1 rules and known roots. A late sum overflow preserves the V1 leaf and root. A subsequent V0 update changes only its own cache generation and total.,pass
+BST-009,test/sparse_test.cpp::can_verify,A verifier requires the parent operation and no leaf builder.,pass
+BST-010,,Check the owning allocator interface without exposing hooks.,blocked
+CUT-001,,Require the final distribution to contain only the approved public headers.,blocked
+CUT-002,,Require the final digest umbrella to expose only approved digest operations.,blocked
+CUT-003,controls/hash-client.cpp::main,The hash-only consumer checks abc without either new library on the include path.,pass
+CUT-004,test/umbrella_test.cpp::main,Two translation units use only structural dependencies and Boost.,pass
+CUT-005,,Compile a value consumer against the future owning target and its declared dependency.,blocked
+CUT-006,,Inspect the final exports and installed metadata against approved dependencies.,blocked
+CUT-007,,Complete the final symbol migration including partial and deferred destinations.,blocked
+CUT-008,controls/profile_check.py,"Replay all five profiles with independent oracles in both exception modes and reject altered commitments.",pass
+CUT-009,controls/acceptance_review.py,Reconcile all 270 inherited assertions without inheriting historical verdicts.,pass
+CUT-010,controls/install_check.py,Build and execute every current example against a clean public prefix in four host configurations.,pass
+DOC-001,,Run the owning bitcoin walkthrough on the same inputs.,blocked
+DOC-002,,Run the owning bittorrent walkthrough on the same inputs.,blocked
+DOC-003,,Run the owning mls walkthrough on the same inputs.,blocked
+DOC-004,,Run the owning utreexo walkthrough on the same inputs.,blocked
+DOC-005,,Run the owning mssmt walkthrough on the same inputs.,blocked
+DOC-006,migration-check.py,All 21 earlier example programs have an indexed destination or explicit outstanding scope.,pass
+DOC-007,review_examples.py,"42 guide associations use compiled source across 12 programs, including the structural and queue examples.",pass
+DOC-008,example/intrusive/examples/bitcoin/bitcoin.cpp::main|example/intrusive/examples/bitcoin/bitcoin_frontier.cpp::main|example/intrusive/examples/torrent/bittorrent.cpp::main|example/intrusive/examples/ct/consistency.cpp::main|example/intrusive/examples/bitcoin/external_frontier.cpp::main|example/intrusive/examples/mls/linked_mls.cpp::main|example/intrusive/examples/composition/merkle_profiles.cpp::main|example/intrusive/examples/mls/mls.cpp::main|example/intrusive/examples/mssmt/mssmt.cpp::main|example/intrusive/examples/bitcoin/taproot.cpp::main|example/intrusive/examples/utreexo/utreexo.cpp::main,All compiled examples match their expected output and guide includes.,pass
+DOC-009,example/intrusive/examples/bitcoin/bitcoin.cpp::main|test/contract_test.cpp::failure_domains,The example covers rejection and shortage while the contract client checks provider errors.,pass
+DOC-010,example/intrusive/examples/mssmt/mssmt.cpp::main,"The caller binds separate storage, key and branch options through the published MS-SMT client.",pass
+OWN-001,,Expose ordinary values through owning insertion and emplacement.,blocked
+OWN-002,,Construct move-only payloads in place and check special member availability.,blocked
+OWN-003,,Exercise allocator rebinding and extended alignment.,blocked
+OWN-004,,Unwind a throwing emplacement after reservation.,blocked
+OWN-005,,Report owning capacity exhaustion with exceptions disabled.,blocked
+OWN-006,,Copy and detach owned links and values independently.,blocked
+OWN-007,,Move between unequal allocators under propagation rules.,blocked
+OWN-008,,Check swap legality and deallocation for unequal allocators.,blocked
+OWN-009,,"Unlink owned records before destruction, clearing and rebuilding.",blocked
+OWN-010,,Rebind embedded storage after an owning copy or move.,blocked
+SHR-001,,Apply the same dense contract to the future owning binding.,blocked
+SHR-002,,Apply the same sparse contract to the future owning binding.,blocked
+SHR-003,,Apply the same partition contract to the future owning binding.,blocked
+SHR-004,,Apply the same cache contract to the future owning binding.,blocked
+SHR-005,,Apply the same proof contract to the future owning binding.,blocked
+SHR-006,,Apply the same snapshot contract to the future owning binding.,blocked
+SHR-007,,Apply the same fold contract to the future owning binding.,blocked
+SHR-008,,Apply the same trace contract to the future owning binding.,blocked
+SHR-009,,Apply the same failure contract to the future owning binding.,blocked
+SHR-010,controls/borrowed.cpp::implicit_relations|controls/borrowed.cpp::guards_and_lifetime,"Bound the handle sizes, count ordinary new calls and verify exact dense and peak initialization without adjacency tables.",pass
+TOP-APP-003,test/sequence_bitcoin.cpp::vectors|test/interop/sequence.cpp::file,Odd Bitcoin levels duplicate the last value and BEP 52 pads with zero.,pass
+TOP-APP-005,test/properties_test.cpp::pending_records|test/graph_dag_test.cpp::aliases|controls/shared_top.cpp::resume_aliases,Two links retain two visits after the shared child is supplied.,pass
+TOP-APP-007,test/mls_test.cpp::main|test/interop/mls.cpp::check_case,Resolution preserves unmerged leaves and filtered path pairs.,pass
+TOP-CON-008,test/snapshot_test.cpp::sharing,A recycled slot cannot revive the old root.,pass
+TOP-CON-009,test/properties_test.cpp::indexed_shapes|test/sparse_allocation_test.cpp::main,External storage uses guarded limits and an allocation counter.,pass
+TOP-CON-010,test/contract_test.cpp::edits|test/dense_test.cpp::main,A second failed parent hides the pending root and the successful prefix can be retried.,pass
+TOP-CUR-001,test/cursor_test.cpp::main,No child and unavailable reference differ.,pass
+TOP-CUR-002,test/cursor_test.cpp::main,Third lookup fails after two children and the event prefix survives.,pass
+TOP-CUR-003,test/cursor_test.cpp::main,One-transition steps preserve the uninterrupted order.,pass
+TOP-CUR-004,test/cursor_test.cpp::main,The wrong parent is refused before a correct resume.,pass
+TOP-CUR-005,test/cursor_test.cpp::main,A version change while waiting is stale.,pass
+TOP-CUR-007,controls/extra.cpp::bounded_walks,Boost breadth_first_visit on as_graph with the bounded client buffer peaks at four entries. fold_hashes needs three frames. Exact sizes succeed. Zero and one-short buffers report insufficient_capacity with intact guards.,pass
+TOP-CUR-008,test/cursor_test.cpp::main|controls/shared_top.cpp::resume_aliases,Pauses resume but the cumulative budget terminates the visit.,pass
+TOP-CUR-009,test/cursor_test.cpp::main,A visitor error is sticky and produces no further events.,pass
+TOP-CUR-010,controls/extra.cpp::bounded_walks,A positive allocation counter control precedes six measured walks. BFS visits all seven implicit positions and fold counts the four leaves. Queue and stack peaks and zero ordinary C++ allocations are reported in evidence/extra.log.,pass
+TOP-MIG-001,workspace-check,Prior HEADs and dirty path listings are unchanged after excluding the single new development symlink.,pass
+TOP-MIG-002,migration-check.py,"Classify 315 declarations, 21 programs and 31 specialization entries. Compare digests against independent inputs.",pass
+TOP-MIG-003,review_examples.py,"Each example reproduces its checked output. Independently compare the BEP 52 root, BranchV1 root, BIP 341 script root and tweak.",pass
+TOP-MIG-004,,Repeat the two translation units with all three umbrellas.,blocked
+TOP-MIG-005,test/geometry_test.cpp::main|test/fold_test.cpp::main,Independent geometry and fold builds have no hash include directory.,pass
+TOP-MIG-006,,Check structural delegation from an owning client.,blocked
+TOP-MIG-007,,Prove the incoming owner dependency and repeat the final graph check.,blocked
+TOP-MIG-008,test/contract_test.cpp::failure_domains,"Hash code values, injected provider error, malformed proof and valid disagreement.",pass
+TOP-MIG-009,controls/comparison.cpp::dispatch,"A mutable rule passed to the sparse verifier selects the const overload. The independent trace checks call order, positions, heights and operands.",pass
+TOP-MIG-010,test/digest_test.cpp::main,No segments give zero updates. Three segments including an empty middle field give three updates with valid addresses.,pass
+TOP-STL-001,test/contract_test.cpp::stream|controls/shared_top.cpp::stream_copy,A distinct sentinel and projected shared input consume exactly four records.,pass
+TOP-STL-003,test/properties_test.cpp::ordered_rows,A destructive resume cursor does not advertise a multipass range.,pass
+TOP-STL-007,test/properties_test.cpp::proxy_records,"Proxies preserve reference identity through find and values through copy, equal and for_each.",pass
+TOP-STL-008,test/properties_test.cpp::ordered_rows,"Const rows filtered, projected and limited to their first two matching entries produce 3 and 1.",pass
+TOP-TRE-001,test/properties_test.cpp::indexed_shapes,Independent row oracle checks every extent from one to 256 leaves.,pass
+TOP-TRE-002,test/dense_test.cpp::main,Three real leaves occupy six logical nodes in seven slots.,pass
+TOP-TRE-005,test/geometry_test.cpp::main|test/properties_test.cpp::ordered_rows,"Paired steps include extreme, intermediate and root cases.",pass
+TOP-TRE-006,test/properties_test.cpp::indexed_shapes|test/dense_test.cpp::main,Inorder and heap translate positions round trip and reject an invalid slot.,pass
+TOP-TRE-007,test/contract_test.cpp::ordered_fold,Ternary order is visible in an asymmetric expression.,pass
+TOP-TRE-008,test/properties_test.cpp::ordered_rows|test/geometry_test.cpp::main,The root joins opposite leaves at distance six and siblings have distance two.,pass
+TOP-TRE-009,controls/extra.cpp::directed_tree,"Client validation via visit_graph and in_degree separates a valid directed tree from a diamond DAG with two parents, two roots, an unreachable component with a self-loop and a reachable cycle.",pass
+TOP-TRE-010,test/geometry_test.cpp::main|test/frontier.cpp::main|controls/shared_top.cpp::position_limits,The widest perfect extent fits and a 64-bit count works with 32-bit addresses.,pass
+TOP-TRI-001,test/radix_test.cpp::main,Explicit bit lengths distinguish keys with leading zeros.,pass
+TOP-TRI-002,test/radix_test.cpp::main,The internal terminal is the longest matching prefix.,pass
+TOP-TRI-003,test/radix_test.cpp::main,Deleting one child compacts its prefix and preserves the neighboring record.,pass
+TOP-TRI-004,controls/extra.cpp::odd_segments,A borrowed nibble view of three public Patricia slots reads the 012 branch and the unequal three-nibble terminal suffixes 345 and bcf. Both original record addresses survive.,pass
+TOP-TRI-005,test/sparse_test.cpp::profiles,A 256-bit path and a nearby absent key require only materialized prefixes.,pass
+TOP-TRI-006,test/sparse_test.cpp::orientation,Reversing bit decisions within each byte preserves the corresponding logical key.,pass
+TOP-TRI-009,controls/extra.cpp::wide_path,A linked graph with 256 first-level choices and just two deeper edges yields positions 0 256 257 258. A missing final choice returns missing_node. Both paths have zero ordinary C++ allocations.,pass

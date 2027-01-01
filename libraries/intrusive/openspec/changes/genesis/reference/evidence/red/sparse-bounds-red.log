@@ -1,0 +1,6 @@
+test/sparse_test.cpp:335:15: error: static assertion failed
+  335 | static_assert(!fits_nine<wi::lsb_path<8>>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+test/sparse_test.cpp:340:15: error: static assertion failed
+  340 | static_assert(!valid_arena<insufficient_storage>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

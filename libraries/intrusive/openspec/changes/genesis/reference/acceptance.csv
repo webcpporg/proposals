@@ -1,0 +1,377 @@
+scenario_id,family,test,assertion_or_gap,expected_status,detail_source,oracle,storage
+BST-001,BST,,Review the corresponding value and allocator interfaces against their Boost analogues.,blocked,review-coverage.csv,Client assertions,Borrowed
+BST-002,BST,test/linked_test.cpp::static_assert,default and reordered Boost options resolve to the same type,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+BST-003,BST,test/linked_test.cpp::static_assert,last count wins while normal links and Boolean counters are rejected,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+BST-004,BST,test/linked_test.cpp::traits|test/linked_test.cpp::memberships,default and tagged base plus member and legacy mappings,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+BST-005,BST,test/linked_test.cpp::traits,stateful translation preserves address and constness,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+BST-006,BST,test/sparse_test.cpp::profiles,AoS and SoA agree on the same V0 paths and commitments.,pass,review-coverage.csv,Client assertions,Borrowed
+BST-007,BST,test/sparse_test.cpp::profiles,Branch V0 and V1 share geometry and sum eight and match their separate anchors.,pass,review-coverage.csv,Client assertions,Borrowed
+BST-008,BST,controls/extra.cpp::interleave,Two independent sparse trees use the real Taproot Assets V0 and V1 rules and known roots. A late sum overflow preserves the V1 leaf and root. A subsequent V0 update changes only its own cache generation and total.,pass,extra-coverage.csv,Client assertions,Borrowed
+BST-009,BST,test/sparse_test.cpp::can_verify,A verifier requires the parent operation and no leaf builder.,pass,review-coverage.csv,Client assertions,Borrowed
+BST-010,BST,,Check the owning allocator interface without exposing hooks.,blocked,review-coverage.csv,Client assertions,Borrowed
+BT2-001,BT2,test/sequence_bittorrent.cpp::files|test/interop/sequence.cpp::file,Empty file omits its root and layer,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-002,BT2,test/interop/sequence.cpp::file,One byte matches official FileHasher over true length,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-003,BT2,test/interop/sequence.cpp::file,16383 bytes match official FileHasher without byte padding,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-004,BT2,test/interop/sequence.cpp::file|controls/profile_edges.cpp::bittorrent_edges,One full 16 KiB block matches FileHasher,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-005,BT2,test/interop/sequence.cpp::file,16385 bytes match two real blocks in FileHasher,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-006,BT2,test/sequence_bittorrent.cpp::files|test/interop/sequence.cpp::file|controls/profile_edges.cpp::bittorrent_edges,Three real blocks match FileHasher and zero digest differs from SHA-256 of zero block,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-007,BT2,test/sequence_bittorrent.cpp::files,65537 bytes produce the external root and all three 32-byte piece hashes,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-008,BT2,test/sequence_bittorrent.cpp::files,Rebuilding published layer at piece height recovers original file root,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-009,BT2,test/sequence_bittorrent.cpp::files,Height zero is zero and next two heights hash their empty children,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-010,BT2,test/sequence_bittorrent.cpp::files,Equal N and P omit layer while P+1 publishes two records,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-011,BT2,test/sequence_bittorrent.cpp::files,Four piece sizes preserve each file root and expected published count,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-012,BT2,test/sequence_bittorrent.cpp::files,Zero and small and non-power-of-two configuration fail before deterministic generation,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-013,BT2,test/sequence_bittorrent.cpp::files|test/interop/sequence.cpp::file,Successive empty and short inputs compare independently with FileHasher,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-014,BT2,test/sequence_bittorrent.cpp::files,Four fragmentation sizes preserve roots and independent layer reconstruction,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-015,BT2,test/interop/sequence.cpp::file,All nine sizes against official FileHasher including three other piece lengths,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-016,BT2,test/sequence_bittorrent.cpp::requests,Four aligned leaves and one uncovered uncle authenticate the file,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-017,BT2,test/sequence_bittorrent.cpp::requests,Leaf and piece bases authenticate the same root,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-018,BT2,test/sequence.cpp::intervals,Invalid lengths and unaligned or out-of-bounds indices trigger zero lookups,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-019,BT2,test/sequence_bittorrent.cpp::requests,Mismatched response or missing or excess uncles are errors,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BT2-020,BT2,test/sequence_bittorrent.cpp::requests,Altered digest of matching length produces false,pass,sequence-coverage.csv,BEP 52 and FileHasher,Borrowed
+BTC-001,BTC,test/sequence_bitcoin.cpp::vectors,No txid produces 32 zero bytes and a clear mutation flag,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-002,BTC,test/sequence_bitcoin.cpp::vectors|test/sequence.cpp::inclusion|controls/profile_edges.cpp::bitcoin_edges,Singleton preserves txid and accepts a zero-length path,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-003,BTC,test/sequence_bitcoin.cpp::vectors,Two little-endian txids equal the 4bb6dd7f anchor,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-004,BTC,test/sequence_bitcoin.cpp::vectors,Reversed txids equal the 4b7afd3d anchor from Python hashlib,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-005,BTC,test/sequence_bitcoin.cpp::vectors,Three distinct txids give 6a0d809e without mutation,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-006,BTC,test/sequence_bitcoin.cpp::vectors,An explicit repeated fourth leaf preserves the root and changes the flag,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-007,BTC,test/sequence_bitcoin.cpp::vectors,Equal leaves across the pair boundary leave the flag clear,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-008,BTC,test/sequence_bitcoin.cpp::vectors,Equal real parent hashes mark mutation,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-009,BTC,test/sequence_bitcoin.cpp::vectors,Five leaves match raw 2740649f anchor,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-010,BTC,test/sequence_bitcoin.cpp::prefix_reference|controls/profile_edges.cpp::bitcoin_edges,Two series of 65 prefixes match an independent level reducer including flags,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-011,BTC,test/sequence_bitcoin.cpp::vectors|controls/profile_edges.cpp::bitcoin_edges,Genesis display txid reverses to the known raw bytes and back,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-012,BTC,test/sequence_bitcoin.cpp::paths|controls/profile_edges.cpp::bitcoin_edges,Compare every explicit sibling with an independent level oracle and authenticate each path against the known root.,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-013,BTC,test/sequence_bitcoin.cpp::paths,Altered explicit duplicate and missing siblings fail shape checking,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-014,BTC,test/sequence_bitcoin.cpp::paths,Flipped direction and altered digest each yield false,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-015,BTC,test/sequence_bitcoin.cpp::paths,End position and surplus digest both yield an error,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-016,BTC,test/interop/sequence.cpp::block,All ten serialized testnet blocks match their header commitments,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-017,BTC,test/interop/sequence.cpp::block,Height zero transaction is independently double-hashed by C++ and Python,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-018,BTC,test/interop/sequence.cpp::block,Both witness roots match hashlib independently of txid roots,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-019,BTC,test/interop/sequence.cpp::block,Zero coinbase witness and exact subsequent wtxids match Python witness tree,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+BTC-020,BTC,test/interop/sequence.cpp::block,Double SHA-256 of root and reserve matches two extracted commitments,pass,sequence-coverage.csv,Core and independent SHA-256 known answers,Borrowed
+CUT-001,CUT,,Require the final distribution to contain only the approved public headers.,blocked,review-coverage.csv,Client assertions,Borrowed
+CUT-002,CUT,,Require the final digest umbrella to expose only approved digest operations.,blocked,review-coverage.csv,Client assertions,Borrowed
+CUT-003,CUT,controls/hash-client.cpp::main,The hash-only consumer checks abc without either new library on the include path.,pass,review-coverage.csv,Client assertions,Borrowed
+CUT-004,CUT,test/umbrella_test.cpp::main,Two translation units use only structural dependencies and Boost.,pass,review-coverage.csv,Client assertions,Borrowed
+CUT-005,CUT,,Compile a value consumer against the future owning target and its declared dependency.,blocked,review-coverage.csv,Client assertions,Borrowed
+CUT-006,CUT,,Inspect the final exports and installed metadata against approved dependencies.,blocked,review-coverage.csv,Client assertions,Borrowed
+CUT-007,CUT,,Complete the final symbol migration including partial and deferred destinations.,blocked,review-coverage.csv,Client assertions,Borrowed
+CUT-008,CUT,controls/profile_check.py,"Replay all five profiles with independent oracles in both exception modes and reject altered commitments.",pass,review-coverage.csv,Five profile corpora and expected failures,Borrowed
+CUT-009,CUT,controls/acceptance_review.py,Reconcile all 270 inherited assertions without inheriting historical verdicts.,pass,review-coverage.csv,"Annex B and C, frozen criteria and declaration inventory",Borrowed
+CUT-010,CUT,controls/install_check.py,Build and execute every current example against a clean public prefix in four host configurations.,pass,review-coverage.csv,Golden output and dependency closure,Borrowed
+DOC-001,DOC,,Run the owning bitcoin walkthrough on the same inputs.,blocked,review-coverage.csv,Client assertions,Borrowed
+DOC-002,DOC,,Run the owning bittorrent walkthrough on the same inputs.,blocked,review-coverage.csv,Client assertions,Borrowed
+DOC-003,DOC,,Run the owning mls walkthrough on the same inputs.,blocked,review-coverage.csv,Client assertions,Borrowed
+DOC-004,DOC,,Run the owning utreexo walkthrough on the same inputs.,blocked,review-coverage.csv,Client assertions,Borrowed
+DOC-005,DOC,,Run the owning mssmt walkthrough on the same inputs.,blocked,review-coverage.csv,Client assertions,Borrowed
+DOC-006,DOC,migration-check.py,All 21 earlier example programs have an indexed destination or explicit outstanding scope.,pass,review-coverage.csv,Client assertions,Borrowed
+DOC-007,DOC,review_examples.py,"42 guide associations use compiled source across 12 programs, including the structural and queue examples.",pass,review-coverage.csv,Client assertions,Borrowed
+DOC-008,DOC,example/intrusive/examples/bitcoin/bitcoin.cpp::main|example/intrusive/examples/bitcoin/bitcoin_frontier.cpp::main|example/intrusive/examples/torrent/bittorrent.cpp::main|example/intrusive/examples/ct/consistency.cpp::main|example/intrusive/examples/bitcoin/external_frontier.cpp::main|example/intrusive/examples/mls/linked_mls.cpp::main|example/intrusive/examples/composition/merkle_profiles.cpp::main|example/intrusive/examples/mls/mls.cpp::main|example/intrusive/examples/mssmt/mssmt.cpp::main|example/intrusive/examples/bitcoin/taproot.cpp::main|example/intrusive/examples/utreexo/utreexo.cpp::main,All compiled examples match their expected output and guide includes.,pass,review-coverage.csv,Client assertions,Borrowed
+DOC-009,DOC,example/intrusive/examples/bitcoin/bitcoin.cpp::main|test/contract_test.cpp::failure_domains,The example covers rejection and shortage while the contract client checks provider errors.,pass,review-coverage.csv,Client assertions,Borrowed
+DOC-010,DOC,example/intrusive/examples/mssmt/mssmt.cpp::main,"The caller binds separate storage, key and branch options through the published MS-SMT client.",pass,review-coverage.csv,Client assertions,Borrowed
+GEN-001,GEN,test/umbrella_test.cpp::main|test/umbrella_other.cpp::other_category,B2 headers-alone checks each public include. Two translation units share the same category address through the umbrella,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-002,GEN,test/contract_test.cpp::failure_domains,The hash and intrusive umbrellas compile together. All nine fixed hash values and the webcpp.hash category are preserved,pass,contract-coverage.csv,Client assertions,Borrowed
+GEN-003,GEN,test/fold_test.cpp::main,A standalone handle and external ordinal lookup reduce the five-node tree to 10,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-004,GEN,test/sparse_test.cpp::profiles|test/graph_models_test.cpp::projections|controls/shared_gen.cpp::fold_constraints,Dependent can_verify and supports_visit probes reject an invalid parent and non-enumerable edges at compile time,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-005,GEN,test/contract_test.cpp::stream,Three caller-owned optional slots reduce four non-default commitments to ordered value 1234 and total 26,pass,contract-coverage.csv,Client assertions,Borrowed
+GEN-006,GEN,test/sparse_test.cpp::profiles,Incrementing only the trusted total leaves the digest unchanged and produces a successful false,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-007,GEN,test/frontier.cpp::partition_and_projection|test/frontier.cpp::properties,The asymmetric reduction agrees across iterator and range entry points. A level oracle separately verifies ordering,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-008,GEN,test/contract_test.cpp::stream,The single-pass iterator shares its state across copies and traps dereference or advance at the distinct sentinel. Exactly four reads are made,pass,contract-coverage.csv,Client assertions,Borrowed
+GEN-009,GEN,test/contract_test.cpp::stream|controls/shared_gen.cpp::projection_paths,A proxy projection and member projection yield equal ordered commitments and totals,pass,contract-coverage.csv,Client assertions,Borrowed
+GEN-010,GEN,test/frontier.cpp::partition_and_projection|test/linked_test.cpp::memberships,"Temporary transform input returns a value. Compile-time probes reject roots, begin and walk on temporary owners",pass,core-coverage.csv,Client assertions,Borrowed
+GEN-011,GEN,test/linked_test.cpp::memberships|test/frontier.cpp::partition_and_projection,Postincrement preserves the other forward iterator. A shared-cursor input iterator explicitly fails forward_iterator,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-012,GEN,test/linked_test.cpp::memberships|test/graph_test.cpp::implicit_breadth_first,"Exact RXABYCD, AXBRCYD and ABXCDYR orders. In-order IDs 3 1 5 0 2 4 6 map to RXYABCD in breadth-first order",pass,core-coverage.csv,Client assertions,Borrowed
+GEN-013,GEN,test/interop/mls.cpp::check_math|test/graph_test.cpp::implicit_breadth_first|controls/shared_gen.cpp::subtree,Four-leaf fixture checks parent and sibling for every ID including 4 and 5. Starting at 5 visits only 5 4 6,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-014,GEN,test/contract_test.cpp::edits|controls/shared_gen.cpp::logical_levels,Filter and transform on the const view preserve the exact pointers for positions zero and four. The resulting value type points to const,pass,contract-coverage.csv,Client assertions,Borrowed
+GEN-015,GEN,test/contract_test.cpp::ordered_fold,An irregular ternary fold emits positions 1 4 2 3 0 and uses a noncommutative base-31 recurrence for the root,pass,contract-coverage.csv,Client assertions,Borrowed
+GEN-016,GEN,test/properties_test.cpp::indexed_shapes|test/dense_test.cpp::main|controls/shared_gen.cpp::logical_levels,Heap and in-order bindings validate all parent hashes and level identities. Both roots match independent reductions across 256 extents,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-017,GEN,test/dense_test.cpp::main|test/cache_test.cpp::main|controls/shared_gen.cpp::presence,Virtual position 6 belongs only to the shape. A cached zero remains a hit until invalidation. Empty storage is distinguished by absence,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-018,GEN,controls/comparison.cpp::invalid_shape,An external binary reader enforces mandatory children and the degree budget. fold_hashes rejects the reported errors after 3 and 5 reads and detects a cycle after 1. Every frame is released.,pass,comparison-coverage.csv,Client assertions,Borrowed
+GEN-019,GEN,controls/extra.cpp::bounded_walks,Bounded BFS and fold accept exact space and reject exact minus one without out of range access.,pass,extra-coverage.csv,Client assertions,Borrowed
+GEN-020,GEN,test/sparse_test.cpp::limits|test/frontier.cpp::capacity_and_failure,Repeat the same capacity boundary on an owning model.,blocked,core-coverage.csv,Client assertions,Borrowed
+GEN-021,GEN,test/linked_test.cpp::memberships|test/sparse_test.cpp::limits,Check independent owning copies and moves and destruction of the source.,blocked,core-coverage.csv,Client assertions,Borrowed
+GEN-022,GEN,test/geometry_test.cpp::main|test/frontier.cpp::capacity_and_failure|test/sparse_test.cpp::limits|test/dense_test.cpp::main,"Largest perfect shape, byte counter saturation, checked bit ceiling and sparse index limits include SIZE_MAX",pass,core-coverage.csv,Client assertions,Borrowed
+GEN-023,GEN,test/contract_test.cpp::edits|test/sequence.cpp::inclusion|controls/shared_gen.cpp::guarded_path,Guarded base-layer output of length zero and three stays unchanged. Four writes fill only the requested slots. Inclusion output also has canaries,pass,contract-coverage.csv,Client assertions,Borrowed
+GEN-024,GEN,test/contract_test.cpp::ordered_fold|controls/shared_gen.cpp::copy_peaks,"Check five emitted positions plus all peaks through seven leaves, exact input and output progress and guards.",pass,contract-coverage.csv,Client assertions,Borrowed
+GEN-025,GEN,controls/comparison.cpp::alias_contract,A dense slot accepts its own prior value by copy. Client staging supports final output overlapping input. The client rejects full or partial scratch alias before invoking the disjoint-only generator and checks the unchanged original.,pass,comparison-coverage.csv,Client assertions,Borrowed
+GEN-026,GEN,test/sparse_test.cpp::exhaustive|test/dense_test.cpp::main,Failure at the third sparse parent preserves the previous root and size. Failure at a dense root leaves the root unavailable until retry,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-027,GEN,test/sparse_allocation_test.cpp::main|test/linked_allocation_test.cpp::measured,"Counted allocations and releases remain zero after setup on measured link, sparse, forest, MMR and snapshot paths including sparse failures",pass,core-coverage.csv,Client assertions,Borrowed
+GEN-028,GEN,test/frontier.cpp::properties,Two root queries leave slots unchanged at every small prefix and selected power-of-two boundaries through 4097,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-029,GEN,test/frontier.cpp::partition_and_projection|test/frontier.cpp::capacity_and_failure|test/frontier.cpp::properties,A two-plus-three partition matches one-shot reduction. Clear destroys all peaks and individual appends agree with a level oracle,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-030,GEN,test/cache_test.cpp::main|controls/shared_gen.cpp::presence,"The initially empty cache distinguishes a zero hit, dirty miss, replacement and empty state after erase and clear",pass,core-coverage.csv,Client assertions,Borrowed
+GEN-031,GEN,test/cache_test.cpp::main,Changing each of six stamp fields separately yields stale and prevents a hit,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-032,GEN,test/properties_test.cpp::indexed_shapes,Five edits per logical extent from 1 to 256 match independent rebuilds with exactly log2 of the padded extent parent calls per edit,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-033,GEN,test/contract_test.cpp::edits,Editing ordinals 0 1 0 before recomputing invokes exactly two parent operations for four leaves,pass,contract-coverage.csv,Client assertions,Borrowed
+GEN-034,GEN,test/contract_test.cpp::edits,Parent capacity runs out after one successful child. The root stays unavailable. Replaying the same batch with capacity two agrees with a separate heap-layout rebuild,pass,contract-coverage.csv,Client assertions,Borrowed
+GEN-035,GEN,test/snapshot_test.cpp::sharing,"One changed ordinal yields five visited pairs, one delta and a replay root of 214. The untouched right identity remains shared",pass,core-coverage.csv,Client assertions,Borrowed
+GEN-036,GEN,test/sequence_bitcoin.cpp::paths|test/sequence.cpp::inclusion,An independent five-transaction anchor authenticates every path and changing only a trusted numeric root yields false,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-037,GEN,test/sequence_bitcoin.cpp::paths|test/sequence.cpp::inclusion,"Strict verification rejects truncated, extra and out-of-bounds paths. The singleton accepts an empty path",pass,core-coverage.csv,Client assertions,Borrowed
+GEN-038,GEN,test/multiproof.cpp::generation,All 255 nonempty subsets of eight leaves preserve associations and exact hash counts,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-039,GEN,test/multiproof.cpp::malformed,Duplicate leaves and conflicting or redundant witnesses fail,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-040,GEN,test/multiproof.cpp::transforms,Verified union is extractable and stale merge fails,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-041,GEN,test/multiproof.cpp::transforms|test/sparse_test.cpp::profiles|test/interop/sparse.cpp::run_case,Repeated normalization is stable and extraction loses hidden targets. Sparse proofs round-trip and authenticate in the external corpus,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-042,GEN,test/multiproof.cpp::update,Both anchors and canonical replacement positions are required for refresh,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-043,GEN,test/consistency.cpp::prefixes,All positive prefixes through size 130 match independent recursive MTH,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-044,GEN,test/consistency.cpp::prefixes,Empty equal and reversed inputs check documented conventions,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-045,GEN,test/contract_test.cpp::main,Dependent compile-time checks reject ordered list input as a sparse absence selector and a deletion-capable forest stump as a log reader. Matching positive controls compile,pass,contract-coverage.csv,Client assertions,Borrowed
+GEN-046,GEN,controls/comparison.cpp::backends,"WebCPP.Hash SHA-256 via Hash2, OpenSSL 3.5.7 and BearSSL f8a2f3d produces byte-identical eight leaves, seven parents including the independently anchored root and all eight three-sibling proofs. A separate static assertion checks that SHA3-256 is unavailable on BearSSL.",pass,comparison-coverage.csv,Client assertions,Borrowed
+GEN-047,GEN,test/frontier.cpp::properties|test/properties_test.cpp::indexed_shapes|test/sequence_bittorrent.cpp::files,Seeds 0x192f217d and 0x13ce drive level and edit oracles. File fragmentation is checked independently,pass,core-coverage.csv,Client assertions,Borrowed
+GEN-048,GEN,test/contract_test.cpp::failure_domains,An injected hasher initialization failure propagates webcpp.hash backend_failure through inclusion verification. A mismatched anchor gives false and a truncated path gives intrusive invalid_parameters in both exception modes,pass,contract-coverage.csv,Client assertions,Borrowed
+GEN-049,GEN,verify.py,"The official XML reader requires every registered header, executable and example for every target. An empty input is rejected.",pass,verify.py,Negative controls,Host tools
+GEN-050,GEN,verify.py,"The report rejects absent IDs, duplicate identities, missing evidence and invalid benchmark rows.",pass,verify.py,Negative controls,Host tools
+INT-001,INT,test/graph_test.cpp::parallel_edges,Run the same traversal on an owning graph.,blocked,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+INT-002,INT,test/graph_test.cpp::parallel_edges,removing only 10 preserves 11 12 13 and both degrees,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+INT-003,INT,test/graph_test.cpp::parallel_edges,removing loop 13 decrements the two degrees once,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+INT-004,INT,test/graph_test.cpp::parallel_edges,detached 10 is reused at its address by another graph,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+INT-005,INT,test/graph_test.cpp::linked_incidence,independent copied iterators survive the local graph view,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+INT-006,INT,test/graph_models_test.cpp::directory_bytes,Repeat the const traversal on owned values.,blocked,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+INT-007,INT,example/intrusive/examples/bitcoin/bitcoin.cpp::main,Compare the corresponding owning policy and its direct includes.,blocked,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+INT-008,INT,test/graph_order_test.cpp::keys,erase before changing key and restore 4 on collision with 5,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+INT-009,INT,test/graph_test.cpp::parallel_edges,immobile edges and stable span preserve addresses across connections,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+INT-010,INT,test/graph_order_test.cpp::commitments,Bitcoin SHA256d agrees with two-txid anchor in both insertion orders and changes for swapped ordinals,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+LNK-001,LNK,test/linked_test.cpp::memberships,iterator_to preserves original noncopyable record,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+LNK-002,LNK,test/linked_test.cpp::memberships,tagged base hook reaches the same child,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+LNK-003,LNK,test/linked_test.cpp::traits,legacy structure visits A before right-only B,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+LNK-004,LNK,test/linked_test.cpp::memberships,removing a member association preserves the base-hook cursor,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+LNK-005,LNK,test/linked_test.cpp::memberships,same hook returns already_linked in debug and release,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+LNK-006,LNK,test/linked_test.cpp::memberships,foreign removal returns wrong_owner and preserves both trees,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+LNK-007,LNK,test/linked_test.cpp::memberships,unlink X resets three hooks and retains RYCD,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+LNK-008,LNK,test/linked_test.cpp::memberships,link root under A returns cycle and retains preorder,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+LNK-009,LNK,test/linked_allocation_test.cpp::measured,two live payloads survive index destruction with reset hooks,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+LNK-010,LNK,test/linked_allocation_test.cpp::measured,control sees one allocation and one release while links see zero,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+MLS-001,MLS,test/interop/mls.cpp::check_math,All 2036 positions from ten WG tree-math records agree on geometry including absent relatives,pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-002,MLS,test/interop/mls.cpp::check_math,Distinct leaf and node adapter types round-trip every even position. Odd and end positions are rejected. Roots include 0 and 7,pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-003,MLS,test/interop/mls.py::nodes|test/interop/mls.cpp::emit_extension|test/interop/mls.py::main,The reader restores implicit trailing blanks. C++ reconstructs all 131 extension_data byte strings with exact framing and omission,pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-004,MLS,test/interop/mls.py::main|test/interop/mls.py::nodes|controls/profile_edges.sh::nodes,"The fixture boundary rejects empty, terminal blank and wrong node discriminant before passing records to C++",pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-005,MLS,test/mls_test.cpp::main,"V lengths 63, 64, 16383 and 16384 round-trip through widths 1, 2, 2 and 4",pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-006,MLS,test/mls_test.cpp::main|test/interop/mls.py::main|controls/profile_edges.sh::nodes,"C++ rejects reserved, non-minimal and truncated lengths. The fixture reader rejects optional value 2 and truncated bodies",pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-007,MLS,test/mls_test.cpp::main,Blank leaf positions 0 and 2 for leaf indices 0 and 1 match distinct 36c159d7 and a90d4563 SHA-256 anchors,pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-008,MLS,test/mls_test.cpp::main,The blank parent of the two blank leaves matches the full d7c368e0 vector,pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-009,MLS,test/interop/mls.cpp::check_case,The first WG validation record checks every postorder fold result by node ID including index 1 and its leaves,pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-010,MLS,test/interop/mls.cpp::check_case|test/interop/mls.py::main,All 3178 positional tree hashes across 98 WG records match including 219 SHA-256 blank leaves,pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-011,MLS,test/interop/mls.cpp::check_case|test/interop/mls.py::main,All 3178 resolutions match the expected length and every member in order,pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-012,MLS,test/mls_test.cpp::main|test/interop/mls.cpp::check_case,WG node hashes exercise suites 1 through 7 at their expected lengths. Unknown suites 0 and 8 have no digest,pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-013,MLS,test/interop/mls.cpp::check_case,Occupied parents resolve to the parent then doubled unmerged leaf indices. Blank parents concatenate children left first against WG lists,pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-014,MLS,test/geometry_test.cpp::main,"Pairing before filtering retains exactly parent and sibling pairs (1,2) and (7,11) on the path from A",pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-015,MLS,test/interop/mls.cpp::check_case|test/interop/mls.cpp::emit_extension|test/interop/mls.py::main,Two Add records match WG before and after bytes and roots. Rebuild and warm cache agree before C++ reads the expected updated nodes,pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-016,MLS,test/interop/mls.cpp::check_case|test/interop/mls.cpp::emit_extension|test/interop/mls.py::main,One Update record matches WG before and after bytes and roots. Rebuild and warm cache agree before C++ reads the expected updated nodes,pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-017,MLS,test/interop/mls.cpp::check_case|test/interop/mls.cpp::emit_extension|test/interop/mls.py::main,Two Remove records match WG before and after bytes and roots. Rebuild and warm cache agree before C++ reads the expected updated nodes,pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-018,MLS,test/interop/mls.cpp::check_parent_edit|test/interop/mls.py::main,Changing only public metadata at occupied parent 11 changes exactly nodes 11 and 7 in all seven suites. Cached results equal full rebuilds,pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-019,MLS,test/interop/mls.cpp::check_witness|test/interop/mls.py::witnesses_for_figure,Figure 21 sibling reconstruction removes leaf 5 and its unmerged references on a copy. Seven hashlib oracles and seven stored WG links agree,pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MLS-020,MLS,test/interop/mls.cpp::check_batch|test/interop/mls.cpp::check_case,Edits at positions 0 and 4 produce six digest calls in an instrumented fold per suite. Both shared ancestors combine once and all cached hashes match a fresh rebuild,pass,core-coverage.csv,"RFC 9420, MLS WG and mls-rs",Borrowed
+MSM-001,MSM,test/sparse_test.cpp::profiles,Canonical empty and occupied zero,pass,forest-coverage.csv,A.5 and independent hashlib anchors,External narrow slots and columns
+MSM-002,MSM,test/sparse_test.cpp::profiles|controls/profile_edges.cpp::sparse_edges,257 canonical empties,pass,forest-coverage.csv,A.5 and independent hashlib anchors,External narrow slots and columns
+MSM-003,MSM,test/sparse_test.cpp::profiles|test/sparse_test.cpp::orientation|controls/profile_edges.cpp::sparse_edges,LSB path boundaries,pass,forest-coverage.csv,A.5 and independent hashlib anchors,External narrow slots and columns
+MSM-004,MSM,test/sparse_test.cpp::profiles|controls/profile_edges.cpp::sparse_edges,Big-endian leaf amount,pass,forest-coverage.csv,A.5 and independent hashlib anchors,External narrow slots and columns
+MSM-005,MSM,test/sparse_test.cpp::profiles,BranchV0 pair,pass,forest-coverage.csv,A.5 and independent hashlib anchors,External narrow slots and columns
+MSM-006,MSM,test/sparse_test.cpp::profiles,BranchV1 pair,pass,forest-coverage.csv,A.5 and independent hashlib anchors,External narrow slots and columns
+MSM-007,MSM,test/sparse_test.cpp::profiles,Canonical V1 exception,pass,forest-coverage.csv,A.5 and independent hashlib anchors,External narrow slots and columns
+MSM-008,MSM,test/sparse_test.cpp::profiles|test/interop/sparse.cpp::run_case,Overflow rollback,pass,forest-coverage.csv,A.5 and independent hashlib anchors,External narrow slots and columns
+MSM-009,MSM,test/sparse_test.cpp::profiles,Long shared prefix,pass,forest-coverage.csv,A.5 and independent hashlib anchors,External narrow slots and columns
+MSM-010,MSM,test/interop/sparse.cpp::run_case,Ten thousand leaves,pass,forest-coverage.csv,taproot-assets/mssmt/testdata,External slot arena
+MSM-011,MSM,test/interop/sparse.cpp::run_case,One thousand inclusion proofs,pass,forest-coverage.csv,taproot-assets/mssmt/testdata,External slot arena
+MSM-012,MSM,test/interop/sparse.cpp::run_case,Ten exclusions and substituted value,pass,forest-coverage.csv,taproot-assets/mssmt/testdata,External slot arena
+MSM-013,MSM,test/sparse_test.cpp::profiles,Modified trusted total,pass,forest-coverage.csv,A.5 and independent hashlib anchors,External narrow slots and columns
+MSM-014,MSM,test/sparse_test.cpp::profiles,Asymmetric modified key,pass,forest-coverage.csv,A.5 and independent hashlib anchors,External narrow slots and columns
+MSM-015,MSM,test/interop/sparse.cpp::run_case,Canonical proof bytes,pass,forest-coverage.csv,taproot-assets/mssmt/testdata,External slot arena
+MSM-016,MSM,test/sparse_test.cpp::profiles,Malformed packet,pass,forest-coverage.csv,A.5 and independent hashlib anchors,External narrow slots and columns
+MSM-017,MSM,test/sparse_test.cpp::profiles,Sibling sum overflow,pass,forest-coverage.csv,A.5 and independent hashlib anchors,External narrow slots and columns
+MSM-018,MSM,test/interop/sparse.cpp::run_case,Replacements,pass,forest-coverage.csv,taproot-assets/mssmt/testdata,External slot arena
+MSM-019,MSM,test/interop/sparse.cpp::run_case|controls/profile_edges.cpp::sparse_edges,Deletions,pass,forest-coverage.csv,taproot-assets/mssmt/testdata,External slot arena
+MSM-020,MSM,test/interop/sparse.cpp::run_case|test/sparse_test.cpp::profiles|controls/profile_edges.cpp::sparse_edges,Overflow corpus and version isolation,pass,forest-coverage.csv,taproot-assets/mssmt/testdata,External slot arena
+OWN-001,OWN,,Expose ordinary values through owning insertion and emplacement.,blocked,review-coverage.csv,Client assertions,Borrowed
+OWN-002,OWN,,Construct move-only payloads in place and check special member availability.,blocked,review-coverage.csv,Client assertions,Borrowed
+OWN-003,OWN,,Exercise allocator rebinding and extended alignment.,blocked,review-coverage.csv,Client assertions,Borrowed
+OWN-004,OWN,,Unwind a throwing emplacement after reservation.,blocked,review-coverage.csv,Client assertions,Borrowed
+OWN-005,OWN,,Report owning capacity exhaustion with exceptions disabled.,blocked,review-coverage.csv,Client assertions,Borrowed
+OWN-006,OWN,,Copy and detach owned links and values independently.,blocked,review-coverage.csv,Client assertions,Borrowed
+OWN-007,OWN,,Move between unequal allocators under propagation rules.,blocked,review-coverage.csv,Client assertions,Borrowed
+OWN-008,OWN,,Check swap legality and deallocation for unequal allocators.,blocked,review-coverage.csv,Client assertions,Borrowed
+OWN-009,OWN,,"Unlink owned records before destruction, clearing and rebuilding.",blocked,review-coverage.csv,Client assertions,Borrowed
+OWN-010,OWN,,Rebind embedded storage after an owning copy or move.,blocked,review-coverage.csv,Client assertions,Borrowed
+SHR-001,SHR,,Apply the same dense contract to the future owning binding.,blocked,review-coverage.csv,Client assertions,Borrowed
+SHR-002,SHR,,Apply the same sparse contract to the future owning binding.,blocked,review-coverage.csv,Client assertions,Borrowed
+SHR-003,SHR,,Apply the same partition contract to the future owning binding.,blocked,review-coverage.csv,Client assertions,Borrowed
+SHR-004,SHR,,Apply the same cache contract to the future owning binding.,blocked,review-coverage.csv,Client assertions,Borrowed
+SHR-005,SHR,,Apply the same proof contract to the future owning binding.,blocked,review-coverage.csv,Client assertions,Borrowed
+SHR-006,SHR,,Apply the same snapshot contract to the future owning binding.,blocked,review-coverage.csv,Client assertions,Borrowed
+SHR-007,SHR,,Apply the same fold contract to the future owning binding.,blocked,review-coverage.csv,Client assertions,Borrowed
+SHR-008,SHR,,Apply the same trace contract to the future owning binding.,blocked,review-coverage.csv,Client assertions,Borrowed
+SHR-009,SHR,,Apply the same failure contract to the future owning binding.,blocked,review-coverage.csv,Client assertions,Borrowed
+SHR-010,SHR,controls/borrowed.cpp::implicit_relations|controls/borrowed.cpp::guards_and_lifetime,"Bound the handle sizes, count ordinary new calls and verify exact dense and peak initialization without adjacency tables.",pass,review-coverage.csv,"Size budgets, canaries and ordinary new counter",Borrowed
+TOP-ALG-001,TOP-ALG,test/graph_paths_test.cpp::multi_source,distances 0 1 2 1 0 infinity with selected predecessor edge,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-ALG-002,TOP-ALG,test/graph_paths_test.cpp::routes,zero-heuristic A star agrees with Dijkstra on all four vertices,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-ALG-003,TOP-ALG,test/graph_paths_test.cpp::signed_costs|test/graph_paths_test.cpp::routes,negative weight preflight plus two Bellman Ford outcomes,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-ALG-004,TOP-ALG,test/graph_paths_test.cpp::signed_costs,Johnson and Floyd and DAG agree on five by five distances,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-ALG-005,TOP-ALG,test/graph_algorithms_test.cpp::spanning,Prim and Kruskal produce connected trees with weight four,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-ALG-006,TOP-ALG,test/graph_algorithms_test.cpp::flow,flow five conserves capacities and equals exhaustive minimum cut,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-ALG-007,TOP-ALG,test/graph_algorithms_test.cpp::matching,matching cardinality equals 64-subset search with reciprocal mates,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-ALG-008,TOP-ALG,test/graph_algorithms_test.cpp::bridge,articulations 2 3 and bridge identified with centrality symmetry,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-ALG-009,TOP-ALG,test/graph_algorithms_test.cpp::compact,visible remapping preserves payloads and parallel IDs 7 9,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-ALG-010,TOP-ALG,test/graph_paths_test.cpp::routes,saturating 32-bit combine preserves finite alternative,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-APP-001,TOP-APP,test/graph_network_test.cpp::dependencies,vin and vout pairs 0 1 and 1 0 share one producer,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-APP-002,TOP-APP,test/graph_network_test.cpp::dependencies,two valid dependency orders leave serialized order 0 2 1,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-APP-003,TOP-APP,test/sequence_bitcoin.cpp::vectors|test/interop/sequence.cpp::file,Odd Bitcoin levels duplicate the last value and BEP 52 pads with zero.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-APP-004,TOP-APP,test/graph_dag_test.cpp::aliases,UnixFS identity 3 vertices 3 edges or occurrence 5 entries 4 edges,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-APP-005,TOP-APP,test/properties_test.cpp::pending_records|test/graph_dag_test.cpp::aliases|controls/shared_top.cpp::resume_aliases,Two links retain two visits after the shared child is supplied.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-APP-006,TOP-APP,test/graph_paths_test.cpp::routes,channel 10 switches to path 12 13 and then channel 11,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-APP-007,TOP-APP,test/mls_test.cpp::main|test/interop/mls.cpp::check_case,Resolution preserves unmerged leaves and filtered path pairs.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-APP-008,TOP-APP,test/graph_network_test.cpp::history,same-epoch candidates require their own expected parent,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-APP-009,TOP-APP,test/graph_network_test.cpp::history,affected ancestor set is 1 3 5 7,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-APP-010,TOP-APP,test/graph_models_test.cpp::directory_bytes,postorder result 42 equals flat sum with five BFS discoveries,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-BGL-001,TOP-BGL,test/graph_test.cpp::implicit_breadth_first,seven MLS positions and six discoveries by tree edges,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-BGL-002,TOP-BGL,test/graph_test.cpp::diamond,DFS discovers each vertex once and reverse finish order respects edges,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-BGL-003,TOP-BGL,test/graph_models_test.cpp::projections,vecS and listS agree under external ID map,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-BGL-004,TOP-BGL,test/graph_models_test.cpp::projections,CSR preserves every outgoing multiset,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-BGL-005,TOP-BGL,test/graph_test.cpp::implicit_breadth_first,local BFS from 5 reaches only 5 4 6,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-BGL-006,TOP-BGL,test/graph_models_test.cpp::filters,three visible vertices on a domain of five and no gap colored,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-BGL-007,TOP-BGL,test/graph_models_test.cpp::filters,double reversal restores edge descriptor and value,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-BGL-008,TOP-BGL,test/graph_models_test.cpp::induced,global 1 4 become local 0 1 and 3 is absent,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-BGL-009,TOP-BGL,test/graph_test.cpp::parallel_edges,copied visitor writes externally observed IDs and discovery order,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-BGL-010,TOP-BGL,test/graph_models_test.cpp::static_assert|test/graph_test.cpp::parallel_edges|controls/shared_top.cpp::indexed_edges,raw table rejected while explicit linked index satisfies BGL concepts,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-CON-001,TOP-CON,test/graph_models_test.cpp::projections,ADL works without inheritance and global enumeration,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-CON-002,TOP-CON,test/graph_models_test.cpp::static_assert,local source lacks in_edges while linked_graph supplies it,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-CON-003,TOP-CON,test/graph_models_test.cpp::projections,strong nonintegral name keys index supplied property map,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-CON-004,TOP-CON,test/graph_models_test.cpp::directory_bytes,move-only nondefault records expose const payload projections,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-CON-005,TOP-CON,test/linked_test.cpp::count_limit,eight-bit count stops at 255 and leaves the last hook free,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-CON-006,TOP-CON,test/graph_test.cpp::parallel_edges,loop contributes two incidences and only edge 10 is removed,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-CON-007,TOP-CON,test/graph_network_test.cpp::shapes,setS rejects duplicate insertion,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-CON-008,TOP-CON,test/snapshot_test.cpp::sharing,A recycled slot cannot revive the old root.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-CON-009,TOP-CON,test/properties_test.cpp::indexed_shapes|test/sparse_allocation_test.cpp::main,External storage uses guarded limits and an allocation counter.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-CON-010,TOP-CON,test/contract_test.cpp::edits|test/dense_test.cpp::main,A second failed parent hides the pending root and the successful prefix can be retried.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-CUR-001,TOP-CUR,test/cursor_test.cpp::main,No child and unavailable reference differ.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-CUR-002,TOP-CUR,test/cursor_test.cpp::main,Third lookup fails after two children and the event prefix survives.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-CUR-003,TOP-CUR,test/cursor_test.cpp::main,One-transition steps preserve the uninterrupted order.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-CUR-004,TOP-CUR,test/cursor_test.cpp::main,The wrong parent is refused before a correct resume.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-CUR-005,TOP-CUR,test/cursor_test.cpp::main,A version change while waiting is stale.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-CUR-006,TOP-CUR,test/graph_dag_test.cpp::diamond|test/graph_dag_test.cpp::limits,pruned sibling still visited and callback error returned,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-CUR-007,TOP-CUR,controls/extra.cpp::bounded_walks,Boost breadth_first_visit on as_graph with the bounded client buffer peaks at four entries. fold_hashes needs three frames. Exact sizes succeed. Zero and one-short buffers report insufficient_capacity with intact guards.,pass,extra-coverage.csv,Client assertions,Borrowed
+TOP-CUR-008,TOP-CUR,test/cursor_test.cpp::main|controls/shared_top.cpp::resume_aliases,Pauses resume but the cumulative budget terminates the visit.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-CUR-009,TOP-CUR,test/cursor_test.cpp::main,A visitor error is sticky and produces no further events.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-CUR-010,TOP-CUR,controls/extra.cpp::bounded_walks,A positive allocation counter control precedes six measured walks. BFS visits all seven implicit positions and fold counts the four leaves. Queue and stack peaks and zero ordinary C++ allocations are reported in evidence/extra.log.,pass,extra-coverage.csv,Client assertions,Borrowed
+TOP-DAG-001,TOP-DAG,test/graph_dag_test.cpp::diamond,four identity expansions or five occurrences,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-DAG-002,TOP-DAG,test/graph_dag_test.cpp::diamond,witness 1 3 1 follows actual edges,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-DAG-003,TOP-DAG,test/graph_dag_test.cpp::reachability,all seven edges respect topological position in CSR and adjacency list,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-DAG-004,TOP-DAG,test/graph_dag_test.cpp::reachability,minimal common ancestors are exactly 1 and 2,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-DAG-005,TOP-DAG,test/graph_dag_test.cpp::aliases,one X evaluation contributes twice to 34,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-DAG-006,TOP-DAG,test/graph_dag_test.cpp::aliases,cache holds paths ac and bc at the same vertex,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-DAG-007,TOP-DAG,test/graph_dag_test.cpp::reachability,one direct edge removed and all 25 reachability comparisons hold,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-DAG-008,TOP-DAG,test/graph_dag_test.cpp::components,two strong components with one condensed edge,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-DAG-009,TOP-DAG,test/graph_dag_test.cpp::limits,8192 explicit frames work while 8191 and zero fail at the bound,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-DAG-010,TOP-DAG,test/graph_dag_test.cpp::limits,parallel path expansion stops at 50 entries or two examined edges,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-FOR-001,TOP-FOR,test/mmr_test.cpp::prefixes,Empty and first peak,pass,forest-coverage.csv,Grin 19-node postorder and independent Utreexo carries,External optional array
+TOP-FOR-002,TOP-FOR,test/mmr_test.cpp::prefixes,Seven leaves,pass,forest-coverage.csv,Grin 19-node postorder and independent Utreexo carries,External optional array
+TOP-FOR-003,TOP-FOR,test/mmr_test.cpp::prefixes,Eighth insertion,pass,forest-coverage.csv,Grin 19-node postorder and independent Utreexo carries,External optional array
+TOP-FOR-004,TOP-FOR,test/mmr_test.cpp::prefixes,Through 1024 prefixes,pass,forest-coverage.csv,Grin 19-node postorder and independent Utreexo carries,External optional array
+TOP-FOR-005,TOP-FOR,test/mmr_test.cpp::convert,Postorder numbering bases,pass,forest-coverage.csv,Grin 19-node postorder and independent Utreexo carries,External optional array
+TOP-FOR-006,TOP-FOR,test/mmr_test.cpp::prefixes,No fictitious ancestor,pass,forest-coverage.csv,Grin 19-node postorder and independent Utreexo carries,External optional array
+TOP-FOR-007,TOP-FOR,test/snapshot_test.cpp::sharing,Path copying preserves identities,pass,forest-coverage.csv,Known four-leaf topology and replay,External immutable slots
+TOP-FOR-008,TOP-FOR,test/snapshot_test.cpp::sharing,Retention union and stale handles,pass,forest-coverage.csv,Known four-leaf topology and replay,External immutable slots
+TOP-FOR-009,TOP-FOR,test/snapshot_test.cpp::sharing,Delta replay and shared branch skip,pass,forest-coverage.csv,Known four-leaf topology and replay,External immutable slots
+TOP-FOR-010,TOP-FOR,test/forest_test.cpp::witnesses,Promoted survivor and historical count,pass,forest-coverage.csv,Six leaves with an authenticated survivor,External cell span
+TOP-MIG-001,TOP-MIG,workspace-check,Prior HEADs and dirty path listings are unchanged after excluding the single new development symlink.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-MIG-002,TOP-MIG,migration-check.py,"Classify 315 declarations, 21 programs and 31 specialization entries. Compare digests against independent inputs.",pass,review-coverage.csv,Client assertions,Borrowed
+TOP-MIG-003,TOP-MIG,review_examples.py,"Each example reproduces its checked output. Independently compare the BEP 52 root, BranchV1 root, BIP 341 script root and tweak.",pass,review-coverage.csv,Client assertions,Borrowed
+TOP-MIG-004,TOP-MIG,,Repeat the two translation units with all three umbrellas.,blocked,review-coverage.csv,Client assertions,Borrowed
+TOP-MIG-005,TOP-MIG,test/geometry_test.cpp::main|test/fold_test.cpp::main,Independent geometry and fold builds have no hash include directory.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-MIG-006,TOP-MIG,,Check structural delegation from an owning client.,blocked,review-coverage.csv,Client assertions,Borrowed
+TOP-MIG-007,TOP-MIG,,Prove the incoming owner dependency and repeat the final graph check.,blocked,review-coverage.csv,Client assertions,Borrowed
+TOP-MIG-008,TOP-MIG,test/contract_test.cpp::failure_domains,"Hash code values, injected provider error, malformed proof and valid disagreement.",pass,review-coverage.csv,Client assertions,Borrowed
+TOP-MIG-009,TOP-MIG,controls/comparison.cpp::dispatch,"A mutable rule passed to the sparse verifier selects the const overload. The independent trace checks call order, positions, heights and operands.",pass,comparison-coverage.csv,Client assertions,Borrowed
+TOP-MIG-010,TOP-MIG,test/digest_test.cpp::main,No segments give zero updates. Three segments including an empty middle field give three updates with valid addresses.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-NET-001,TOP-NET,test/graph_network_test.cpp::dependencies,cross-partition arcs accepted and intra-partition refused,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-NET-002,TOP-NET,test/graph_network_test.cpp::dependencies,hyperedge 3 preserves four ordered participant and role pairs,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-NET-003,TOP-NET,test/graph_network_test.cpp::shapes,counts and degrees of path ring star and complete graph at n 7,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-NET-004,TOP-NET,test/graph_network_test.cpp::shapes,open 3 by 4 grid has 17 distinct neighbor pairs,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-NET-005,TOP-NET,test/graph_network_test.cpp::shapes,seed 142857 generates 40 reproducible in-domain pairs,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-NET-006,TOP-NET,test/graph_network_test.cpp::overlays,four-bit successor wraps and fingers are 1 1 1 4,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-NET-007,TOP-NET,test/graph_network_test.cpp::overlays,only the later snapshot has three components,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-NET-008,TOP-NET,test/graph_network_test.cpp::automata,filter selects label 8 and bounded walk detects cycle,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-NET-009,TOP-NET,test/graph_network_test.cpp::automata,marking 1 0 1 remains unchanged after insufficient tokens,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-NET-010,TOP-NET,test/graph_network_test.cpp::automata,local peer 1 and pending peer 2 remain distinct,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-STL-001,TOP-STL,test/contract_test.cpp::stream|controls/shared_top.cpp::stream_copy,A distinct sentinel and projected shared input consume exactly four records.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-STL-002,TOP-STL,test/linked_test.cpp::memberships,copy remains at X after postincrement reaches A,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-STL-003,TOP-STL,test/properties_test.cpp::ordered_rows,A destructive resume cursor does not advertise a multipass range.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-STL-004,TOP-STL,test/graph_models_test.cpp::static_assert|controls/shared_top.cpp::temporary_range,Running a ranges algorithm on a temporary linked handle returns dangling while caller-owned nodes stay alive.,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-STL-005,TOP-STL,test/graph_models_test.cpp::directory_bytes,cursor survives the temporary subrange,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-STL-006,TOP-STL,test/graph_models_test.cpp::static_assert,const reference and value and difference types agree,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-STL-007,TOP-STL,test/properties_test.cpp::proxy_records,"Proxies preserve reference identity through find and values through copy, equal and for_each.",pass,review-coverage.csv,Client assertions,Borrowed
+TOP-STL-008,TOP-STL,test/properties_test.cpp::ordered_rows,"Const rows filtered, projected and limited to their first two matching entries produce 3 and 1.",pass,review-coverage.csv,Client assertions,Borrowed
+TOP-STL-009,TOP-STL,test/graph_test.cpp::linked_incidence,copied BGL pair remains valid after view returns,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-STL-010,TOP-STL,test/graph_models_test.cpp::directory_bytes,distances of empty and singleton and five-record index,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-TRE-001,TOP-TRE,test/properties_test.cpp::indexed_shapes,Independent row oracle checks every extent from one to 256 leaves.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-TRE-002,TOP-TRE,test/dense_test.cpp::main,Three real leaves occupy six logical nodes in seven slots.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-TRE-003,TOP-TRE,test/linked_test.cpp::memberships,preorder RXABYCD and inorder AXBRCYD and postorder ABXCDYR,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-TRE-004,TOP-TRE,test/linked_test.cpp::memberships,inorder RY with no left child,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-TRE-005,TOP-TRE,test/geometry_test.cpp::main|test/properties_test.cpp::ordered_rows,"Paired steps include extreme, intermediate and root cases.",pass,review-coverage.csv,Client assertions,Borrowed
+TOP-TRE-006,TOP-TRE,test/properties_test.cpp::indexed_shapes|test/dense_test.cpp::main,Inorder and heap translate positions round trip and reject an invalid slot.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-TRE-007,TOP-TRE,test/contract_test.cpp::ordered_fold,Ternary order is visible in an asymmetric expression.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-TRE-008,TOP-TRE,test/properties_test.cpp::ordered_rows|test/geometry_test.cpp::main,The root joins opposite leaves at distance six and siblings have distance two.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-TRE-009,TOP-TRE,controls/extra.cpp::directed_tree,"Client validation via visit_graph and in_degree separates a valid directed tree from a diamond DAG with two parents, two roots, an unreachable component with a self-loop and a reachable cycle.",pass,extra-coverage.csv,Client assertions,Borrowed
+TOP-TRE-010,TOP-TRE,test/geometry_test.cpp::main|test/frontier.cpp::main|controls/shared_top.cpp::position_limits,The widest perfect extent fits and a 64-bit count works with 32-bit addresses.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-TRI-001,TOP-TRI,test/radix_test.cpp::main,Explicit bit lengths distinguish keys with leading zeros.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-TRI-002,TOP-TRI,test/radix_test.cpp::main,The internal terminal is the longest matching prefix.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-TRI-003,TOP-TRI,test/radix_test.cpp::main,Deleting one child compacts its prefix and preserves the neighboring record.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-TRI-004,TOP-TRI,controls/extra.cpp::odd_segments,A borrowed nibble view of three public Patricia slots reads the 012 branch and the unequal three-nibble terminal suffixes 345 and bcf. Both original record addresses survive.,pass,extra-coverage.csv,Client assertions,Borrowed
+TOP-TRI-005,TOP-TRI,test/sparse_test.cpp::profiles,A 256-bit path and a nearby absent key require only materialized prefixes.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-TRI-006,TOP-TRI,test/sparse_test.cpp::orientation,Reversing bit decisions within each byte preserves the corresponding logical key.,pass,review-coverage.csv,Client assertions,Borrowed
+TOP-TRI-007,TOP-TRI,test/graph_order_test.cpp::keys,missing 2 lies between 1 and 4 with explicit begin and end boundaries,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-TRI-008,TOP-TRI,test/graph_order_test.cpp::skip_levels,search path 4 6 6 becomes 4 5 and recovers after erase,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+TOP-TRI-009,TOP-TRI,controls/extra.cpp::wide_path,A linked graph with 256 first-level choices and just two deeper edges yields positions 0 256 257 258. A missing final choice returns missing_node. Both paths have zero ordinary C++ allocations.,pass,extra-coverage.csv,Client assertions,Borrowed
+TOP-TRI-010,TOP-TRI,test/graph_network_test.cpp::overlays,two nearest XOR keys match full sorting at sixteen target IDs,pass,linked-coverage.csv,Boost.Graph or explicit trace,Linked or external
+UTR-001,UTR,test/forest_test.cpp::prefixes|controls/profile_edges.cpp::forest_edges,Initial count and slots,pass,forest-coverage.csv,A.4 and independent level reduction,Value stump
+UTR-002,UTR,test/forest_test.cpp::prefixes,Initial ready leaf,pass,forest-coverage.csv,A.4 and independent level reduction,Value stump
+UTR-003,UTR,test/forest_test.cpp::prefixes,Variant SHA-512/256 versus truncation,pass,forest-coverage.csv,A.4 and independent level reduction,Value stump
+UTR-004,UTR,test/forest_test.cpp::prefixes,Fifteen descending peak prefixes,pass,forest-coverage.csv,A.4 and independent level reduction,Value stump
+UTR-005,UTR,test/forest_test.cpp::prefixes,Three carries at eight leaves,pass,forest-coverage.csv,A.4 and independent level reduction,Value stump
+UTR-006,UTR,test/forest_test.cpp::prefixes|test/merkle_profiles.cpp::forest,Eight-leaf SHA-512/256 peak,pass,forest-coverage.csv,A.4 and independent level reduction,Value stump
+UTR-007,UTR,test/interop/forest.cpp::simple,Four insertion cases,pass,forest-coverage.csv,rustreexo test_values,External cell span
+UTR-008,UTR,test/interop/forest.cpp::simple,Thirteen proof cases,pass,forest-coverage.csv,rustreexo test_values,External cell span
+UTR-009,UTR,test/interop/forest.cpp::simple|controls/profile_edges.cpp::forest_edges,Empty proof,pass,forest-coverage.csv,rustreexo test_values,External cell span
+UTR-010,UTR,test/interop/forest.cpp::simple,Unsorted target association,pass,forest-coverage.csv,rustreexo test_values,External cell span
+UTR-011,UTR,test/interop/forest.cpp::simple,Promoted labels 0 9 11,pass,forest-coverage.csv,rustreexo test_values,External cell span
+UTR-012,UTR,test/interop/forest.cpp::simple|controls/profile_edges.cpp::forest_edges,Complete peak,pass,forest-coverage.csv,rustreexo test_values,External cell span
+UTR-013,UTR,test/forest_test.cpp::witnesses|controls/profile_edges.cpp::forest_edges,Generated cross-peak siblings,pass,forest-coverage.csv,A.4 and independent level reduction,External cell span
+UTR-014,UTR,test/forest_test.cpp::witnesses,Conflicts and inexact proof size,pass,forest-coverage.csv,A.4 and independent level reduction,External cell span
+UTR-015,UTR,test/interop/forest.cpp::simple,Fourteen deletions,pass,forest-coverage.csv,rustreexo test_values,External cell span
+UTR-016,UTR,test/forest_test.cpp::witnesses,Promotion and vacant slot,pass,forest-coverage.csv,A.4 and independent level reduction,External cell span
+UTR-017,UTR,test/forest_test.cpp::witnesses,Mixed batch,pass,forest-coverage.csv,A.4 and independent level reduction,External cell span
+UTR-018,UTR,test/interop/forest.cpp::update_data,Eight update transcripts,pass,forest-coverage.csv,rustreexo test_values,External cell span
+UTR-019,UTR,test/interop/forest.cpp::cached,Eight retained proof fixtures,pass,forest-coverage.csv,rustreexo test_values,External cell span
+UTR-020,UTR,test/forest_test.cpp::witnesses,Reject then repeat valid edit,pass,forest-coverage.csv,A.4 and independent level reduction,External cell span
+FRC-001,FRC,test/frontier_container.cpp::static_assert,equal settings name the same basic_frontier and a mismatched commitment is rejected,pass,../specs/intrusive/spec.md,Type identity,Caller slots
+FRC-002,FRC,test/frontier_container.cpp::static_assert,only the configured operations participate and unbound tables still accept explicit callbacks,pass,../specs/intrusive/spec.md,Constraint checks,Caller slots
+FRC-003,FRC,test/frontier_container.cpp::transactions,reset retires each affected value once and remaining lifetimes belong to the caller,pass,../specs/intrusive/spec.md,Live object count,Caller slots
+FRC-004,FRC,test/frontier_container.cpp::width|test/frontier_container.cpp::extremes,the supported count fits without narrowing or full-width shifts and excess input fails,pass,../specs/intrusive/spec.md,Counter limits,Caller slots
+FRC-005,FRC,test/frontier_container.cpp::iterators,"the results are 3, 8, 13, 255 and 3 respectively",pass,../specs/intrusive/spec.md,Bit decomposition,Caller slots
+FRC-006,FRC,test/frontier_container.cpp::iterators,they visit only the occupied roots in subtree order or its reverse,pass,../specs/intrusive/spec.md,Physical slot scan,Caller slots
+FRC-007,FRC,test/frontier_container.cpp::transactions,only the lvalue yields a constant-time view sharing the read-only iterators,pass,../specs/intrusive/spec.md,Reference identity,Caller slots
+FRC-008,FRC,test/frontier_container.cpp::transactions|test/frontier.cpp::partition_and_projection,the projection runs once per input and the stored order is preserved,pass,../specs/intrusive/spec.md,Projected record order,Caller slots
+FRC-009,FRC,test/frontier_container.cpp::transactions|test/merkle_profiles.cpp::failures,three carries precede three finalization combinations and the two stored roots survive,pass,../specs/intrusive/spec.md,Observed digest and parent counts,Caller slots
+FRC-010,FRC,test/frontier_container.cpp::transactions,the prefix and live iterators survive failure and retry succeeds,pass,../specs/intrusive/spec.md,Pre-failure snapshot,Caller slots
+FRC-011,FRC,test/frontier_container.cpp::transactions,assignment discards the previous prefix and each operation retains exactly its successful work,pass,../specs/intrusive/spec.md,Known accepted count,Caller slots
+FRC-012,FRC,test/frontier_container.cpp::different_layout|test/algorithm_frontier.cpp::projected|test/algorithm_frontier.cpp::missing_peak,both observe the same ordered roots and failure behavior,pass,../specs/intrusive/spec.md,Reversed external table,Caller slots
+FRC-013,FRC,test/frontier_allocation.cpp::measured,the structural implementation makes no heap requests,pass,../specs/intrusive/spec.md,Global operator new/delete probes,Caller slots
+MRK-001,MRK,test/merkle_profiles.cpp::bitcoin|test/interop/sequence.cpp,two full SHA-256 rounds preserve order and only real equal siblings add a mutation,pass,../specs/intrusive/spec.md,Bitcoin Core raw roots,Caller slots
+MRK-002,MRK,test/merkle_profiles.cpp::bittorrent|test/interop/sequence.cpp,"padding starts at a zero digest and uses the corresponding height, with no root for an empty file",pass,../specs/intrusive/spec.md,FileHasher and BEP 52,Caller slots
+MRK-003,MRK,test/merkle_profiles.cpp::forest|test/interop/forest.cpp,ordered SHA-512/256 peaks remain separate and single-root finalization is unavailable,pass,../specs/intrusive/spec.md,Rustreexo,Caller slots
+MRK-004,MRK,test/merkle_profiles.cpp::transparency|test/interop/sequence.cpp,domain separation and promotion yield the reference roots,pass,../specs/intrusive/spec.md,Transparency-dev log,Caller slots
+MRK-005,MRK,test/merkle_profiles.cpp::failures,no substitute root or partially carried peak is published,pass,../specs/intrusive/spec.md,Injected WebCPP.Hash error,Caller slots
+MRK-006,MRK,test/merkle_structures.cpp,the alias preserves exactly the represented capability and storage lifetime,pass,../specs/intrusive/spec.md,Canonical structural types,Caller slots
+MRK-007,MRK,controls/isolation.sh,it needs no cryptographic provider,pass,../specs/intrusive/spec.md,Compiler without digest include paths,Caller slots
+COST-001,COST,controls/frontier_report.py,"the comparison records observed costs, differences and measurement conditions",pass,../specs/intrusive/spec.md,Object fingerprints and independent Python oracle,Paired clients
+TRE-001,TRE,test/tree_test.cpp::static_assert,aliases and option permutations preserve type identity,pass,../specs/intrusive/spec.md,C++ type identity,Caller slots
+TRE-002,TRE,test/tree_test.cpp::static_assert,invalid families and counters are excluded,pass,../specs/intrusive/spec.md,Dependent requirements,Caller slots
+TRE-003,TRE,test/tree_test.cpp::static_assert,concepts agree with actual operations,pass,../specs/intrusive/spec.md,Compile-time capability matrix,Caller slots
+TRE-004,TRE,test/tree_test.cpp::incremental,peak iteration and failure atomicity,pass,../specs/intrusive/spec.md,Count bits,Caller slots
+TRE-005,TRE,test/tree_test.cpp::dense,fixed layouts yield the same logical positions and root,pass,../specs/intrusive/spec.md,Explicit positions and sums,Dense records
+TRE-006,TRE,test/tree_test.cpp::mountains,postorder preserves every completed node,pass,../specs/intrusive/spec.md,Postorder and input ordinals,Optional slots
+TRE-007,TRE,test/tree_test.cpp::sparse,external interleaved and split layouts skip holes,pass,../specs/intrusive/spec.md,Live arena slots,Indexed arena
+TRE-008,TRE,test/tree_test.cpp::external,independent model accepts projected inputs,pass,../specs/intrusive/spec.md,Caller model,External
+TRE-009,TRE,example/intrusive/examples/trees/tree.cpp,guide selections print expected counts,pass,../specs/intrusive/spec.md,Golden output,Caller slots
+TRE-010,TRE,controls/tree_comparison/check.py,protected C and C++ clients agree on executed calls and roots,pass,../specs/intrusive/spec.md,Independent C client and Python oracle,Caller slots
+TRE-011,TRE,test/tree_test.cpp::selection,independent layout and storage options compose and reject invalid pairs,pass,../specs/intrusive/spec.md,Type equivalence and substitution,Caller stores
+TRE-012,TRE,test/tree_test.cpp::test_dense_operations,two address rules work with records and columns,pass,../specs/intrusive/spec.md,Explicit row enumeration and callback counts,Dense adapters
+TRE-013,TRE,test/tree_test.cpp::test_level_operations,shared slot semantics preserve completed peaks and rollback,pass,../specs/intrusive/spec.md,Prefix enumeration and failure injection,Optional spans
+TRE-014,TRE,test/tree_test.cpp::keyed_operations,linked prefixes retain order through failed edits and reuse,pass,../specs/intrusive/spec.md,Noncommutative parent and prescribed witness,Three arenas
+TRE-015,TRE,controls/layout_assembly.py,checked probes record generated instructions and identity separately,pass,../specs/intrusive/spec.md,GCC and Clang object sections,Caller stores

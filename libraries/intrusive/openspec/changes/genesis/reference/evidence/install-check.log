@@ -1,0 +1,57 @@
+CUT-010 linux-x86_64 boost=109300
+-std=c++23 -O0 -Wall -Wextra -Werror
+gcc-14 g++ (Debian 14.2.0-19) 14.2.0
+gcc-14 standalone core compiled
+gcc-14 visible=digest-only headers=0
+gcc-14 visible=bitcoin headers=5
+gcc-14 visible=bitcoin_frontier headers=4
+gcc-14 visible=bittorrent headers=5
+gcc-14 visible=consistency headers=4
+gcc-14 visible=external_frontier headers=5
+gcc-14 visible=linked_mls headers=0
+gcc-14 visible=merkle_profiles headers=6
+gcc-14 visible=mls headers=3
+gcc-14 visible=mssmt headers=2
+gcc-14 visible=taproot headers=3
+gcc-14 visible=tree headers=0
+gcc-14 visible=utreexo headers=4
+gcc-14 prefix=1 webcpp/intrusive/frontier.hpp found
+gcc-14 prefix=0 webcpp/intrusive/frontier.hpp missing
+gcc-14 prefix=1 webcpp/intrusive/basic_tree.hpp found
+gcc-14 prefix=0 webcpp/intrusive/basic_tree.hpp missing
+gcc-14 prefix=1 webcpp/intrusive/trees/operations.hpp found
+gcc-14 prefix=0 webcpp/intrusive/trees/operations.hpp missing
+gcc-14 prefix=1 webcpp/intrusive/trees/slots.hpp found
+gcc-14 prefix=0 webcpp/intrusive/trees/slots.hpp missing
+gcc-14 prefix=1 webcpp/hash.hpp missing
+gcc-14 exceptions=on verified
+gcc-14 exceptions=off verified
+clang-24 clang version 24.0.0git (https:/github.com/llvm/llvm-project f718ebe873411a562ef6e5c27da36d75b7aaec98)
+clang-24 standalone core compiled
+clang-24 visible=digest-only headers=0
+clang-24 visible=bitcoin headers=5
+clang-24 visible=bitcoin_frontier headers=4
+clang-24 visible=bittorrent headers=5
+clang-24 visible=consistency headers=4
+clang-24 visible=external_frontier headers=5
+clang-24 visible=linked_mls headers=0
+clang-24 visible=merkle_profiles headers=6
+clang-24 visible=mls headers=3
+clang-24 visible=mssmt headers=2
+clang-24 visible=taproot headers=3
+clang-24 visible=tree headers=0
+clang-24 visible=utreexo headers=4
+clang-24 prefix=1 webcpp/intrusive/frontier.hpp found
+clang-24 prefix=0 webcpp/intrusive/frontier.hpp missing
+clang-24 prefix=1 webcpp/intrusive/basic_tree.hpp found
+clang-24 prefix=0 webcpp/intrusive/basic_tree.hpp missing
+clang-24 prefix=1 webcpp/intrusive/trees/operations.hpp found
+clang-24 prefix=0 webcpp/intrusive/trees/operations.hpp missing
+clang-24 prefix=1 webcpp/intrusive/trees/slots.hpp found
+clang-24 prefix=0 webcpp/intrusive/trees/slots.hpp missing
+clang-24 prefix=1 webcpp/hash.hpp missing
+clang-24 exceptions=on verified
+clang-24 exceptions=off verified
+e5466da1abfb7472b3812c873d4648df2dc21e3a19050c34feb4bf21972d0896  install-manifest.csv
+3039557ce9d51a25007f5b2b043235c8d4995572abfcce7d26025083830b86af  install-deps.csv
+acc2a1183f3182d7e836c5b0b8cbb92aa955988cc4bbaea62c9f6b5e0b392d2a  install-results.csv

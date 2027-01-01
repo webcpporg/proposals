@@ -1,0 +1,36 @@
+source,compiler,flags,exit,output
+test/linked_test.cpp,gcc 14.2.0,-O0,0,No errors detected.
+test/linked_test.cpp,gcc 14.2.0,-O2 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/linked_test.cpp,clang 24.0.0git,-O1 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/linked_test.cpp,gcc 14.2.0,"-O0 -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie",0,No errors detected.
+test/linked_allocation_test.cpp,gcc 14.2.0,-O0,0,No errors detected.
+test/linked_allocation_test.cpp,gcc 14.2.0,-O2 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/linked_allocation_test.cpp,clang 24.0.0git,-O1 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/graph_test.cpp,gcc 14.2.0,-O0,0,No errors detected.
+test/graph_test.cpp,gcc 14.2.0,-O2 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/graph_test.cpp,clang 24.0.0git,-O1 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/graph_test.cpp,gcc 14.2.0,"-O0 -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie",0,No errors detected.
+test/graph_models_test.cpp,gcc 14.2.0,-O0,0,No errors detected.
+test/graph_models_test.cpp,gcc 14.2.0,-O2 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/graph_models_test.cpp,clang 24.0.0git,-O1 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/graph_models_test.cpp,gcc 14.2.0,"-O0 -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie",0,No errors detected.
+test/graph_network_test.cpp,gcc 14.2.0,-O0,0,No errors detected.
+test/graph_network_test.cpp,gcc 14.2.0,-O2 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/graph_network_test.cpp,clang 24.0.0git,-O1 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/graph_network_test.cpp,gcc 14.2.0,"-O0 -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie",0,No errors detected.
+test/graph_dag_test.cpp,gcc 14.2.0,-O0,0,No errors detected.
+test/graph_dag_test.cpp,gcc 14.2.0,-O2 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/graph_dag_test.cpp,clang 24.0.0git,-O1 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/graph_dag_test.cpp,gcc 14.2.0,"-O0 -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie",0,No errors detected.
+test/graph_paths_test.cpp,gcc 14.2.0,-O0,0,No errors detected.
+test/graph_paths_test.cpp,gcc 14.2.0,-O2 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/graph_paths_test.cpp,clang 24.0.0git,-O1 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/graph_paths_test.cpp,gcc 14.2.0,"-O0 -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie",0,No errors detected.
+test/graph_algorithms_test.cpp,gcc 14.2.0,-O0,0,No errors detected.
+test/graph_algorithms_test.cpp,gcc 14.2.0,-O2 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/graph_algorithms_test.cpp,clang 24.0.0git,-O1 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/graph_algorithms_test.cpp,gcc 14.2.0,"-O0 -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie",0,No errors detected.
+test/graph_order_test.cpp,gcc 14.2.0,-O0,0,No errors detected.
+test/graph_order_test.cpp,gcc 14.2.0,-O2 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/graph_order_test.cpp,clang 24.0.0git,-O1 -DNDEBUG -fno-exceptions,0,No errors detected.
+test/graph_order_test.cpp,gcc 14.2.0,"-O0 -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie",0,No errors detected.

@@ -1,0 +1,16 @@
+BFS capacity=0 peak=0 allocations=0 outcome=insufficient_capacity
+BFS capacity=3 peak=3 allocations=0 outcome=insufficient_capacity
+BFS capacity=4 peak=4 allocations=0 outcome=complete
+fold capacity=0 peak=0 allocations=0 outcome=insufficient_capacity
+fold capacity=2 peak=2 allocations=0 outcome=insufficient_capacity
+fold capacity=3 peak=3 allocations=0 outcome=complete
+No errors detected.
+PASS extra -fexceptions
+BFS capacity=0 peak=0 allocations=0 outcome=insufficient_capacity
+BFS capacity=3 peak=3 allocations=0 outcome=insufficient_capacity
+BFS capacity=4 peak=4 allocations=0 outcome=complete
+fold capacity=0 peak=0 allocations=0 outcome=insufficient_capacity
+fold capacity=2 peak=2 allocations=0 outcome=insufficient_capacity
+fold capacity=3 peak=3 allocations=0 outcome=complete
+No errors detected.
+PASS extra -fno-exceptions

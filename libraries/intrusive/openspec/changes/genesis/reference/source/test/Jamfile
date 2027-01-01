@@ -1,0 +1,64 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+project : requirements <library>/webcpp/intrusive//intrusive ;
+
+import webcpp ;
+
+webcpp.targets native wasip2 wasip3 emscripten ;
+
+rule intrusive-run ( name : sources + : requirements * : targets * )
+{
+    webcpp.run $(name) : $(sources) : $(requirements) : $(targets) ;
+    webcpp.run $(name)_no_exceptions : $(sources)
+      : $(requirements) <exception-handling>off : $(targets) ;
+}
+
+webcpp.headers-alone intrusive : ../include
+  : intrusive.hpp intrusive/*.hpp intrusive/algorithm/*.hpp intrusive/merkle/*.hpp
+    intrusive/trees/*.hpp intrusive/trees/concepts/*.hpp ;
+intrusive-run config : config_test.cpp ;
+intrusive-run error : error_test.cpp ;
+intrusive-run digest : digest_test.cpp : <include>../example <library>/webcpp/hash//hash ;
+intrusive-run geometry : geometry_test.cpp ;
+intrusive-run fold : fold_test.cpp ;
+intrusive-run sparse : sparse_test.cpp : <include>../example <library>/webcpp/hash//hash ;
+intrusive-run frontier : frontier.cpp ;
+intrusive-run sequence : sequence.cpp ;
+intrusive-run consistency : consistency.cpp ;
+intrusive-run mls : mls_test.cpp : <include>../example <library>/webcpp/hash//hash ;
+intrusive-run linked : linked_test.cpp ;
+intrusive-run linked_allocation : linked_allocation_test.cpp ;
+intrusive-run graph : graph_test.cpp ;
+intrusive-run graph_models : graph_models_test.cpp ;
+intrusive-run sequence_bitcoin : sequence_bitcoin.cpp : <include>../example <library>/webcpp/hash//hash ;
+intrusive-run sequence_bittorrent : sequence_bittorrent.cpp : <include>../example <library>/webcpp/hash//hash ;
+intrusive-run cache : cache_test.cpp ;
+intrusive-run dense : dense_test.cpp ;
+intrusive-run cursor : cursor_test.cpp ;
+intrusive-run radix : radix_test.cpp ;
+intrusive-run forest : forest_test.cpp : <include>../example <library>/webcpp/hash//hash ;
+intrusive-run umbrella : umbrella_test.cpp umbrella_other.cpp ;
+intrusive-run multiproof : multiproof.cpp : <include>../example <library>/webcpp/hash//hash ;
+intrusive-run mmr : mmr_test.cpp : <include>../example <library>/webcpp/hash//hash ;
+intrusive-run graph_algorithms : graph_algorithms_test.cpp ;
+intrusive-run graph_dag : graph_dag_test.cpp ;
+intrusive-run graph_paths : graph_paths_test.cpp ;
+intrusive-run graph_network : graph_network_test.cpp ;
+intrusive-run snapshot : snapshot_test.cpp ;
+intrusive-run sparse_allocation : sparse_allocation_test.cpp : <include>../example <library>/webcpp/hash//hash ;
+intrusive-run properties : properties_test.cpp ;
+intrusive-run graph_order : graph_order_test.cpp : <include>../example <library>/webcpp/hash//hash ;
+intrusive-run contract : contract_test.cpp : <library>/webcpp/hash//hash ;
+intrusive-run algorithm_frontier : algorithm_frontier.cpp ;
+intrusive-run algorithm_forest : algorithm_forest.cpp ;
+intrusive-run algorithm_views : algorithm_views.cpp ;
+intrusive-run algorithm_proofs : algorithm_proofs.cpp ;
+intrusive-run frontier_container : frontier_container.cpp ;
+intrusive-run frontier_allocation : frontier_allocation.cpp ;
+intrusive-run merkle_profiles : merkle_profiles.cpp : <include>../example <library>/webcpp/hash//hash ;
+intrusive-run merkle_structures : merkle_structures.cpp ;
+intrusive-run tree_test : tree_test.cpp ;

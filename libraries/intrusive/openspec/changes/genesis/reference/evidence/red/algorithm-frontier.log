@@ -1,0 +1,12 @@
+red.cpp: In function ‘auto add(external&)’:
+red.cpp:11:61: error: no matching function for call to ‘append(external&, unsigned int, boost::system::result<unsigned int> (&)(std::size_t, unsigned int, unsigned int))’
+   11 | auto add(external& state) { return webcpp::intrusive::append(state, 1u, combine); }
+      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~
+In file included from red.cpp:1:
+include/webcpp/intrusive/frontier.hpp:259:43: note: candidate: ‘template<class T, class Count, class Parent>  requires (ordered_parent<Parent, T>) && (is_nothrow_move_constructible_v<T>) boost::system::result<void> webcpp::intrusive::append(detail::frontier_store<T, Count>&, std::type_identity_t<_Type>, Parent&&)’
+  259 | [[nodiscard]] boost::system::result<void> append(detail::frontier_store<T, Count>& open_roots,
+      |                                           ^~~~~~
+include/webcpp/intrusive/frontier.hpp:259:43: note:   template argument deduction/substitution failed:
+red.cpp:11:61: note:   ‘external’ is not derived from ‘webcpp::intrusive::detail::frontier_store<T, Count>’
+   11 | auto add(external& state) { return webcpp::intrusive::append(state, 1u, combine); }
+      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~

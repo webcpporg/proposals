@@ -1,0 +1,4 @@
+GCC 14.2.0 -std=c++23 -fexceptions -O0 --coverage
+No errors detected.
+GCC 14.2.0 -std=c++23 -fno-exceptions -O0 --coverage
+No errors detected.

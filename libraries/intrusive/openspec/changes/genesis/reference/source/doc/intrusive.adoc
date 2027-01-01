@@ -1,0 +1,113 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+= intrusive: caller-owned authenticated structures for {cpp}
+:toc: left
+:toclevels: 2
+:idprefix:
+:sectanchors:
+:example-caption!:
+:attribute-missing: warn
+
+include::introduction.adoc[]
+
+include::catalog.adoc[]
+
+include::trees.adoc[]
+
+include::contracts.adoc[]
+
+[#intrusive-examples]
+== Reuse example code
+
+Start with `<webcpp/intrusive.hpp>` and `/webcpp/intrusive//intrusive`
+for storage and traversal. A linked tree or graph walk uses no digest library.
+
+The protocol examples are source files for learning and experimentation.
+They have no API stability guarantee. They can change or move independently
+of the library. To try one, add the library's `example/` directory to
+your application's include search path. In a checkout this is
+`libs/intrusive/example`. Add `/webcpp/hash//hash` for a digest example.
+Keep this include path local to the consuming target.
+
+Each directory in the table maps to the last component of a namespace
+under `webcpp::intrusive::examples`.
+
+[cols="2,2,4",options="header"]
+|===
+|Application |Directory and namespace |Headers under `intrusive/examples/`
+|Block transaction ordering and script trees |`bitcoin` |`bitcoin/merkle.hpp`, `bitcoin/frontier.hpp`, `bitcoin/taproot.hpp`
+|BitTorrent v2 files and pieces |`torrent` |`torrent/merkle.hpp`, `torrent/frontier.hpp`
+|MLS public tree hashes |`mls` |`mls/tree.hpp`
+|Utreexo forests and witnesses |`utreexo` |`utreexo/forest.hpp`, `utreexo/frontier.hpp`
+|Taproot Assets, sums and sparse proofs |`mssmt` |`mssmt/tree.hpp`
+|Certificate Transparency logs |`ct` |`ct/frontier.hpp`, `ct/consistency.hpp`
+|===
+
+For a Bitcoin block, include
+`<intrusive/examples/bitcoin/frontier.hpp>`. A client can then bind
+`webcpp::intrusive::examples::bitcoin::bitcoin_frontier` to a local array.
+The <<intrusive-frontier,block example>> shows this in a complete reduction.
+A wallet can also include `bitcoin/taproot.hpp`. Transaction parents preserve
+block order. TapBranch sorts its two children. These operations have different
+names and are tested against different reference values.
+
+=== Keep examples with their rules
+
+Each application directory under `example/intrusive/examples/` contains
+headers, programs and their expected output. The input generator, hexadecimal fixtures and expected anchors
+stay on the program side of the boundary. For example, `torrent::hash_file`
+asks the application to fill a span at a byte offset. The sample program
+generates its own bytes. A reader error propagates to the caller, who must
+discard a partially written piece layer.
+
+The common `support/digest.hpp` preserves field boundaries, including empty
+fields. The `support/hash_provider.hpp` adapter feeds nonempty byte pieces
+in sequence. Use the field-preserving form when the provider observes each
+call. An MLS client also owns the variable-length serialized values and
+digest buffers. Its example uses vectors for those bytes.
+
+Keep the example include and any namespace alias local to the consumer. Generic algorithms depend
+only on the operations they use. See <<intrusive-algorithms>>.
+
+include::frontier.adoc[]
+
+include::tree-comparison.adoc[]
+
+include::sequence.adoc[]
+
+include::algorithms.adoc[]
+
+include::multiproof.adoc[]
+
+include::sparse.adoc[]
+
+include::linked.adoc[]
+
+include::mls.adoc[]
+
+include::forest.adoc[]
+
+include::storage.adoc[]
+
+include::reading.adoc[]
+
+[#reference]
+== Reference
+
+Start with the <<intrusive-containers,container table>> for a choice of representation,
+the <<intrusive-concepts,concept table>> for the operations an application must supply,
+or the <<intrusive-operations,algorithm table>> for a specific task.
+See the <<intrusive-member-guide,member guide>> for operations exposed through
+configuration aliases and the <<intrusive-errors,error table>> for recovery steps.
+
+MrDocs extracts the declarations and contracts below from the candidate headers.
+The source link beside a synopsis identifies the defining header. Names under
+`merkle` offer a tree vocabulary for the same underlying types.
+
+include::{reference}[leveloffset=+1]
+
+include::changelog.adoc[]

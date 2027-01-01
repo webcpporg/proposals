@@ -1,0 +1,6 @@
+GCC C++23 -fsyntax-only controls/shared.cpp before adding reusable assertions and adapters
+controls/shared.cpp:7:10: fatal error: shared_contracts.hpp: No such file or directory
+    7 | #include "shared_contracts.hpp"
+      |          ^~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+exit 1

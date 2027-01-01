@@ -1,0 +1,63 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-multiproof]
+== Share proof nodes across Bitcoin transactions
+
+Suppose a block has eight transactions and a peer asks for the first two.
+The in-order leaves are 0, 2, 4, 6, 8, 10, 12 and 14. A path for each of
+the first two leaves would send three siblings twice. A joint witness
+sends exactly two auxiliary commitments, at positions 5 and 11.
+
+....
+                         7
+                     /       \
+                   3         [11]
+                 /   \
+               1     [5]
+             /   \
+           0       2
+....
+
+Use `proof_context` to bind the eight-leaf shape, a domain identifying
+the tree and commitment scheme, and a generation identifying this snapshot.
+The caller already knows the trusted root and context. Never adopt either
+from the peer. This is a generic ordered cover for a perfect tree. Bitcoin
+wire formats and odd-width trees require their own adapters.
+
+`make_multiproof` accepts distinct in-order leaf positions in any order.
+The reader obtains each required node from a stable snapshot. The output
+contains two sorted spans, one for the requested leaves and one for the
+maximal uncovered subtrees. `multiproof_capacity` gives a conservative
+bound of one record per leaf. `multiproof_view` borrows the output until
+the underlying records change or are destroyed. Keep all destinations,
+scratch and source views disjoint. Discard partial output on error.
+
+First check that the target positions and values are the statements the
+application requested. `validate_multiproof` verifies context, shape and
+the exact boundary. `verify_multiproof` also folds the cover against the
+trusted root. Four records require three ordered double-SHA-256 calls.
+Each call receives the in-order position of its parent. A mismatch
+returns false. Misshapen evidence, provider errors and stale contexts
+are distinct from that result.
+
+[cols="1,3"]
+|===
+|Operation |Effect on the witness
+|`normalize_proof` |Sort a copy of the input and collapse identical duplicates. Supply space for the full input. Conflicts and unrelated evidence are errors. Authenticate the result separately.
+|`merge_proofs` |Check both witnesses against the same anchor and generation, then produce the union with shared siblings emitted once.
+|`extract_proof` |Check the source and derive a subset. Removing the second transaction folds its commitment into the first path. A fully pruned branch cannot later reveal its leaves.
+|`verify_update` |Require replacements in the original target order and verify the two roots using unchanged siblings.
+|`update_proof` |Validate a retained and an edited witness, replace values in the scratch union, check the new root and regenerate the retained targets. Supply a fresh generation of the same domain and shape.
+|===
+
+For k targets and b auxiliary subtrees the canonical cover has k+b
+records. Verification visits twice that many positions minus one. Indexed
+lookups and ordering cost at most logarithmic work per record. Stack
+depth is bounded by the bit width of the leaf count type. Refresh needs
+separate scratch and output, each bounded by the logical leaf count.
+The unit test in `test/multiproof.cpp` enumerates all 255 nonempty subsets
+of the eight synthetic txids and checks both arguments of each parent call.

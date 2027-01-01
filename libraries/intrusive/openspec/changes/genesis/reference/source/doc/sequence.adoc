@@ -1,0 +1,249 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-sequence]
+== Compute and verify ordered commitments
+
+A Bitcoin header commits to an ordered list of transaction IDs.
+To reproduce that field, start with the raw 32 bytes of each txid in block
+order. Leave the displayed hex reversal at the input and output boundaries.
+The first transaction occupies index zero. Use the root bytes from the
+trusted header and obtain the transaction count from a trusted source.
+
+=== Borrow three slots for five txids
+
+This unbound example uses the reproducible synthetic txids 1 through 5,
+each stored little-endian in 32 bytes. Its anchor is independent of the
+implementation. The input projection reads the txid member directly.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/bitcoin/bitcoin.cpp[tag=bitcoin-root,indent=0]
+----
+
+The example uses the unbound frontier with explicit operations, including
+the parent function shared with the proof reader. All calls on the same
+prefix must use compatible rules. The bound version in <<intrusive-frontier>>
+checks the selection at compile time.
+
+The slot binding handles capacity and lifetime. The free reduction
+algorithms work on other representations too. See <<intrusive-algorithms>> for
+a second implementation of the level table using exactly the same Bitcoin
+callbacks.
+
+=== Keep three decisions independent
+
+When Bitcoin needs an odd sibling it duplicates the rightmost commitment.
+The extra hash does not count as a real repeated transaction. Equal real
+siblings at any level set the mutation flag. A synthetic pair is distinct
+from a real pair even when both give the same digest.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/bitcoin/merkle.hpp[tag=bitcoin-parent,indent=0]
+----
+
+The parent takes the height of the children. The unpaired handler closes a
+gap using one child. The empty handler defines the value of a sequence with
+no entries. The callbacks use the public SHA-256 hasher in WebCPP.Hash.
+For a real pair it receives left then right, followed by a second, complete
+SHA-256 operation over the first digest. This unbound frontier receives its protocol
+operations from the caller.
+
+=== Authenticate a transaction
+
+The fifth leaf needs two explicit duplicates before it meets the root of
+the first four leaves. The proof carries three sibling digests in that
+order. A frontier alone has already discarded historical children. Supply
+a reader over retained leaves or a materialized node store. This small
+reader recomputes each requested level to keep the example self-contained.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/bitcoin/bitcoin.cpp[tag=bitcoin-path,indent=0]
+----
+
+An inclusion proof checks one leaf at a position against an external
+commitment. It cannot certify the mutation status of unrelated branches.
+The caller supplies the leaf count independently because two different
+counts can have the same root. `inclusion_size(n)` counts the required
+siblings. A stored tree needs that many lookups. Verification takes the
+same number of parent calls and no copy of the proof.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/bitcoin/bitcoin.cpp[tag=bitcoin-errors,indent=0]
+----
+
+A well-formed mismatch returns false. An impossible position, an incorrect
+length or an inconsistent duplicate returns a structural error. A provider
+failure retains its original error category. A failed carry does not publish
+any of its intermediate hashes. A failed batch leaves the preceding
+successful prefix intact. A proof writer may have produced a prefix on a
+reader error. Discard that buffer and keep it disjoint from inputs.
+
+.Output of bitcoin.cpp
+[listing]
+----
+include::{examples}/intrusive/examples/bitcoin/bitcoin.expected[]
+----
+
+[#intrusive-sequence-bep52]
+=== Authenticate file pieces with BEP 52
+
+Process one file at a time. Empty files omit the root. The example
+streams byte i modulo 251 in fragments of up to 4,095 bytes, then hashes
+each 16 KiB block at its true length. The final block of the 65,537-byte
+file contains one byte.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/torrent/merkle.hpp[tag=real-block,indent=0]
+----
+
+An absent leaf is the all-zero digest. A real block of zero bytes has its
+own SHA-256 digest. At a higher level, a wholly absent piece needs the
+commitment to two empty children from the preceding level.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/torrent/merkle.hpp[tag=piece-padding,indent=0]
+----
+
+With 32 KiB pieces the real leaves A through E and absent leaves Z give
+three published pieces. Reconstruct the fourth using the hash of two
+zero digests. That padding hash consumes no bytes in the published layer.
+
+....
+                    file root
+               /                 \
+          left half             right half
+          /       \             /       \
+        AB         CD         EZ        ZZ
+       /  \       /  \       /  \      /  \
+      A    B     C    D     E    Z    Z    Z
+....
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/torrent/bittorrent.cpp[tag=file-hashes,indent=0]
+----
+
+A piece length must be a power of two of at least 16 KiB. The file root
+is independent of that choice. Publish a layer only for files larger
+than one piece. A missing layer in downloaded metadata remains unavailable
+until its contents are received and checked against the trusted file root.
+
+A range response begins at the requested base height. For two hashes at
+height one and one proof layer, include AB, CD and the right half.
+Authenticate the request's file identity before passing its geometry to
+the verifier.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/torrent/bittorrent.cpp[tag=file-range,indent=0]
+----
+
+`range_proof_size` rejects lengths below two, non-powers of two,
+misaligned indices, out-of-bounds ranges and excessive layers. BEP 52
+recommends a maximum length of 512. An implementation can budget more.
+The first log2(length) minus one proof layers are already covered by the
+input. Remaining uncles are ordered from low to high. A shorter request
+needs a separately trusted subtree anchor at the level it reaches. Only
+a full route authenticates the file root. Verification binds all four
+response fields and consumes exactly the required number of hashes.
+
+.Output of bittorrent.cpp
+[listing]
+----
+include::{examples}/intrusive/examples/torrent/bittorrent.expected[]
+----
+
+[#intrusive-sequence-log]
+=== Check an append-only log
+
+The log in RFC 9162 splits at the largest power of two strictly below its
+size. The parent hashes a domain byte of 1 followed by the two commitments.
+Feed the two independently trusted tree heads and the exact proof to
+`verify_consistency`. This fixture comes from transparency-dev's
+`testdata/consistency/2/happy-path.json`.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/ct/consistency.cpp[tag=prefix-proof,indent=0]
+----
+
+.Output of consistency.cpp
+[listing]
+----
+include::{examples}/intrusive/examples/ct/consistency.expected[]
+----
+
+The producer calls `consistency_size`, supplies a disjoint output span
+and calls `make_consistency_proof` with a subtree reader taking the first
+leaf and count. Each step shrinks the maximum possible height. Storage is
+bounded by one interval per bit of the platform count type. Prefixes with
+equal sizes need equal roots and no proof. A zero prefix is vacuous only
+after the caller authenticates its empty root. A stricter profile can reject
+zero sizes at its boundary. Reversed sizes are an error.
+
+For a subtree, supply a half-open `log_interval` instead of the old size.
+The first leaf must align to the smallest power of two covering the length.
+A singleton gives a log inclusion witness. Keep this append-only split rule
+separate from the duplicated Bitcoin path and the padded file tree.
+
+[#intrusive-taproot]
+=== Fold a Bitcoin script tree
+
+A block header commits to transactions in their original order. A
+https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki[BIP 341]
+script tree instead orders the two child hashes of each branch by their
+raw bytes. Only the branch callback knows that rule. The geometry still
+determines which scripts are siblings.
+
+....
+         root
+         /  \
+        A    branch
+             /   \
+            B     C
+....
+
+The program uses public entry 5 (zero-based) of the BIP 341 wallet
+vectors. Each of its three scripts pushes a 32-byte public key followed
+by OP_CHECKSIG. The fixture can therefore use a single CompactSize byte
+for its 34-byte length. The Bitcoin example function `tapleaf_hash` encodes the actual
+length. SHA-256 of a domain label prefixes the fields twice.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/bitcoin/taproot.hpp[tag=script-hash,indent=0]
+----
+
+Each of the three borrowed frames holds one position and room for two
+finished child hashes. The finalizer receives the branch after both
+children have completed. The traversal releases that frame before
+continuing at its parent. The example discards per-position output.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/bitcoin/taproot.cpp[tag=script-root,indent=0]
+----
+
+Reverse each sibling pair and check both the published root and the
+tweak digest. The digest alone does not verify an output key, a spend
+or a signature. This example has no asset sums. For those see
+<<intrusive-sparse>>.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/bitcoin/taproot.cpp[tag=anchors,indent=0]
+----
+
+[listing]
+----
+include::{examples}/intrusive/examples/bitcoin/taproot.expected[]
+----

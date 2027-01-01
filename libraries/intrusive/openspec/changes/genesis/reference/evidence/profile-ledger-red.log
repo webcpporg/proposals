@@ -1,0 +1,5 @@
+CUT-008 python3 -B controls/profile_test.py Profiles.test_project_dependencies Profiles.test_scope
+exit 1
+FileNotFoundError: [Errno 2] No such file or directory: 'evidence/profile-vectors.csv'
+AssertionError: ValueError not raised
+FAILED (failures=1, errors=1)

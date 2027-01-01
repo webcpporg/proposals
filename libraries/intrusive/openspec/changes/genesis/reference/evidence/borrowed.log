@@ -1,0 +1,110 @@
+PASS pinned public digest dependencies in the client
+4d9ff263462c8e61132cf475b2a9eeffeceff014c4a1dea5b2abd574fd15bcd4  controls/borrowed.cpp
+35d0e817e8beb68ca0817295a702210f2bdccb240a229b84d40f5c9668974b67  controls/borrowed_other.cpp
+4b0106b1990084c1000d9fe9f8168fc57d2cefce59e230f908ebf79aa962465c  source/example/intrusive/examples/bitcoin/fixture.hpp
+2fa515f10b81e73d4b3ed4fb4086e91210dac18202898bc22f47451e80402707  source/example/intrusive/examples/bitcoin/frontier.hpp
+6c0a496882bc5fd4309ea3fd9014f171a0f512f6a660eb99aee52f5d2367cd92  source/example/intrusive/examples/bitcoin/merkle.hpp
+dd26be25e27db76815e975d65def35b860a44e6654d27e8fee41c54eb73a8e81  source/example/intrusive/examples/bitcoin/taproot.hpp
+6e3e11183ba3afe47eb499f3aaf9dd3f78c1357163e410b580a566280d54cad5  source/example/intrusive/examples/support/digest.hpp
+e44dad021132bf6ad197a70a713ff211421fb0b8166344a4e63eccfdd1614e12  source/example/intrusive/examples/support/hash_provider.hpp
+69c94da8f4b651d9d3a0fc67dbbc47c709dc5049940da4ac7969569f0571909d  source/example/intrusive/examples/support/sequence_fixture.hpp
+f689998ba66fe63360d1deb645eb3b0670680fcb014a46848f7532fbef42541a  controls/borrowed.sh
+g++ (Debian 14.2.0-19) 14.2.0
+RUN gcc exceptions=on
+No errors detected.
+PASS GEN-020 GEN-021 TOP-MIG-004 INT-007 SHR-010 geometry=8 frontier=24 dense=48 slot=12
+RUN gcc exceptions=off
+No errors detected.
+PASS GEN-020 GEN-021 TOP-MIG-004 INT-007 SHR-010 geometry=8 frontier=24 dense=48 slot=12
+clang version 24.0.0git (https:/github.com/llvm/llvm-project f718ebe873411a562ef6e5c27da36d75b7aaec98)
+RUN clang exceptions=on
+No errors detected.
+PASS GEN-020 GEN-021 TOP-MIG-004 INT-007 SHR-010 geometry=8 frontier=24 dense=48 slot=12
+RUN clang exceptions=off
+No errors detected.
+PASS GEN-020 GEN-021 TOP-MIG-004 INT-007 SHR-010 geometry=8 frontier=24 dense=48 slot=12
+clang version 23.1.0-wasi-sdk (https://github.com/llvm/llvm-project 895aa2c896ada719451be2e3673c83da8ddf1141)
+RUN wasip2 exceptions=on
+No errors detected.
+PASS GEN-020 GEN-021 TOP-MIG-004 INT-007 SHR-010 geometry=4 frontier=12 dense=32 slot=12
+No errors detected.
+PASS SHR-001
+PASS SHR-002
+PASS SHR-003
+PASS SHR-004
+PASS SHR-005
+PASS SHR-006
+PASS SHR-007
+PASS SHR-008
+PASS SHR-009
+RUN wasip2 exceptions=off
+No errors detected.
+PASS GEN-020 GEN-021 TOP-MIG-004 INT-007 SHR-010 geometry=4 frontier=12 dense=32 slot=12
+No errors detected.
+PASS SHR-001
+PASS SHR-002
+PASS SHR-003
+PASS SHR-004
+PASS SHR-005
+PASS SHR-006
+PASS SHR-007
+PASS SHR-008
+PASS SHR-009
+clang version 23.1.0-wasi-sdk (https://github.com/llvm/llvm-project 895aa2c896ada719451be2e3673c83da8ddf1141)
+RUN wasip3 exceptions=on
+No errors detected.
+PASS GEN-020 GEN-021 TOP-MIG-004 INT-007 SHR-010 geometry=4 frontier=12 dense=32 slot=12
+No errors detected.
+PASS SHR-001
+PASS SHR-002
+PASS SHR-003
+PASS SHR-004
+PASS SHR-005
+PASS SHR-006
+PASS SHR-007
+PASS SHR-008
+PASS SHR-009
+RUN wasip3 exceptions=off
+No errors detected.
+PASS GEN-020 GEN-021 TOP-MIG-004 INT-007 SHR-010 geometry=4 frontier=12 dense=32 slot=12
+No errors detected.
+PASS SHR-001
+PASS SHR-002
+PASS SHR-003
+PASS SHR-004
+PASS SHR-005
+PASS SHR-006
+PASS SHR-007
+PASS SHR-008
+PASS SHR-009
+emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.11 (a0014542110d6078c3a1a7941fa1ddb3a2281f16)
+RUN emscripten exceptions=on
+No errors detected.
+PASS GEN-020 GEN-021 TOP-MIG-004 INT-007 SHR-010 geometry=4 frontier=12 dense=32 slot=12
+No errors detected.
+PASS SHR-001
+PASS SHR-002
+PASS SHR-003
+PASS SHR-004
+PASS SHR-005
+PASS SHR-006
+PASS SHR-007
+PASS SHR-008
+PASS SHR-009
+RUN emscripten exceptions=off
+No errors detected.
+PASS GEN-020 GEN-021 TOP-MIG-004 INT-007 SHR-010 geometry=4 frontier=12 dense=32 slot=12
+No errors detected.
+PASS SHR-001
+PASS SHR-002
+PASS SHR-003
+PASS SHR-004
+PASS SHR-005
+PASS SHR-006
+PASS SHR-007
+PASS SHR-008
+PASS SHR-009
+CHECK gcc sanitizers
+No errors detected.
+PASS GEN-020 GEN-021 TOP-MIG-004 INT-007 SHR-010 geometry=8 frontier=24 dense=48 slot=12
+PASS all borrowed configurations

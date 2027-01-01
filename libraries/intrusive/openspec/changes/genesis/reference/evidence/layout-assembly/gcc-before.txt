@@ -1,0 +1,2472 @@
+Disassembly of section .text._ZNK5boost6system14error_category6failedEi:
+
+0000000000000000 <_ZNK5boost6system14error_category6failedEi>:
+   0:	85 f6                	test   esi,esi
+   2:	0f 95 c0             	setne  al
+   5:	c3                   	ret
+
+Disassembly of section .text._ZNK5boost6system6detail22generic_error_category4nameEv:
+
+0000000000000000 <_ZNK5boost6system6detail22generic_error_category4nameEv>:
+   0:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 7 <_ZNK5boost6system6detail22generic_error_category4nameEv+0x7>	3: R_X86_64_PC32	.LC0-0x4
+   7:	c3                   	ret
+
+Disassembly of section .text._ZNK5boost6system6detail21system_error_category4nameEv:
+
+0000000000000000 <_ZNK5boost6system6detail21system_error_category4nameEv>:
+   0:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 7 <_ZNK5boost6system6detail21system_error_category4nameEv+0x7>	3: R_X86_64_PC32	.LC1-0x4
+   7:	c3                   	ret
+
+Disassembly of section .text._ZNK5boost6system6detail21system_error_category23default_error_conditionEi:
+
+0000000000000000 <_ZNK5boost6system6detail21system_error_category23default_error_conditionEi>:
+   0:	48 bf 00 00 00 00 ff ff ff ff 	movabs rdi,0xffffffff00000000
+   a:	31 c0                	xor    eax,eax
+   c:	89 f1                	mov    ecx,esi
+   e:	31 d2                	xor    edx,edx
+  10:	48 89 c6             	mov    rsi,rax
+  13:	48 21 fe             	and    rsi,rdi
+  16:	48 09 ce             	or     rsi,rcx
+  19:	48 89 f0             	mov    rax,rsi
+  1c:	c3                   	ret
+
+Disassembly of section .text._ZNK5boost6system6detail22interop_error_category4nameEv:
+
+0000000000000000 <_ZNK5boost6system6detail22interop_error_category4nameEv>:
+   0:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 7 <_ZNK5boost6system6detail22interop_error_category4nameEv+0x7>	3: R_X86_64_PC32	.LC2-0x4
+   7:	c3                   	ret
+
+Disassembly of section .text._ZNK5boost6system6detail12std_category4nameEv:
+
+0000000000000000 <_ZNK5boost6system6detail12std_category4nameEv>:
+   0:	48 8b 7f 08          	mov    rdi,QWORD PTR [rdi+0x8]
+   4:	48 8b 07             	mov    rax,QWORD PTR [rdi]
+   7:	ff 20                	jmp    QWORD PTR [rax]
+
+Disassembly of section .text._ZNK5boost6system6detail12std_category7messageB5cxx11Ei:
+
+0000000000000000 <_ZNK5boost6system6detail12std_category7messageB5cxx11Ei>:
+   0:	53                   	push   rbx
+   1:	48 8b 76 08          	mov    rsi,QWORD PTR [rsi+0x8]
+   5:	48 89 fb             	mov    rbx,rdi
+   8:	48 8b 06             	mov    rax,QWORD PTR [rsi]
+   b:	ff 50 20             	call   QWORD PTR [rax+0x20]
+   e:	48 89 d8             	mov    rax,rbx
+  11:	5b                   	pop    rbx
+  12:	c3                   	ret
+
+Disassembly of section .text._ZNK5boost6system14error_category23default_error_conditionEi:
+
+0000000000000000 <_ZNK5boost6system14error_category23default_error_conditionEi>:
+   0:	89 f6                	mov    esi,esi
+   2:	48 89 fa             	mov    rdx,rdi
+   5:	89 f0                	mov    eax,esi
+   7:	c3                   	ret
+
+Disassembly of section .text._ZNK6webcpp9intrusive6detail19structural_category4nameEv:
+
+0000000000000000 <_ZNK6webcpp9intrusive6detail19structural_category4nameEv>:
+   0:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 7 <_ZNK6webcpp9intrusive6detail19structural_category4nameEv+0x7>	3: R_X86_64_PC32	.LC3-0x4
+   7:	c3                   	ret
+
+Disassembly of section .text._ZN5boost6system12system_errorD2Ev:
+
+0000000000000000 <_ZN5boost6system12system_errorD1Ev>:
+   0:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 7 <_ZN5boost6system12system_errorD1Ev+0x7>	3: R_X86_64_PC32	_ZTVN5boost6system12system_errorE+0xc
+   7:	48 89 07             	mov    QWORD PTR [rdi],rax
+   a:	e9 00 00 00 00       	jmp    f <_ZN5boost6system12system_errorD1Ev+0xf>	b: R_X86_64_PLT32	_ZNSt13runtime_errorD2Ev-0x4
+
+Disassembly of section .text._ZN5boost6system12system_errorD0Ev:
+
+0000000000000000 <_ZN5boost6system12system_errorD0Ev>:
+   0:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 7 <_ZN5boost6system12system_errorD0Ev+0x7>	3: R_X86_64_PC32	_ZTVN5boost6system12system_errorE+0xc
+   7:	53                   	push   rbx
+   8:	48 89 fb             	mov    rbx,rdi
+   b:	48 89 07             	mov    QWORD PTR [rdi],rax
+   e:	e8 00 00 00 00       	call   13 <_ZN5boost6system12system_errorD0Ev+0x13>	f: R_X86_64_PLT32	_ZNSt13runtime_errorD2Ev-0x4
+  13:	48 89 df             	mov    rdi,rbx
+  16:	be 28 00 00 00       	mov    esi,0x28
+  1b:	5b                   	pop    rbx
+  1c:	e9 00 00 00 00       	jmp    21 <.LC25+0xc>	1d: R_X86_64_PLT32	_ZdlPvm-0x4
+
+Disassembly of section .text._ZNK5boost6system6detail22interop_error_category7messageEiPcm:
+
+0000000000000000 <_ZNK5boost6system6detail22interop_error_category7messageEiPcm>:
+   0:	53                   	push   rbx
+   1:	89 f0                	mov    eax,esi
+   3:	48 89 d3             	mov    rbx,rdx
+   6:	48 89 ce             	mov    rsi,rcx
+   9:	48 89 df             	mov    rdi,rbx
+   c:	89 c1                	mov    ecx,eax
+   e:	48 8d 15 00 00 00 00 	lea    rdx,[rip+0x0]        # 15 <_ZNK5boost6system6detail22interop_error_category7messageEiPcm+0x15>	11: R_X86_64_PC32	.LC4-0x4
+  15:	31 c0                	xor    eax,eax
+  17:	e8 00 00 00 00       	call   1c <_ZNK5boost6system6detail22interop_error_category7messageEiPcm+0x1c>	18: R_X86_64_PLT32	snprintf-0x4
+  1c:	48 89 d8             	mov    rax,rbx
+  1f:	5b                   	pop    rbx
+  20:	c3                   	ret
+
+Disassembly of section .text._ZNK5boost6system14error_category10equivalentERKNS0_10error_codeEi:
+
+0000000000000000 <_ZNK5boost6system14error_category10equivalentERKNS0_10error_codeEi>:
+   0:	48 89 f1             	mov    rcx,rsi
+   3:	89 d6                	mov    esi,edx
+   5:	48 8b 41 10          	mov    rax,QWORD PTR [rcx+0x10]
+   9:	48 85 c0             	test   rax,rax
+   c:	74 62                	je     70 <_ZNK5boost6system14error_category10equivalentERKNS0_10error_codeEi+0x70>
+   e:	48 83 f8 01          	cmp    rax,0x1
+  12:	b8 00 00 00 00       	mov    eax,0x0
+  17:	74 07                	je     20 <_ZNK5boost6system14error_category10equivalentERKNS0_10error_codeEi+0x20>
+  19:	3b 11                	cmp    edx,DWORD PTR [rcx]
+  1b:	74 73                	je     90 <_ZNK5boost6system14error_category10equivalentERKNS0_10error_codeEi+0x90>
+  1d:	c3                   	ret
+  1e:	66 90                	xchg   ax,ax
+  20:	48 ba d2 df 7e 25 7a 11 ab b2 	movabs rdx,0xb2ab117a257edfd2
+  2a:	48 39 57 08          	cmp    QWORD PTR [rdi+0x8],rdx
+  2e:	75 ed                	jne    1d <_ZNK5boost6system14error_category10equivalentERKNS0_10error_codeEi+0x1d>
+  30:	48 b8 b3 05 40 14 00 48 00 00 	movabs rax,0x4800144005b3
+  3a:	48 8b 79 08          	mov    rdi,QWORD PTR [rcx+0x8]
+  3e:	48 f7 e7             	mul    rdi
+  41:	48 89 f8             	mov    rax,rdi
+  44:	48 29 d0             	sub    rax,rdx
+  47:	48 d1 e8             	shr    rax,1
+  4a:	48 01 c2             	add    rdx,rax
+  4d:	48 c1 ea 14          	shr    rdx,0x14
+  51:	48 69 d2 f7 ff 1f 00 	imul   rdx,rdx,0x1ffff7
+  58:	48 29 d7             	sub    rdi,rdx
+  5b:	69 ff e8 03 00 00    	imul   edi,edi,0x3e8
+  61:	03 39                	add    edi,DWORD PTR [rcx]
+  63:	39 f7                	cmp    edi,esi
+  65:	0f 94 c0             	sete   al
+  68:	c3                   	ret
+  69:	0f 1f 80 00 00 00 00 	nop    DWORD PTR [rax+0x0]
+  70:	85 d2                	test   edx,edx
+  72:	75 a9                	jne    1d <_ZNK5boost6system14error_category10equivalentERKNS0_10error_codeEi+0x1d>
+  74:	48 b8 d1 df 7e 25 7a 11 ab b2 	movabs rax,0xb2ab117a257edfd1
+  7e:	48 39 47 08          	cmp    QWORD PTR [rdi+0x8],rax
+  82:	0f 94 c0             	sete   al
+  85:	c3                   	ret
+  86:	66 2e 0f 1f 84 00 00 00 00 00 	cs nop WORD PTR [rax+rax*1+0x0]
+  90:	48 8b 51 08          	mov    rdx,QWORD PTR [rcx+0x8]
+  94:	48 8b 42 08          	mov    rax,QWORD PTR [rdx+0x8]
+  98:	48 85 c0             	test   rax,rax
+  9b:	75 0b                	jne    a8 <_ZNK5boost6system14error_category10equivalentERKNS0_10error_codeEi+0xa8>
+  9d:	48 39 d7             	cmp    rdi,rdx
+  a0:	0f 94 c0             	sete   al
+  a3:	c3                   	ret
+  a4:	0f 1f 40 00          	nop    DWORD PTR [rax+0x0]
+  a8:	48 39 47 08          	cmp    QWORD PTR [rdi+0x8],rax
+  ac:	0f 94 c0             	sete   al
+  af:	c3                   	ret
+
+Disassembly of section .text._ZNK5boost6system14error_category10equivalentEiRKNS0_15error_conditionE:
+
+0000000000000000 <_ZNK5boost6system14error_category10equivalentEiRKNS0_15error_conditionE>:
+   0:	48 8b 07             	mov    rax,QWORD PTR [rdi]
+   3:	53                   	push   rbx
+   4:	48 89 d3             	mov    rbx,rdx
+   7:	ff 50 08             	call   QWORD PTR [rax+0x8]
+   a:	31 c9                	xor    ecx,ecx
+   c:	39 03                	cmp    DWORD PTR [rbx],eax
+   e:	75 1d                	jne    2d <_ZNK5boost6system14error_category10equivalentEiRKNS0_15error_conditionE+0x2d>
+  10:	48 8b 43 08          	mov    rax,QWORD PTR [rbx+0x8]
+  14:	48 85 d2             	test   rdx,rdx
+  17:	74 1f                	je     38 <_ZNK5boost6system14error_category10equivalentEiRKNS0_15error_conditionE+0x38>
+  19:	48 85 c0             	test   rax,rax
+  1c:	74 4a                	je     68 <_ZNK5boost6system14error_category10equivalentEiRKNS0_15error_conditionE+0x68>
+  1e:	48 8b 48 08          	mov    rcx,QWORD PTR [rax+0x8]
+  22:	48 85 c9             	test   rcx,rcx
+  25:	75 31                	jne    58 <_ZNK5boost6system14error_category10equivalentEiRKNS0_15error_conditionE+0x58>
+  27:	48 39 c2             	cmp    rdx,rax
+  2a:	0f 94 c1             	sete   cl
+  2d:	89 c8                	mov    eax,ecx
+  2f:	5b                   	pop    rbx
+  30:	c3                   	ret
+  31:	0f 1f 80 00 00 00 00 	nop    DWORD PTR [rax+0x0]
+  38:	48 85 c0             	test   rax,rax
+  3b:	74 43                	je     80 <_ZNK5boost6system14error_category10equivalentEiRKNS0_15error_conditionE+0x80>
+  3d:	48 ba d0 df 7e 25 7a 11 ab b2 	movabs rdx,0xb2ab117a257edfd0
+  47:	48 39 50 08          	cmp    QWORD PTR [rax+0x8],rdx
+  4b:	5b                   	pop    rbx
+  4c:	0f 94 c1             	sete   cl
+  4f:	89 c8                	mov    eax,ecx
+  51:	c3                   	ret
+  52:	66 0f 1f 44 00 00    	nop    WORD PTR [rax+rax*1+0x0]
+  58:	48 39 4a 08          	cmp    QWORD PTR [rdx+0x8],rcx
+  5c:	5b                   	pop    rbx
+  5d:	0f 94 c1             	sete   cl
+  60:	89 c8                	mov    eax,ecx
+  62:	c3                   	ret
+  63:	0f 1f 44 00 00       	nop    DWORD PTR [rax+rax*1+0x0]
+  68:	48 b8 d0 df 7e 25 7a 11 ab b2 	movabs rax,0xb2ab117a257edfd0
+  72:	48 39 42 08          	cmp    QWORD PTR [rdx+0x8],rax
+  76:	5b                   	pop    rbx
+  77:	0f 94 c1             	sete   cl
+  7a:	89 c8                	mov    eax,ecx
+  7c:	c3                   	ret
+  7d:	0f 1f 00             	nop    DWORD PTR [rax]
+  80:	b9 01 00 00 00       	mov    ecx,0x1
+  85:	eb a6                	jmp    2d <_ZNK5boost6system14error_category10equivalentEiRKNS0_15error_conditionE+0x2d>
+
+Disassembly of section .text._ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm:
+
+0000000000000000 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm>:
+   0:	41 54                	push   r12
+   2:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 9 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x9>	5: R_X86_64_PC32	.LC7-0x4
+   9:	83 ee 01             	sub    esi,0x1
+   c:	4c 8d 25 00 00 00 00 	lea    r12,[rip+0x0]        # 13 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x13>	f: R_X86_64_PC32	.LC5-0x4
+  13:	55                   	push   rbp
+  14:	66 48 0f 6e c8       	movq   xmm1,rax
+  19:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 20 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x20>	1c: R_X86_64_PC32	.LC9-0x4
+  20:	48 89 d5             	mov    rbp,rdx
+  23:	53                   	push   rbx
+  24:	66 48 0f 6e d0       	movq   xmm2,rax
+  29:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 30 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x30>	2c: R_X86_64_PC32	.LC11-0x4
+  30:	48 89 cb             	mov    rbx,rcx
+  33:	66 48 0f 6e d8       	movq   xmm3,rax
+  38:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 3f <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x3f>	3b: R_X86_64_PC32	.LC13-0x4
+  3f:	66 48 0f 6e e0       	movq   xmm4,rax
+  44:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 4b <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x4b>	47: R_X86_64_PC32	.LC15-0x4
+  4b:	48 83 ec 60          	sub    rsp,0x60
+  4f:	66 48 0f 6e e8       	movq   xmm5,rax
+  54:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 5b <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x5b>	57: R_X86_64_PC32	.LC16-0x4
+  5b:	f3 0f 7e 05 00 00 00 00 	movq   xmm0,QWORD PTR [rip+0x0]        # 63 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x63>	5f: R_X86_64_PC32	.data.rel.ro.local-0x4
+  63:	48 89 44 24 50       	mov    QWORD PTR [rsp+0x50],rax
+  68:	66 0f 6c c1          	punpcklqdq xmm0,xmm1
+  6c:	0f 29 04 24          	movaps XMMWORD PTR [rsp],xmm0
+  70:	f3 0f 7e 05 00 00 00 00 	movq   xmm0,QWORD PTR [rip+0x0]        # 78 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x78>	74: R_X86_64_PC32	.data.rel.ro.local+0x4
+  78:	66 0f 6c c2          	punpcklqdq xmm0,xmm2
+  7c:	0f 29 44 24 10       	movaps XMMWORD PTR [rsp+0x10],xmm0
+  81:	f3 0f 7e 05 00 00 00 00 	movq   xmm0,QWORD PTR [rip+0x0]        # 89 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x89>	85: R_X86_64_PC32	.data.rel.ro.local+0xc
+  89:	66 0f 6c c3          	punpcklqdq xmm0,xmm3
+  8d:	0f 29 44 24 20       	movaps XMMWORD PTR [rsp+0x20],xmm0
+  92:	f3 0f 7e 05 00 00 00 00 	movq   xmm0,QWORD PTR [rip+0x0]        # 9a <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x9a>	96: R_X86_64_PC32	.data.rel.ro.local+0x14
+  9a:	66 0f 6c c4          	punpcklqdq xmm0,xmm4
+  9e:	0f 29 44 24 30       	movaps XMMWORD PTR [rsp+0x30],xmm0
+  a3:	f3 0f 7e 05 00 00 00 00 	movq   xmm0,QWORD PTR [rip+0x0]        # ab <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0xab>	a7: R_X86_64_PC32	.data.rel.ro.local+0x1c
+  ab:	66 0f 6c c5          	punpcklqdq xmm0,xmm5
+  af:	0f 29 44 24 40       	movaps XMMWORD PTR [rsp+0x40],xmm0
+  b4:	83 fe 0a             	cmp    esi,0xa
+  b7:	77 07                	ja     c0 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0xc0>
+  b9:	48 63 f6             	movsxd rsi,esi
+  bc:	4c 8b 24 f4          	mov    r12,QWORD PTR [rsp+rsi*8]
+  c0:	48 85 ed             	test   rbp,rbp
+  c3:	74 05                	je     ca <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0xca>
+  c5:	48 85 db             	test   rbx,rbx
+  c8:	75 16                	jne    e0 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0xe0>
+  ca:	48 83 c4 60          	add    rsp,0x60
+  ce:	4c 89 e0             	mov    rax,r12
+  d1:	5b                   	pop    rbx
+  d2:	5d                   	pop    rbp
+  d3:	41 5c                	pop    r12
+  d5:	c3                   	ret
+  d6:	66 2e 0f 1f 84 00 00 00 00 00 	cs nop WORD PTR [rax+rax*1+0x0]
+  e0:	4c 89 e7             	mov    rdi,r12
+  e3:	48 83 eb 01          	sub    rbx,0x1
+  e7:	e8 00 00 00 00       	call   ec <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0xec>	e8: R_X86_64_PLT32	strlen-0x4
+  ec:	48 39 c3             	cmp    rbx,rax
+  ef:	48 0f 47 d8          	cmova  rbx,rax
+  f3:	48 85 db             	test   rbx,rbx
+  f6:	75 18                	jne    110 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x110>
+  f8:	c6 44 1d 00 00       	mov    BYTE PTR [rbp+rbx*1+0x0],0x0
+  fd:	48 83 c4 60          	add    rsp,0x60
+ 101:	4c 89 e0             	mov    rax,r12
+ 104:	5b                   	pop    rbx
+ 105:	5d                   	pop    rbp
+ 106:	41 5c                	pop    r12
+ 108:	c3                   	ret
+ 109:	0f 1f 80 00 00 00 00 	nop    DWORD PTR [rax+0x0]
+ 110:	48 89 da             	mov    rdx,rbx
+ 113:	4c 89 e6             	mov    rsi,r12
+ 116:	48 89 ef             	mov    rdi,rbp
+ 119:	e8 00 00 00 00       	call   11e <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x11e>	11a: R_X86_64_PLT32	memcpy-0x4
+ 11e:	c6 44 1d 00 00       	mov    BYTE PTR [rbp+rbx*1+0x0],0x0
+ 123:	eb d8                	jmp    fd <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0xfd>
+
+Disassembly of section .text._ZNK5boost6system6detail22generic_error_category7messageEiPcm:
+
+0000000000000000 <_ZNK5boost6system6detail22generic_error_category7messageEiPcm>:
+   0:	55                   	push   rbp
+   1:	89 f7                	mov    edi,esi
+   3:	53                   	push   rbx
+   4:	48 89 d3             	mov    rbx,rdx
+   7:	48 83 ec 18          	sub    rsp,0x18
+   b:	48 85 d2             	test   rdx,rdx
+   e:	74 18                	je     28 <_ZNK5boost6system6detail22generic_error_category7messageEiPcm+0x28>
+  10:	48 83 c4 18          	add    rsp,0x18
+  14:	48 89 de             	mov    rsi,rbx
+  17:	48 89 ca             	mov    rdx,rcx
+  1a:	5b                   	pop    rbx
+  1b:	5d                   	pop    rbp
+  1c:	e9 00 00 00 00       	jmp    21 <_ZNK5boost6system6detail22generic_error_category7messageEiPcm+0x21>	1d: R_X86_64_PLT32	strerror_r-0x4
+  21:	0f 1f 80 00 00 00 00 	nop    DWORD PTR [rax+0x0]
+  28:	48 8d 6c 24 0f       	lea    rbp,[rsp+0xf]
+  2d:	31 d2                	xor    edx,edx
+  2f:	c6 44 24 0f 00       	mov    BYTE PTR [rsp+0xf],0x0
+  34:	48 89 ee             	mov    rsi,rbp
+  37:	e8 00 00 00 00       	call   3c <_ZNK5boost6system6detail22generic_error_category7messageEiPcm+0x3c>	38: R_X86_64_PLT32	strerror_r-0x4
+  3c:	48 39 e8             	cmp    rax,rbp
+  3f:	48 0f 44 c3          	cmove  rax,rbx
+  43:	48 83 c4 18          	add    rsp,0x18
+  47:	5b                   	pop    rbx
+  48:	5d                   	pop    rbp
+  49:	c3                   	ret
+
+Disassembly of section .text._ZNK5boost6system6detail21system_error_category7messageEiPcm:
+
+0000000000000000 <_ZNK5boost6system6detail21system_error_category7messageEiPcm>:
+   0:	55                   	push   rbp
+   1:	89 f7                	mov    edi,esi
+   3:	53                   	push   rbx
+   4:	48 89 d3             	mov    rbx,rdx
+   7:	48 83 ec 18          	sub    rsp,0x18
+   b:	48 85 d2             	test   rdx,rdx
+   e:	74 18                	je     28 <_ZNK5boost6system6detail21system_error_category7messageEiPcm+0x28>
+  10:	48 83 c4 18          	add    rsp,0x18
+  14:	48 89 de             	mov    rsi,rbx
+  17:	48 89 ca             	mov    rdx,rcx
+  1a:	5b                   	pop    rbx
+  1b:	5d                   	pop    rbp
+  1c:	e9 00 00 00 00       	jmp    21 <_ZNK5boost6system6detail21system_error_category7messageEiPcm+0x21>	1d: R_X86_64_PLT32	strerror_r-0x4
+  21:	0f 1f 80 00 00 00 00 	nop    DWORD PTR [rax+0x0]
+  28:	48 8d 6c 24 0f       	lea    rbp,[rsp+0xf]
+  2d:	31 d2                	xor    edx,edx
+  2f:	c6 44 24 0f 00       	mov    BYTE PTR [rsp+0xf],0x0
+  34:	48 89 ee             	mov    rsi,rbp
+  37:	e8 00 00 00 00       	call   3c <_ZNK5boost6system6detail21system_error_category7messageEiPcm+0x3c>	38: R_X86_64_PLT32	strerror_r-0x4
+  3c:	48 39 e8             	cmp    rax,rbp
+  3f:	48 0f 44 c3          	cmove  rax,rbx
+  43:	48 83 c4 18          	add    rsp,0x18
+  47:	5b                   	pop    rbx
+  48:	5d                   	pop    rbp
+  49:	c3                   	ret
+
+Disassembly of section .text._ZNK5boost6system14error_category7messageEiPcm:
+
+0000000000000000 <_ZNK5boost6system14error_category7messageEiPcm>:
+   0:	55                   	push   rbp
+   1:	48 89 d5             	mov    rbp,rdx
+   4:	53                   	push   rbx
+   5:	48 83 ec 28          	sub    rsp,0x28
+   9:	48 85 c9             	test   rcx,rcx
+   c:	74 4b                	je     59 <_ZNK5boost6system14error_category7messageEiPcm+0x59>
+   e:	48 89 cb             	mov    rbx,rcx
+  11:	48 83 f9 01          	cmp    rcx,0x1
+  15:	74 51                	je     68 <_ZNK5boost6system14error_category7messageEiPcm+0x68>
+  17:	48 8b 07             	mov    rax,QWORD PTR [rdi]
+  1a:	89 f2                	mov    edx,esi
+  1c:	48 89 fe             	mov    rsi,rdi
+  1f:	48 89 e7             	mov    rdi,rsp
+  22:	ff 50 20             	call   QWORD PTR [rax+0x20]
+  25:	48 8b 0c 24          	mov    rcx,QWORD PTR [rsp]
+  29:	48 89 ef             	mov    rdi,rbp
+  2c:	48 89 de             	mov    rsi,rbx
+  2f:	48 8d 15 00 00 00 00 	lea    rdx,[rip+0x0]        # 36 <_ZNK5boost6system14error_category7messageEiPcm+0x36>	32: R_X86_64_PC32	.LC22-0x4
+  36:	31 c0                	xor    eax,eax
+  38:	e8 00 00 00 00       	call   3d <_ZNK5boost6system14error_category7messageEiPcm+0x3d>	39: R_X86_64_PLT32	snprintf-0x4
+  3d:	48 8b 3c 24          	mov    rdi,QWORD PTR [rsp]
+  41:	48 8d 44 24 10       	lea    rax,[rsp+0x10]
+  46:	48 39 c7             	cmp    rdi,rax
+  49:	74 0e                	je     59 <_ZNK5boost6system14error_category7messageEiPcm+0x59>
+  4b:	48 8b 44 24 10       	mov    rax,QWORD PTR [rsp+0x10]
+  50:	48 8d 70 01          	lea    rsi,[rax+0x1]
+  54:	e8 00 00 00 00       	call   59 <_ZNK5boost6system14error_category7messageEiPcm+0x59>	55: R_X86_64_PLT32	_ZdlPvm-0x4
+  59:	48 83 c4 28          	add    rsp,0x28
+  5d:	48 89 e8             	mov    rax,rbp
+  60:	5b                   	pop    rbx
+  61:	5d                   	pop    rbp
+  62:	c3                   	ret
+  63:	0f 1f 44 00 00       	nop    DWORD PTR [rax+rax*1+0x0]
+  68:	c6 02 00             	mov    BYTE PTR [rdx],0x0
+  6b:	48 83 c4 28          	add    rsp,0x28
+  6f:	48 89 e8             	mov    rax,rbp
+  72:	5b                   	pop    rbx
+  73:	5d                   	pop    rbp
+  74:	c3                   	ret
+
+Disassembly of section .text._ZNK5boost6system6detail22generic_error_category7messageB5cxx11Ei:
+
+0000000000000000 <_ZNK5boost6system6detail22generic_error_category7messageB5cxx11Ei>:
+   0:	41 55                	push   r13
+   2:	41 54                	push   r12
+   4:	55                   	push   rbp
+   5:	53                   	push   rbx
+   6:	48 89 fb             	mov    rbx,rdi
+   9:	89 d7                	mov    edi,edx
+   b:	ba 80 00 00 00       	mov    edx,0x80
+  10:	4c 8d 6b 10          	lea    r13,[rbx+0x10]
+  14:	48 81 ec 88 00 00 00 	sub    rsp,0x88
+  1b:	48 89 e6             	mov    rsi,rsp
+  1e:	e8 00 00 00 00       	call   23 <_ZNK5boost6system6detail22generic_error_category7messageB5cxx11Ei+0x23>	1f: R_X86_64_PLT32	strerror_r-0x4
+  23:	4c 89 2b             	mov    QWORD PTR [rbx],r13
+  26:	48 85 c0             	test   rax,rax
+  29:	74 73                	je     9e <_ZNK5boost6system6detail22generic_error_category7messageB5cxx11Ei+0x9e>
+  2b:	48 89 c7             	mov    rdi,rax
+  2e:	49 89 c4             	mov    r12,rax
+  31:	e8 00 00 00 00       	call   36 <_ZNK5boost6system6detail22generic_error_category7messageB5cxx11Ei+0x36>	32: R_X86_64_PLT32	strlen-0x4
+  36:	48 89 c5             	mov    rbp,rax
+  39:	48 83 f8 0f          	cmp    rax,0xf
+  3d:	77 39                	ja     78 <_ZNK5boost6system6detail22generic_error_category7messageB5cxx11Ei+0x78>
+  3f:	48 83 f8 01          	cmp    rax,0x1
+  43:	74 23                	je     68 <_ZNK5boost6system6detail22generic_error_category7messageB5cxx11Ei+0x68>
+  45:	48 85 c0             	test   rax,rax
+  48:	75 41                	jne    8b <_ZNK5boost6system6detail22generic_error_category7messageB5cxx11Ei+0x8b>
+  4a:	48 89 6b 08          	mov    QWORD PTR [rbx+0x8],rbp
+  4e:	48 89 d8             	mov    rax,rbx
+  51:	41 c6 44 2d 00 00    	mov    BYTE PTR [r13+rbp*1+0x0],0x0
+  57:	48 81 c4 88 00 00 00 	add    rsp,0x88
+  5e:	5b                   	pop    rbx
+  5f:	5d                   	pop    rbp
+  60:	41 5c                	pop    r12
+  62:	41 5d                	pop    r13
+  64:	c3                   	ret
+  65:	0f 1f 00             	nop    DWORD PTR [rax]
+  68:	41 0f b6 04 24       	movzx  eax,BYTE PTR [r12]
+  6d:	88 43 10             	mov    BYTE PTR [rbx+0x10],al
+  70:	eb d8                	jmp    4a <_ZNK5boost6system6detail22generic_error_category7messageB5cxx11Ei+0x4a>
+  72:	66 0f 1f 44 00 00    	nop    WORD PTR [rax+rax*1+0x0]
+  78:	48 8d 78 01          	lea    rdi,[rax+0x1]
+  7c:	e8 00 00 00 00       	call   81 <_ZNK5boost6system6detail22generic_error_category7messageB5cxx11Ei+0x81>	7d: R_X86_64_PLT32	_Znwm-0x4
+  81:	48 89 6b 10          	mov    QWORD PTR [rbx+0x10],rbp
+  85:	48 89 03             	mov    QWORD PTR [rbx],rax
+  88:	49 89 c5             	mov    r13,rax
+  8b:	4c 89 ef             	mov    rdi,r13
+  8e:	48 89 ea             	mov    rdx,rbp
+  91:	4c 89 e6             	mov    rsi,r12
+  94:	e8 00 00 00 00       	call   99 <_ZNK5boost6system6detail22generic_error_category7messageB5cxx11Ei+0x99>	95: R_X86_64_PLT32	memcpy-0x4
+  99:	4c 8b 2b             	mov    r13,QWORD PTR [rbx]
+  9c:	eb ac                	jmp    4a <_ZNK5boost6system6detail22generic_error_category7messageB5cxx11Ei+0x4a>
+  9e:	48 8d 3d 00 00 00 00 	lea    rdi,[rip+0x0]        # a5 <_ZNK5boost6system6detail22generic_error_category7messageB5cxx11Ei+0xa5>	a1: R_X86_64_PC32	.LC23-0x4
+  a5:	e8 00 00 00 00       	call   aa <.LC16+0x5>	a6: R_X86_64_PLT32	_ZSt19__throw_logic_errorPKc-0x4
+
+Disassembly of section .text._ZNK5boost6system6detail21system_error_category7messageB5cxx11Ei:
+
+0000000000000000 <_ZNK5boost6system6detail21system_error_category7messageB5cxx11Ei>:
+   0:	41 55                	push   r13
+   2:	41 54                	push   r12
+   4:	55                   	push   rbp
+   5:	53                   	push   rbx
+   6:	48 89 fb             	mov    rbx,rdi
+   9:	89 d7                	mov    edi,edx
+   b:	ba 80 00 00 00       	mov    edx,0x80
+  10:	4c 8d 6b 10          	lea    r13,[rbx+0x10]
+  14:	48 81 ec 88 00 00 00 	sub    rsp,0x88
+  1b:	48 89 e6             	mov    rsi,rsp
+  1e:	e8 00 00 00 00       	call   23 <_ZNK5boost6system6detail21system_error_category7messageB5cxx11Ei+0x23>	1f: R_X86_64_PLT32	strerror_r-0x4
+  23:	4c 89 2b             	mov    QWORD PTR [rbx],r13
+  26:	48 85 c0             	test   rax,rax
+  29:	74 73                	je     9e <_ZNK5boost6system6detail21system_error_category7messageB5cxx11Ei+0x9e>
+  2b:	48 89 c7             	mov    rdi,rax
+  2e:	49 89 c4             	mov    r12,rax
+  31:	e8 00 00 00 00       	call   36 <_ZNK5boost6system6detail21system_error_category7messageB5cxx11Ei+0x36>	32: R_X86_64_PLT32	strlen-0x4
+  36:	48 89 c5             	mov    rbp,rax
+  39:	48 83 f8 0f          	cmp    rax,0xf
+  3d:	77 39                	ja     78 <_ZNK5boost6system6detail21system_error_category7messageB5cxx11Ei+0x78>
+  3f:	48 83 f8 01          	cmp    rax,0x1
+  43:	74 23                	je     68 <_ZNK5boost6system6detail21system_error_category7messageB5cxx11Ei+0x68>
+  45:	48 85 c0             	test   rax,rax
+  48:	75 41                	jne    8b <_ZNK5boost6system6detail21system_error_category7messageB5cxx11Ei+0x8b>
+  4a:	48 89 6b 08          	mov    QWORD PTR [rbx+0x8],rbp
+  4e:	48 89 d8             	mov    rax,rbx
+  51:	41 c6 44 2d 00 00    	mov    BYTE PTR [r13+rbp*1+0x0],0x0
+  57:	48 81 c4 88 00 00 00 	add    rsp,0x88
+  5e:	5b                   	pop    rbx
+  5f:	5d                   	pop    rbp
+  60:	41 5c                	pop    r12
+  62:	41 5d                	pop    r13
+  64:	c3                   	ret
+  65:	0f 1f 00             	nop    DWORD PTR [rax]
+  68:	41 0f b6 04 24       	movzx  eax,BYTE PTR [r12]
+  6d:	88 43 10             	mov    BYTE PTR [rbx+0x10],al
+  70:	eb d8                	jmp    4a <_ZNK5boost6system6detail21system_error_category7messageB5cxx11Ei+0x4a>
+  72:	66 0f 1f 44 00 00    	nop    WORD PTR [rax+rax*1+0x0]
+  78:	48 8d 78 01          	lea    rdi,[rax+0x1]
+  7c:	e8 00 00 00 00       	call   81 <_ZNK5boost6system6detail21system_error_category7messageB5cxx11Ei+0x81>	7d: R_X86_64_PLT32	_Znwm-0x4
+  81:	48 89 6b 10          	mov    QWORD PTR [rbx+0x10],rbp
+  85:	48 89 03             	mov    QWORD PTR [rbx],rax
+  88:	49 89 c5             	mov    r13,rax
+  8b:	4c 89 ef             	mov    rdi,r13
+  8e:	48 89 ea             	mov    rdx,rbp
+  91:	4c 89 e6             	mov    rsi,r12
+  94:	e8 00 00 00 00       	call   99 <_ZNK5boost6system6detail21system_error_category7messageB5cxx11Ei+0x99>	95: R_X86_64_PLT32	memcpy-0x4
+  99:	4c 8b 2b             	mov    r13,QWORD PTR [rbx]
+  9c:	eb ac                	jmp    4a <_ZNK5boost6system6detail21system_error_category7messageB5cxx11Ei+0x4a>
+  9e:	48 8d 3d 00 00 00 00 	lea    rdi,[rip+0x0]        # a5 <_ZNK5boost6system6detail21system_error_category7messageB5cxx11Ei+0xa5>	a1: R_X86_64_PC32	.LC23-0x4
+  a5:	e8 00 00 00 00       	call   aa <.LC16+0x5>	a6: R_X86_64_PLT32	_ZSt19__throw_logic_errorPKc-0x4
+
+Disassembly of section .text._ZNK5boost6system6detail22interop_error_category7messageB5cxx11Ei:
+
+0000000000000000 <_ZNK5boost6system6detail22interop_error_category7messageB5cxx11Ei>:
+   0:	41 55                	push   r13
+   2:	41 54                	push   r12
+   4:	55                   	push   rbp
+   5:	53                   	push   rbx
+   6:	48 89 fb             	mov    rbx,rdi
+   9:	48 89 f7             	mov    rdi,rsi
+   c:	89 d6                	mov    esi,edx
+   e:	48 8d 15 00 00 00 00 	lea    rdx,[rip+0x0]        # 15 <_ZNK5boost6system6detail22interop_error_category7messageB5cxx11Ei+0x15>	11: R_X86_64_PC32	_ZNK5boost6system6detail22interop_error_category7messageEiPcm-0x4
+  15:	48 83 ec 38          	sub    rsp,0x38
+  19:	48 8b 07             	mov    rax,QWORD PTR [rdi]
+  1c:	48 8b 40 28          	mov    rax,QWORD PTR [rax+0x28]
+  20:	48 39 d0             	cmp    rax,rdx
+  23:	0f 85 97 00 00 00    	jne    c0 <_ZNK5boost6system6detail22interop_error_category7messageB5cxx11Ei+0xc0>
+  29:	89 f1                	mov    ecx,esi
+  2b:	48 8d 15 00 00 00 00 	lea    rdx,[rip+0x0]        # 32 <_ZNK5boost6system6detail22interop_error_category7messageB5cxx11Ei+0x32>	2e: R_X86_64_PC32	.LC4-0x4
+  32:	be 30 00 00 00       	mov    esi,0x30
+  37:	31 c0                	xor    eax,eax
+  39:	48 89 e7             	mov    rdi,rsp
+  3c:	4c 8d 6b 10          	lea    r13,[rbx+0x10]
+  40:	49 89 e4             	mov    r12,rsp
+  43:	e8 00 00 00 00       	call   48 <_ZNK5boost6system6detail22interop_error_category7messageB5cxx11Ei+0x48>	44: R_X86_64_PLT32	snprintf-0x4
+  48:	4c 89 2b             	mov    QWORD PTR [rbx],r13
+  4b:	4c 89 e7             	mov    rdi,r12
+  4e:	e8 00 00 00 00       	call   53 <_ZNK5boost6system6detail22interop_error_category7messageB5cxx11Ei+0x53>	4f: R_X86_64_PLT32	strlen-0x4
+  53:	48 89 c5             	mov    rbp,rax
+  56:	48 83 f8 0f          	cmp    rax,0xf
+  5a:	77 34                	ja     90 <_ZNK5boost6system6detail22interop_error_category7messageB5cxx11Ei+0x90>
+  5c:	48 83 f8 01          	cmp    rax,0x1
+  60:	74 1e                	je     80 <_ZNK5boost6system6detail22interop_error_category7messageB5cxx11Ei+0x80>
+  62:	48 85 c0             	test   rax,rax
+  65:	75 3c                	jne    a3 <_ZNK5boost6system6detail22interop_error_category7messageB5cxx11Ei+0xa3>
+  67:	48 89 6b 08          	mov    QWORD PTR [rbx+0x8],rbp
+  6b:	48 89 d8             	mov    rax,rbx
+  6e:	41 c6 44 2d 00 00    	mov    BYTE PTR [r13+rbp*1+0x0],0x0
+  74:	48 83 c4 38          	add    rsp,0x38
+  78:	5b                   	pop    rbx
+  79:	5d                   	pop    rbp
+  7a:	41 5c                	pop    r12
+  7c:	41 5d                	pop    r13
+  7e:	c3                   	ret
+  7f:	90                   	nop
+  80:	41 0f b6 04 24       	movzx  eax,BYTE PTR [r12]
+  85:	41 88 45 00          	mov    BYTE PTR [r13+0x0],al
+  89:	4c 8b 2b             	mov    r13,QWORD PTR [rbx]
+  8c:	eb d9                	jmp    67 <_ZNK5boost6system6detail22interop_error_category7messageB5cxx11Ei+0x67>
+  8e:	66 90                	xchg   ax,ax
+  90:	48 8d 78 01          	lea    rdi,[rax+0x1]
+  94:	e8 00 00 00 00       	call   99 <_ZNK5boost6system6detail22interop_error_category7messageB5cxx11Ei+0x99>	95: R_X86_64_PLT32	_Znwm-0x4
+  99:	48 89 6b 10          	mov    QWORD PTR [rbx+0x10],rbp
+  9d:	48 89 03             	mov    QWORD PTR [rbx],rax
+  a0:	49 89 c5             	mov    r13,rax
+  a3:	4c 89 ef             	mov    rdi,r13
+  a6:	48 89 ea             	mov    rdx,rbp
+  a9:	4c 89 e6             	mov    rsi,r12
+  ac:	e8 00 00 00 00       	call   b1 <_ZNK5boost6system6detail22interop_error_category7messageB5cxx11Ei+0xb1>	ad: R_X86_64_PLT32	memcpy-0x4
+  b1:	4c 8b 2b             	mov    r13,QWORD PTR [rbx]
+  b4:	eb b1                	jmp    67 <_ZNK5boost6system6detail22interop_error_category7messageB5cxx11Ei+0x67>
+  b6:	66 2e 0f 1f 84 00 00 00 00 00 	cs nop WORD PTR [rax+rax*1+0x0]
+  c0:	48 89 e2             	mov    rdx,rsp
+  c3:	b9 30 00 00 00       	mov    ecx,0x30
+  c8:	4c 8d 6b 10          	lea    r13,[rbx+0x10]
+  cc:	ff d0                	call   rax
+  ce:	4c 89 2b             	mov    QWORD PTR [rbx],r13
+  d1:	49 89 c4             	mov    r12,rax
+  d4:	48 85 c0             	test   rax,rax
+  d7:	0f 85 6e ff ff ff    	jne    4b <_ZNK5boost6system6detail22interop_error_category7messageB5cxx11Ei+0x4b>
+  dd:	48 8d 3d 00 00 00 00 	lea    rdi,[rip+0x0]        # e4 <_ZNK5boost6system6detail22interop_error_category7messageB5cxx11Ei+0xe4>	e0: R_X86_64_PC32	.LC23-0x4
+  e4:	e8 00 00 00 00       	call   e9 <.LC16+0x44>	e5: R_X86_64_PLT32	_ZSt19__throw_logic_errorPKc-0x4
+
+Disassembly of section .text._ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei:
+
+0000000000000000 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei>:
+   0:	41 55                	push   r13
+   2:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 9 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x9>	5: R_X86_64_PC32	.LC7-0x4
+   9:	83 ea 01             	sub    edx,0x1
+   c:	41 54                	push   r12
+   e:	66 48 0f 6e c8       	movq   xmm1,rax
+  13:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 1a <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x1a>	16: R_X86_64_PC32	.LC9-0x4
+  1a:	55                   	push   rbp
+  1b:	66 48 0f 6e d0       	movq   xmm2,rax
+  20:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 27 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x27>	23: R_X86_64_PC32	.LC11-0x4
+  27:	53                   	push   rbx
+  28:	66 48 0f 6e d8       	movq   xmm3,rax
+  2d:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 34 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x34>	30: R_X86_64_PC32	.LC13-0x4
+  34:	48 89 fb             	mov    rbx,rdi
+  37:	66 48 0f 6e e0       	movq   xmm4,rax
+  3c:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 43 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x43>	3f: R_X86_64_PC32	.LC15-0x4
+  43:	66 48 0f 6e e8       	movq   xmm5,rax
+  48:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 4f <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x4f>	4b: R_X86_64_PC32	.LC16-0x4
+  4f:	48 83 ec 68          	sub    rsp,0x68
+  53:	f3 0f 7e 05 00 00 00 00 	movq   xmm0,QWORD PTR [rip+0x0]        # 5b <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x5b>	57: R_X86_64_PC32	.data.rel.ro.local-0x4
+  5b:	48 89 44 24 50       	mov    QWORD PTR [rsp+0x50],rax
+  60:	66 0f 6c c1          	punpcklqdq xmm0,xmm1
+  64:	0f 29 04 24          	movaps XMMWORD PTR [rsp],xmm0
+  68:	f3 0f 7e 05 00 00 00 00 	movq   xmm0,QWORD PTR [rip+0x0]        # 70 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x70>	6c: R_X86_64_PC32	.data.rel.ro.local+0x4
+  70:	66 0f 6c c2          	punpcklqdq xmm0,xmm2
+  74:	0f 29 44 24 10       	movaps XMMWORD PTR [rsp+0x10],xmm0
+  79:	f3 0f 7e 05 00 00 00 00 	movq   xmm0,QWORD PTR [rip+0x0]        # 81 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x81>	7d: R_X86_64_PC32	.data.rel.ro.local+0xc
+  81:	66 0f 6c c3          	punpcklqdq xmm0,xmm3
+  85:	0f 29 44 24 20       	movaps XMMWORD PTR [rsp+0x20],xmm0
+  8a:	f3 0f 7e 05 00 00 00 00 	movq   xmm0,QWORD PTR [rip+0x0]        # 92 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x92>	8e: R_X86_64_PC32	.data.rel.ro.local+0x14
+  92:	66 0f 6c c4          	punpcklqdq xmm0,xmm4
+  96:	0f 29 44 24 30       	movaps XMMWORD PTR [rsp+0x30],xmm0
+  9b:	f3 0f 7e 05 00 00 00 00 	movq   xmm0,QWORD PTR [rip+0x0]        # a3 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0xa3>	9f: R_X86_64_PC32	.data.rel.ro.local+0x1c
+  a3:	66 0f 6c c5          	punpcklqdq xmm0,xmm5
+  a7:	0f 29 44 24 40       	movaps XMMWORD PTR [rsp+0x40],xmm0
+  ac:	83 fa 0a             	cmp    edx,0xa
+  af:	76 3f                	jbe    f0 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0xf0>
+  b1:	48 8d 47 10          	lea    rax,[rdi+0x10]
+  b5:	4c 8d 2d 00 00 00 00 	lea    r13,[rip+0x0]        # bc <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0xbc>	b8: R_X86_64_PC32	.LC5-0x4
+  bc:	bd 1e 00 00 00       	mov    ebp,0x1e
+  c1:	48 89 07             	mov    QWORD PTR [rdi],rax
+  c4:	bf 1f 00 00 00       	mov    edi,0x1f
+  c9:	e8 00 00 00 00       	call   ce <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0xce>	ca: R_X86_64_PLT32	_Znwm-0x4
+  ce:	48 89 6b 10          	mov    QWORD PTR [rbx+0x10],rbp
+  d2:	48 89 03             	mov    QWORD PTR [rbx],rax
+  d5:	49 89 c4             	mov    r12,rax
+  d8:	4c 89 e7             	mov    rdi,r12
+  db:	48 89 ea             	mov    rdx,rbp
+  de:	4c 89 ee             	mov    rsi,r13
+  e1:	e8 00 00 00 00       	call   e6 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0xe6>	e2: R_X86_64_PLT32	memcpy-0x4
+  e6:	4c 8b 23             	mov    r12,QWORD PTR [rbx]
+  e9:	eb 34                	jmp    11f <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x11f>
+  eb:	0f 1f 44 00 00       	nop    DWORD PTR [rax+rax*1+0x0]
+  f0:	48 63 d2             	movsxd rdx,edx
+  f3:	4c 8d 67 10          	lea    r12,[rdi+0x10]
+  f7:	4c 8b 2c d4          	mov    r13,QWORD PTR [rsp+rdx*8]
+  fb:	4c 89 27             	mov    QWORD PTR [rdi],r12
+  fe:	4d 85 ed             	test   r13,r13
+ 101:	74 50                	je     153 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x153>
+ 103:	4c 89 ef             	mov    rdi,r13
+ 106:	e8 00 00 00 00       	call   10b <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x10b>	107: R_X86_64_PLT32	strlen-0x4
+ 10b:	48 89 c5             	mov    rbp,rax
+ 10e:	48 83 f8 0f          	cmp    rax,0xf
+ 112:	77 36                	ja     14a <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x14a>
+ 114:	48 83 f8 01          	cmp    rax,0x1
+ 118:	74 26                	je     140 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x140>
+ 11a:	48 85 c0             	test   rax,rax
+ 11d:	75 b9                	jne    d8 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0xd8>
+ 11f:	48 89 6b 08          	mov    QWORD PTR [rbx+0x8],rbp
+ 123:	48 89 d8             	mov    rax,rbx
+ 126:	41 c6 04 2c 00       	mov    BYTE PTR [r12+rbp*1],0x0
+ 12b:	48 83 c4 68          	add    rsp,0x68
+ 12f:	5b                   	pop    rbx
+ 130:	5d                   	pop    rbp
+ 131:	41 5c                	pop    r12
+ 133:	41 5d                	pop    r13
+ 135:	c3                   	ret
+ 136:	66 2e 0f 1f 84 00 00 00 00 00 	cs nop WORD PTR [rax+rax*1+0x0]
+ 140:	41 0f b6 45 00       	movzx  eax,BYTE PTR [r13+0x0]
+ 145:	88 43 10             	mov    BYTE PTR [rbx+0x10],al
+ 148:	eb d5                	jmp    11f <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x11f>
+ 14a:	48 8d 78 01          	lea    rdi,[rax+0x1]
+ 14e:	e9 76 ff ff ff       	jmp    c9 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0xc9>
+ 153:	48 8d 3d 00 00 00 00 	lea    rdi,[rip+0x0]        # 15a <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x15a>	156: R_X86_64_PC32	.LC23-0x4
+ 15a:	e8 00 00 00 00       	call   15f <.LC16+0xba>	15b: R_X86_64_PLT32	_ZSt19__throw_logic_errorPKc-0x4
+
+Disassembly of section .text._ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE:
+
+0000000000000000 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE>:
+       0:	41 57                	push   r15
+       2:	41 56                	push   r14
+       4:	41 55                	push   r13
+       6:	41 54                	push   r12
+       8:	49 89 f4             	mov    r12,rsi
+       b:	55                   	push   rbp
+       c:	53                   	push   rbx
+       d:	48 89 fb             	mov    rbx,rdi
+      10:	48 81 ec 88 01 00 00 	sub    rsp,0x188
+      17:	48 8b 47 10          	mov    rax,QWORD PTR [rdi+0x10]
+      1b:	48 83 f8 01          	cmp    rax,0x1
+      1f:	0f 84 97 03 00 00    	je     3bc <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x3bc>
+      25:	8b 3f                	mov    edi,DWORD PTR [rdi]
+      27:	48 85 c0             	test   rax,rax
+      2a:	0f 84 29 03 00 00    	je     359 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x359>
+      30:	48 8b 73 08          	mov    rsi,QWORD PTR [rbx+0x8]
+      34:	48 8d 4c 24 40       	lea    rcx,[rsp+0x40]
+      39:	89 fa                	mov    edx,edi
+      3b:	48 89 cf             	mov    rdi,rcx
+      3e:	48 8b 06             	mov    rax,QWORD PTR [rsi]
+      41:	ff 50 20             	call   QWORD PTR [rax+0x20]
+      44:	48 b8 ff ff ff ff ff ff ff 7f 	movabs rax,0x7fffffffffffffff
+      4e:	4c 8b 6c 24 48       	mov    r13,QWORD PTR [rsp+0x48]
+      53:	4c 29 e8             	sub    rax,r13
+      56:	48 83 f8 01          	cmp    rax,0x1
+      5a:	0f 86 07 1a 00 00    	jbe    1a67 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a67>
+      60:	48 8b 44 24 40       	mov    rax,QWORD PTR [rsp+0x40]
+      65:	48 8d 6c 24 50       	lea    rbp,[rsp+0x50]
+      6a:	4d 8d 75 02          	lea    r14,[r13+0x2]
+      6e:	48 39 e8             	cmp    rax,rbp
+      71:	0f 84 18 0b 00 00    	je     b8f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xb8f>
+      77:	48 8b 54 24 50       	mov    rdx,QWORD PTR [rsp+0x50]
+      7c:	4c 39 f2             	cmp    rdx,r14
+      7f:	0f 82 48 06 00 00    	jb     6cd <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x6cd>
+      85:	66 42 c7 04 28 20 5b 	mov    WORD PTR [rax+r13*1],0x5b20
+      8c:	48 8b 44 24 40       	mov    rax,QWORD PTR [rsp+0x40]
+      91:	4c 89 74 24 48       	mov    QWORD PTR [rsp+0x48],r14
+      96:	42 c6 44 28 02 00    	mov    BYTE PTR [rax+r13*1+0x2],0x0
+      9c:	48 8b 43 10          	mov    rax,QWORD PTR [rbx+0x10]
+      a0:	48 83 f8 01          	cmp    rax,0x1
+      a4:	0f 84 51 09 00 00    	je     9fb <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9fb>
+      aa:	48 85 c0             	test   rax,rax
+      ad:	0f 84 8a 06 00 00    	je     73d <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x73d>
+      b3:	48 8b 7b 08          	mov    rdi,QWORD PTR [rbx+0x8]
+      b7:	4c 8d bc 24 b0 00 00 00 	lea    r15,[rsp+0xb0]
+      bf:	48 8b 07             	mov    rax,QWORD PTR [rdi]
+      c2:	ff 10                	call   QWORD PTR [rax]
+      c4:	4c 89 bc 24 a0 00 00 00 	mov    QWORD PTR [rsp+0xa0],r15
+      cc:	49 89 c6             	mov    r14,rax
+      cf:	48 85 c0             	test   rax,rax
+      d2:	0f 84 9b 19 00 00    	je     1a73 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a73>
+      d8:	48 89 c7             	mov    rdi,rax
+      db:	e8 00 00 00 00       	call   e0 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xe0>	dc: R_X86_64_PLT32	strlen-0x4
+      e0:	49 89 c5             	mov    r13,rax
+      e3:	48 83 f8 0f          	cmp    rax,0xf
+      e7:	0f 86 75 06 00 00    	jbe    762 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x762>
+      ed:	48 8d 78 01          	lea    rdi,[rax+0x1]
+      f1:	e8 00 00 00 00       	call   f6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xf6>	f2: R_X86_64_PLT32	_Znwm-0x4
+      f6:	4c 89 ac 24 b0 00 00 00 	mov    QWORD PTR [rsp+0xb0],r13
+      fe:	48 89 84 24 a0 00 00 00 	mov    QWORD PTR [rsp+0xa0],rax
+     106:	48 89 c7             	mov    rdi,rax
+     109:	4c 89 ea             	mov    rdx,r13
+     10c:	4c 89 f6             	mov    rsi,r14
+     10f:	e8 00 00 00 00       	call   114 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x114>	110: R_X86_64_PLT32	memcpy-0x4
+     114:	48 8b 84 24 a0 00 00 00 	mov    rax,QWORD PTR [rsp+0xa0]
+     11c:	4c 89 ac 24 a8 00 00 00 	mov    QWORD PTR [rsp+0xa8],r13
+     124:	42 c6 04 28 00       	mov    BYTE PTR [rax+r13*1],0x0
+     129:	48 83 7b 10 01       	cmp    QWORD PTR [rbx+0x10],0x1
+     12e:	0f 84 55 06 00 00    	je     789 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x789>
+     134:	8b 0b                	mov    ecx,DWORD PTR [rbx]
+     136:	4c 8d ac 24 00 01 00 00 	lea    r13,[rsp+0x100]
+     13e:	48 8d 15 00 00 00 00 	lea    rdx,[rip+0x0]        # 145 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x145>	141: R_X86_64_PC32	.LC26-0x4
+     145:	be 20 00 00 00       	mov    esi,0x20
+     14a:	31 c0                	xor    eax,eax
+     14c:	4c 89 ef             	mov    rdi,r13
+     14f:	e8 00 00 00 00       	call   154 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x154>	150: R_X86_64_PLT32	snprintf-0x4
+     154:	4c 89 ef             	mov    rdi,r13
+     157:	e8 00 00 00 00       	call   15c <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x15c>	158: R_X86_64_PLT32	strlen-0x4
+     15c:	48 8b 94 24 a8 00 00 00 	mov    rdx,QWORD PTR [rsp+0xa8]
+     164:	48 89 c1             	mov    rcx,rax
+     167:	48 b8 ff ff ff ff ff ff ff 7f 	movabs rax,0x7fffffffffffffff
+     171:	48 29 d0             	sub    rax,rdx
+     174:	48 39 c8             	cmp    rax,rcx
+     177:	0f 82 ea 18 00 00    	jb     1a67 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a67>
+     17d:	48 8b 84 24 a0 00 00 00 	mov    rax,QWORD PTR [rsp+0xa0]
+     185:	4c 8d 0c 11          	lea    r9,[rcx+rdx*1]
+     189:	4c 39 f8             	cmp    rax,r15
+     18c:	0f 84 16 0b 00 00    	je     ca8 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xca8>
+     192:	4c 8b b4 24 b0 00 00 00 	mov    r14,QWORD PTR [rsp+0xb0]
+     19a:	4d 39 ce             	cmp    r14,r9
+     19d:	0f 82 6f 06 00 00    	jb     812 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x812>
+     1a3:	48 85 c9             	test   rcx,rcx
+     1a6:	74 1f                	je     1c7 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1c7>
+     1a8:	48 01 d0             	add    rax,rdx
+     1ab:	48 83 f9 01          	cmp    rcx,0x1
+     1af:	0f 84 dd 07 00 00    	je     992 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x992>
+     1b5:	48 89 c7             	mov    rdi,rax
+     1b8:	89 c9                	mov    ecx,ecx
+     1ba:	4c 89 ee             	mov    rsi,r13
+     1bd:	f3 a4                	rep movs BYTE PTR es:[rdi],BYTE PTR ds:[rsi]
+     1bf:	48 8b 84 24 a0 00 00 00 	mov    rax,QWORD PTR [rsp+0xa0]
+     1c7:	4c 89 8c 24 a8 00 00 00 	mov    QWORD PTR [rsp+0xa8],r9
+     1cf:	4c 8d b4 24 90 00 00 00 	lea    r14,[rsp+0x90]
+     1d7:	42 c6 04 08 00       	mov    BYTE PTR [rax+r9*1],0x0
+     1dc:	48 8b 8c 24 a0 00 00 00 	mov    rcx,QWORD PTR [rsp+0xa0]
+     1e4:	4c 89 b4 24 80 00 00 00 	mov    QWORD PTR [rsp+0x80],r14
+     1ec:	4c 8b 84 24 a8 00 00 00 	mov    r8,QWORD PTR [rsp+0xa8]
+     1f4:	4c 39 f9             	cmp    rcx,r15
+     1f7:	0f 84 c0 0a 00 00    	je     cbd <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xcbd>
+     1fd:	48 8b 84 24 b0 00 00 00 	mov    rax,QWORD PTR [rsp+0xb0]
+     205:	48 89 8c 24 80 00 00 00 	mov    QWORD PTR [rsp+0x80],rcx
+     20d:	48 89 84 24 90 00 00 00 	mov    QWORD PTR [rsp+0x90],rax
+     215:	4c 89 84 24 88 00 00 00 	mov    QWORD PTR [rsp+0x88],r8
+     21d:	48 b8 ff ff ff ff ff ff ff 7f 	movabs rax,0x7fffffffffffffff
+     227:	48 8b 54 24 48       	mov    rdx,QWORD PTR [rsp+0x48]
+     22c:	48 29 d0             	sub    rax,rdx
+     22f:	4c 39 c0             	cmp    rax,r8
+     232:	0f 82 2f 18 00 00    	jb     1a67 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a67>
+     238:	48 8b 7c 24 40       	mov    rdi,QWORD PTR [rsp+0x40]
+     23d:	4e 8d 2c 02          	lea    r13,[rdx+r8*1]
+     241:	48 39 ef             	cmp    rdi,rbp
+     244:	0f 84 a3 01 00 00    	je     3ed <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x3ed>
+     24a:	4c 8b 7c 24 50       	mov    r15,QWORD PTR [rsp+0x50]
+     24f:	4d 39 ef             	cmp    r15,r13
+     252:	0f 82 a5 01 00 00    	jb     3fd <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x3fd>
+     258:	4d 85 c0             	test   r8,r8
+     25b:	74 1d                	je     27a <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x27a>
+     25d:	48 01 d7             	add    rdi,rdx
+     260:	49 83 f8 01          	cmp    r8,0x1
+     264:	0f 84 ac 06 00 00    	je     916 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x916>
+     26a:	4c 89 c2             	mov    rdx,r8
+     26d:	48 89 ce             	mov    rsi,rcx
+     270:	e8 00 00 00 00       	call   275 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x275>	271: R_X86_64_PLT32	memcpy-0x4
+     275:	48 8b 7c 24 40       	mov    rdi,QWORD PTR [rsp+0x40]
+     27a:	4c 89 6c 24 48       	mov    QWORD PTR [rsp+0x48],r13
+     27f:	42 c6 04 2f 00       	mov    BYTE PTR [rdi+r13*1],0x0
+     284:	48 8b bc 24 80 00 00 00 	mov    rdi,QWORD PTR [rsp+0x80]
+     28c:	4c 39 f7             	cmp    rdi,r14
+     28f:	74 11                	je     2a2 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x2a2>
+     291:	48 8b 84 24 90 00 00 00 	mov    rax,QWORD PTR [rsp+0x90]
+     299:	48 8d 70 01          	lea    rsi,[rax+0x1]
+     29d:	e8 00 00 00 00       	call   2a2 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x2a2>	29e: R_X86_64_PLT32	_ZdlPvm-0x4
+     2a2:	48 83 7b 10 03       	cmp    QWORD PTR [rbx+0x10],0x3
+     2a7:	0f 87 46 02 00 00    	ja     4f3 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x4f3>
+     2ad:	48 b8 ff ff ff ff ff ff ff 7f 	movabs rax,0x7fffffffffffffff
+     2b7:	4c 8b 6c 24 48       	mov    r13,QWORD PTR [rsp+0x48]
+     2bc:	49 39 c5             	cmp    r13,rax
+     2bf:	0f 84 a2 17 00 00    	je     1a67 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a67>
+     2c5:	48 8b 44 24 40       	mov    rax,QWORD PTR [rsp+0x40]
+     2ca:	4d 8d 75 01          	lea    r14,[r13+0x1]
+     2ce:	48 39 e8             	cmp    rax,rbp
+     2d1:	0f 84 d1 08 00 00    	je     ba8 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xba8>
+     2d7:	48 8b 54 24 50       	mov    rdx,QWORD PTR [rsp+0x50]
+     2dc:	4c 39 f2             	cmp    rdx,r14
+     2df:	0f 82 bf 04 00 00    	jb     7a4 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x7a4>
+     2e5:	42 c6 04 28 5d       	mov    BYTE PTR [rax+r13*1],0x5d
+     2ea:	48 8b 44 24 40       	mov    rax,QWORD PTR [rsp+0x40]
+     2ef:	4c 89 74 24 48       	mov    QWORD PTR [rsp+0x48],r14
+     2f4:	48 8d 74 24 40       	lea    rsi,[rsp+0x40]
+     2f9:	42 c6 44 28 01 00    	mov    BYTE PTR [rax+r13*1+0x1],0x0
+     2ff:	4c 8d ac 24 00 01 00 00 	lea    r13,[rsp+0x100]
+     307:	4c 89 ef             	mov    rdi,r13
+     30a:	e8 00 00 00 00       	call   30f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x30f>	30b: R_X86_64_PLT32	_ZNSt13runtime_errorC2ERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE-0x4
+     30f:	48 8b 7c 24 40       	mov    rdi,QWORD PTR [rsp+0x40]
+     314:	48 39 ef             	cmp    rdi,rbp
+     317:	74 0e                	je     327 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x327>
+     319:	48 8b 44 24 50       	mov    rax,QWORD PTR [rsp+0x50]
+     31e:	48 8d 70 01          	lea    rsi,[rax+0x1]
+     322:	e8 00 00 00 00       	call   327 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x327>	323: R_X86_64_PLT32	_ZdlPvm-0x4
+     327:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 32e <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x32e>	32a: R_X86_64_PC32	_ZTVN5boost6system12system_errorE+0xc
+     32e:	f3 0f 6f 03          	movdqu xmm0,XMMWORD PTR [rbx]
+     332:	4c 89 e6             	mov    rsi,r12
+     335:	4c 89 ef             	mov    rdi,r13
+     338:	48 89 84 24 00 01 00 00 	mov    QWORD PTR [rsp+0x100],rax
+     340:	48 8b 43 10          	mov    rax,QWORD PTR [rbx+0x10]
+     344:	0f 29 84 24 10 01 00 00 	movaps XMMWORD PTR [rsp+0x110],xmm0
+     34c:	48 89 84 24 20 01 00 00 	mov    QWORD PTR [rsp+0x120],rax
+     354:	e8 00 00 00 00       	call   359 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x359>	355: R_X86_64_PLT32	_ZN5boost15throw_exceptionERKSt9exceptionRKNS_15source_locationE-0x4
+     359:	48 8d b4 24 00 01 00 00 	lea    rsi,[rsp+0x100]
+     361:	ba 80 00 00 00       	mov    edx,0x80
+     366:	48 8d 6c 24 50       	lea    rbp,[rsp+0x50]
+     36b:	e8 00 00 00 00       	call   370 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x370>	36c: R_X86_64_PLT32	strerror_r-0x4
+     370:	48 89 6c 24 40       	mov    QWORD PTR [rsp+0x40],rbp
+     375:	49 89 c6             	mov    r14,rax
+     378:	48 85 c0             	test   rax,rax
+     37b:	0f 84 f2 16 00 00    	je     1a73 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a73>
+     381:	48 89 c7             	mov    rdi,rax
+     384:	e8 00 00 00 00       	call   389 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x389>	385: R_X86_64_PLT32	strlen-0x4
+     389:	49 89 c5             	mov    r13,rax
+     38c:	48 83 f8 0f          	cmp    rax,0xf
+     390:	0f 87 25 06 00 00    	ja     9bb <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9bb>
+     396:	48 83 f8 01          	cmp    rax,0x1
+     39a:	0f 85 87 0a 00 00    	jne    e27 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xe27>
+     3a0:	41 0f b6 06          	movzx  eax,BYTE PTR [r14]
+     3a4:	88 44 24 50          	mov    BYTE PTR [rsp+0x50],al
+     3a8:	48 8b 44 24 40       	mov    rax,QWORD PTR [rsp+0x40]
+     3ad:	4c 89 6c 24 48       	mov    QWORD PTR [rsp+0x48],r13
+     3b2:	42 c6 04 28 00       	mov    BYTE PTR [rax+r13*1],0x0
+     3b7:	e9 88 fc ff ff       	jmp    44 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x44>
+     3bc:	48 8b 77 08          	mov    rsi,QWORD PTR [rdi+0x8]
+     3c0:	48 8d 0d 00 00 00 00 	lea    rcx,[rip+0x0]        # 3c7 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x3c7>	3c3: R_X86_64_PC32	_ZNK5boost6system6detail12std_category7messageB5cxx11Ei-0x4
+     3c7:	8b 17                	mov    edx,DWORD PTR [rdi]
+     3c9:	48 8b 06             	mov    rax,QWORD PTR [rsi]
+     3cc:	48 8b 40 20          	mov    rax,QWORD PTR [rax+0x20]
+     3d0:	48 39 c8             	cmp    rax,rcx
+     3d3:	0f 85 5f 0a 00 00    	jne    e38 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xe38>
+     3d9:	48 8b 76 08          	mov    rsi,QWORD PTR [rsi+0x8]
+     3dd:	48 8d 7c 24 40       	lea    rdi,[rsp+0x40]
+     3e2:	48 8b 06             	mov    rax,QWORD PTR [rsi]
+     3e5:	ff 50 20             	call   QWORD PTR [rax+0x20]
+     3e8:	e9 57 fc ff ff       	jmp    44 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x44>
+     3ed:	41 bf 0f 00 00 00    	mov    r15d,0xf
+     3f3:	49 83 fd 0f          	cmp    r13,0xf
+     3f7:	0f 86 5b fe ff ff    	jbe    258 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x258>
+     3fd:	4d 85 ed             	test   r13,r13
+     400:	0f 88 79 16 00 00    	js     1a7f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a7f>
+     406:	4d 01 ff             	add    r15,r15
+     409:	4d 39 fd             	cmp    r13,r15
+     40c:	0f 82 97 05 00 00    	jb     9a9 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9a9>
+     412:	4c 89 ef             	mov    rdi,r13
+     415:	48 83 c7 01          	add    rdi,0x1
+     419:	0f 88 97 05 00 00    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+     41f:	4d 89 ef             	mov    r15,r13
+     422:	48 89 4c 24 10       	mov    QWORD PTR [rsp+0x10],rcx
+     427:	4c 89 44 24 08       	mov    QWORD PTR [rsp+0x8],r8
+     42c:	48 89 14 24          	mov    QWORD PTR [rsp],rdx
+     430:	e8 00 00 00 00       	call   435 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x435>	431: R_X86_64_PLT32	_Znwm-0x4
+     435:	48 8b 14 24          	mov    rdx,QWORD PTR [rsp]
+     439:	4c 8b 54 24 40       	mov    r10,QWORD PTR [rsp+0x40]
+     43e:	4c 8b 44 24 08       	mov    r8,QWORD PTR [rsp+0x8]
+     443:	48 8b 4c 24 10       	mov    rcx,QWORD PTR [rsp+0x10]
+     448:	49 89 c1             	mov    r9,rax
+     44b:	48 85 d2             	test   rdx,rdx
+     44e:	74 3e                	je     48e <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x48e>
+     450:	48 83 fa 01          	cmp    rdx,0x1
+     454:	0f 84 99 0c 00 00    	je     10f3 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x10f3>
+     45a:	4c 89 d6             	mov    rsi,r10
+     45d:	48 89 c7             	mov    rdi,rax
+     460:	48 89 4c 24 18       	mov    QWORD PTR [rsp+0x18],rcx
+     465:	4c 89 44 24 10       	mov    QWORD PTR [rsp+0x10],r8
+     46a:	48 89 54 24 08       	mov    QWORD PTR [rsp+0x8],rdx
+     46f:	4c 89 14 24          	mov    QWORD PTR [rsp],r10
+     473:	e8 00 00 00 00       	call   478 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x478>	474: R_X86_64_PLT32	memcpy-0x4
+     478:	48 8b 4c 24 18       	mov    rcx,QWORD PTR [rsp+0x18]
+     47d:	4c 8b 44 24 10       	mov    r8,QWORD PTR [rsp+0x10]
+     482:	48 8b 54 24 08       	mov    rdx,QWORD PTR [rsp+0x8]
+     487:	4c 8b 14 24          	mov    r10,QWORD PTR [rsp]
+     48b:	49 89 c1             	mov    r9,rax
+     48e:	48 85 c9             	test   rcx,rcx
+     491:	74 30                	je     4c3 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x4c3>
+     493:	4d 85 c0             	test   r8,r8
+     496:	74 2b                	je     4c3 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x4c3>
+     498:	49 8d 3c 11          	lea    rdi,[r9+rdx*1]
+     49c:	49 83 f8 01          	cmp    r8,0x1
+     4a0:	0f 84 59 0c 00 00    	je     10ff <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x10ff>
+     4a6:	4c 89 c2             	mov    rdx,r8
+     4a9:	48 89 ce             	mov    rsi,rcx
+     4ac:	4c 89 54 24 08       	mov    QWORD PTR [rsp+0x8],r10
+     4b1:	4c 89 0c 24          	mov    QWORD PTR [rsp],r9
+     4b5:	e8 00 00 00 00       	call   4ba <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x4ba>	4b6: R_X86_64_PLT32	memcpy-0x4
+     4ba:	4c 8b 54 24 08       	mov    r10,QWORD PTR [rsp+0x8]
+     4bf:	4c 8b 0c 24          	mov    r9,QWORD PTR [rsp]
+     4c3:	49 39 ea             	cmp    r10,rbp
+     4c6:	74 19                	je     4e1 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x4e1>
+     4c8:	48 8b 44 24 50       	mov    rax,QWORD PTR [rsp+0x50]
+     4cd:	4c 89 d7             	mov    rdi,r10
+     4d0:	4c 89 0c 24          	mov    QWORD PTR [rsp],r9
+     4d4:	48 8d 70 01          	lea    rsi,[rax+0x1]
+     4d8:	e8 00 00 00 00       	call   4dd <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x4dd>	4d9: R_X86_64_PLT32	_ZdlPvm-0x4
+     4dd:	4c 8b 0c 24          	mov    r9,QWORD PTR [rsp]
+     4e1:	4c 89 4c 24 40       	mov    QWORD PTR [rsp+0x40],r9
+     4e6:	4c 89 cf             	mov    rdi,r9
+     4e9:	4c 89 7c 24 50       	mov    QWORD PTR [rsp+0x50],r15
+     4ee:	e9 87 fd ff ff       	jmp    27a <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x27a>
+     4f3:	48 b8 ff ff ff ff ff ff ff 7f 	movabs rax,0x7fffffffffffffff
+     4fd:	4c 8b 6c 24 48       	mov    r13,QWORD PTR [rsp+0x48]
+     502:	4c 29 e8             	sub    rax,r13
+     505:	48 83 f8 03          	cmp    rax,0x3
+     509:	0f 86 58 15 00 00    	jbe    1a67 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a67>
+     50f:	48 8b 54 24 40       	mov    rdx,QWORD PTR [rsp+0x40]
+     514:	4d 8d 75 04          	lea    r14,[r13+0x4]
+     518:	48 39 ea             	cmp    rdx,rbp
+     51b:	0f 84 bb 0a 00 00    	je     fdc <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xfdc>
+     521:	48 8b 44 24 50       	mov    rax,QWORD PTR [rsp+0x50]
+     526:	4c 39 f0             	cmp    rax,r14
+     529:	0f 82 f6 03 00 00    	jb     925 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x925>
+     52f:	42 c7 04 2a 20 61 74 20 	mov    DWORD PTR [rdx+r13*1],0x20746120
+     537:	48 8b 44 24 40       	mov    rax,QWORD PTR [rsp+0x40]
+     53c:	4c 89 74 24 48       	mov    QWORD PTR [rsp+0x48],r14
+     541:	42 c6 44 28 04 00    	mov    BYTE PTR [rax+r13*1+0x4],0x0
+     547:	4c 8b 6b 10          	mov    r13,QWORD PTR [rbx+0x10]
+     54b:	49 83 fd 03          	cmp    r13,0x3
+     54f:	0f 86 6c 06 00 00    	jbe    bc1 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xbc1>
+     555:	49 83 e5 fe          	and    r13,0xfffffffffffffffe
+     559:	45 8b 7d 10          	mov    r15d,DWORD PTR [r13+0x10]
+     55d:	4d 85 ff             	test   r15,r15
+     560:	0f 84 5b 06 00 00    	je     bc1 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xbc1>
+     566:	49 8b 75 00          	mov    rsi,QWORD PTR [r13+0x0]
+     56a:	4c 8d b4 24 f0 00 00 00 	lea    r14,[rsp+0xf0]
+     572:	4c 89 b4 24 e0 00 00 00 	mov    QWORD PTR [rsp+0xe0],r14
+     57a:	48 85 f6             	test   rsi,rsi
+     57d:	0f 84 f0 14 00 00    	je     1a73 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a73>
+     583:	48 89 f7             	mov    rdi,rsi
+     586:	48 89 34 24          	mov    QWORD PTR [rsp],rsi
+     58a:	e8 00 00 00 00       	call   58f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x58f>	58b: R_X86_64_PLT32	strlen-0x4
+     58f:	48 8b 34 24          	mov    rsi,QWORD PTR [rsp]
+     593:	48 83 f8 0f          	cmp    rax,0xf
+     597:	48 89 c2             	mov    rdx,rax
+     59a:	0f 87 13 0b 00 00    	ja     10b3 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x10b3>
+     5a0:	48 83 f8 01          	cmp    rax,0x1
+     5a4:	0f 84 47 0a 00 00    	je     ff1 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xff1>
+     5aa:	48 85 c0             	test   rax,rax
+     5ad:	0f 85 ac 14 00 00    	jne    1a5f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a5f>
+     5b3:	48 8b 84 24 e0 00 00 00 	mov    rax,QWORD PTR [rsp+0xe0]
+     5bb:	48 89 94 24 e8 00 00 00 	mov    QWORD PTR [rsp+0xe8],rdx
+     5c3:	4c 89 f9             	mov    rcx,r15
+     5c6:	4c 8d 3d 00 00 00 00 	lea    r15,[rip+0x0]        # 5cd <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x5cd>	5c9: R_X86_64_PC32	.LC27-0x4
+     5cd:	be 10 00 00 00       	mov    esi,0x10
+     5d2:	c6 04 10 00          	mov    BYTE PTR [rax+rdx*1],0x0
+     5d6:	48 8d 44 24 30       	lea    rax,[rsp+0x30]
+     5db:	4c 89 fa             	mov    rdx,r15
+     5de:	48 89 c7             	mov    rdi,rax
+     5e1:	48 89 04 24          	mov    QWORD PTR [rsp],rax
+     5e5:	31 c0                	xor    eax,eax
+     5e7:	e8 00 00 00 00       	call   5ec <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x5ec>	5e8: R_X86_64_PLT32	snprintf-0x4
+     5ec:	48 8b 3c 24          	mov    rdi,QWORD PTR [rsp]
+     5f0:	e8 00 00 00 00       	call   5f5 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x5f5>	5f1: R_X86_64_PLT32	strlen-0x4
+     5f5:	48 8b 94 24 e8 00 00 00 	mov    rdx,QWORD PTR [rsp+0xe8]
+     5fd:	48 89 c1             	mov    rcx,rax
+     600:	48 b8 ff ff ff ff ff ff ff 7f 	movabs rax,0x7fffffffffffffff
+     60a:	48 29 d0             	sub    rax,rdx
+     60d:	48 39 c8             	cmp    rax,rcx
+     610:	0f 82 51 14 00 00    	jb     1a67 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a67>
+     616:	4c 8b 84 24 e0 00 00 00 	mov    r8,QWORD PTR [rsp+0xe0]
+     61e:	4c 8d 0c 11          	lea    r9,[rcx+rdx*1]
+     622:	4d 39 f0             	cmp    r8,r14
+     625:	0f 84 9c 0e 00 00    	je     14c7 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x14c7>
+     62b:	48 8b 84 24 f0 00 00 00 	mov    rax,QWORD PTR [rsp+0xf0]
+     633:	4c 39 c8             	cmp    rax,r9
+     636:	0f 82 cd 0a 00 00    	jb     1109 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1109>
+     63c:	48 85 c9             	test   rcx,rcx
+     63f:	74 20                	je     661 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x661>
+     641:	49 01 d0             	add    r8,rdx
+     644:	48 83 f9 01          	cmp    rcx,0x1
+     648:	0f 84 f9 0e 00 00    	je     1547 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1547>
+     64e:	4c 89 c7             	mov    rdi,r8
+     651:	48 8b 34 24          	mov    rsi,QWORD PTR [rsp]
+     655:	89 c9                	mov    ecx,ecx
+     657:	f3 a4                	rep movs BYTE PTR es:[rdi],BYTE PTR ds:[rsi]
+     659:	4c 8b 84 24 e0 00 00 00 	mov    r8,QWORD PTR [rsp+0xe0]
+     661:	4c 89 8c 24 e8 00 00 00 	mov    QWORD PTR [rsp+0xe8],r9
+     669:	43 c6 04 08 00       	mov    BYTE PTR [r8+r9*1],0x0
+     66e:	41 8b 4d 14          	mov    ecx,DWORD PTR [r13+0x14]
+     672:	48 85 c9             	test   rcx,rcx
+     675:	0f 85 4b 0b 00 00    	jne    11c6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x11c6>
+     67b:	49 8b 4d 08          	mov    rcx,QWORD PTR [r13+0x8]
+     67f:	4c 8b ac 24 e8 00 00 00 	mov    r13,QWORD PTR [rsp+0xe8]
+     687:	80 39 00             	cmp    BYTE PTR [rcx],0x0
+     68a:	4c 89 e8             	mov    rax,r13
+     68d:	0f 85 cf 0b 00 00    	jne    1262 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1262>
+     693:	48 8b 8c 24 e0 00 00 00 	mov    rcx,QWORD PTR [rsp+0xe0]
+     69b:	4c 8d 44 24 70       	lea    r8,[rsp+0x70]
+     6a0:	4c 89 44 24 60       	mov    QWORD PTR [rsp+0x60],r8
+     6a5:	4c 39 f1             	cmp    rcx,r14
+     6a8:	0f 84 2b 0e 00 00    	je     14d9 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x14d9>
+     6ae:	48 8b 84 24 f0 00 00 00 	mov    rax,QWORD PTR [rsp+0xf0]
+     6b6:	48 89 4c 24 60       	mov    QWORD PTR [rsp+0x60],rcx
+     6bb:	48 89 44 24 70       	mov    QWORD PTR [rsp+0x70],rax
+     6c0:	4c 89 6c 24 68       	mov    QWORD PTR [rsp+0x68],r13
+     6c5:	4d 89 ee             	mov    r14,r13
+     6c8:	e9 4b 05 00 00       	jmp    c18 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xc18>
+     6cd:	4d 85 f6             	test   r14,r14
+     6d0:	0f 88 a9 13 00 00    	js     1a7f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a7f>
+     6d6:	4c 8d 3c 12          	lea    r15,[rdx+rdx*1]
+     6da:	4d 39 fe             	cmp    r14,r15
+     6dd:	0f 82 0d 03 00 00    	jb     9f0 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9f0>
+     6e3:	4c 89 ef             	mov    rdi,r13
+     6e6:	48 83 c7 03          	add    rdi,0x3
+     6ea:	0f 88 c6 02 00 00    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+     6f0:	4d 89 f7             	mov    r15,r14
+     6f3:	e8 00 00 00 00       	call   6f8 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x6f8>	6f4: R_X86_64_PLT32	_Znwm-0x4
+     6f8:	4c 8b 44 24 40       	mov    r8,QWORD PTR [rsp+0x40]
+     6fd:	48 89 c1             	mov    rcx,rax
+     700:	4d 85 ed             	test   r13,r13
+     703:	0f 85 bd 01 00 00    	jne    8c6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x8c6>
+     709:	66 42 c7 04 29 20 5b 	mov    WORD PTR [rcx+r13*1],0x5b20
+     710:	49 39 e8             	cmp    r8,rbp
+     713:	74 19                	je     72e <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x72e>
+     715:	48 8b 44 24 50       	mov    rax,QWORD PTR [rsp+0x50]
+     71a:	4c 89 c7             	mov    rdi,r8
+     71d:	48 89 0c 24          	mov    QWORD PTR [rsp],rcx
+     721:	48 8d 70 01          	lea    rsi,[rax+0x1]
+     725:	e8 00 00 00 00       	call   72a <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x72a>	726: R_X86_64_PLT32	_ZdlPvm-0x4
+     72a:	48 8b 0c 24          	mov    rcx,QWORD PTR [rsp]
+     72e:	48 89 4c 24 40       	mov    QWORD PTR [rsp+0x40],rcx
+     733:	4c 89 7c 24 50       	mov    QWORD PTR [rsp+0x50],r15
+     738:	e9 4f f9 ff ff       	jmp    8c <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x8c>
+     73d:	4c 8d bc 24 b0 00 00 00 	lea    r15,[rsp+0xb0]
+     745:	41 bd 06 00 00 00    	mov    r13d,0x6
+     74b:	4c 8d 35 00 00 00 00 	lea    r14,[rip+0x0]        # 752 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x752>	74e: R_X86_64_PC32	.LC1-0x4
+     752:	4c 89 bc 24 a0 00 00 00 	mov    QWORD PTR [rsp+0xa0],r15
+     75a:	4c 89 ff             	mov    rdi,r15
+     75d:	e9 a7 f9 ff ff       	jmp    109 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x109>
+     762:	48 83 f8 01          	cmp    rax,0x1
+     766:	75 10                	jne    778 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x778>
+     768:	41 0f b6 06          	movzx  eax,BYTE PTR [r14]
+     76c:	88 84 24 b0 00 00 00 	mov    BYTE PTR [rsp+0xb0],al
+     773:	e9 9c f9 ff ff       	jmp    114 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x114>
+     778:	48 85 c0             	test   rax,rax
+     77b:	0f 84 93 f9 ff ff    	je     114 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x114>
+     781:	4c 89 ff             	mov    rdi,r15
+     784:	e9 80 f9 ff ff       	jmp    109 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x109>
+     789:	48 8b 43 08          	mov    rax,QWORD PTR [rbx+0x8]
+     78d:	b9 f7 ff 1f 00       	mov    ecx,0x1ffff7
+     792:	31 d2                	xor    edx,edx
+     794:	48 f7 f1             	div    rcx
+     797:	69 ca e8 03 00 00    	imul   ecx,edx,0x3e8
+     79d:	03 0b                	add    ecx,DWORD PTR [rbx]
+     79f:	e9 92 f9 ff ff       	jmp    136 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x136>
+     7a4:	4d 85 f6             	test   r14,r14
+     7a7:	0f 88 d2 12 00 00    	js     1a7f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a7f>
+     7ad:	4c 8d 3c 12          	lea    r15,[rdx+rdx*1]
+     7b1:	4d 39 fe             	cmp    r14,r15
+     7b4:	0f 82 bc 08 00 00    	jb     1076 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1076>
+     7ba:	4c 89 ef             	mov    rdi,r13
+     7bd:	48 83 c7 02          	add    rdi,0x2
+     7c1:	0f 88 ef 01 00 00    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+     7c7:	4d 89 f7             	mov    r15,r14
+     7ca:	e8 00 00 00 00       	call   7cf <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x7cf>	7cb: R_X86_64_PLT32	_Znwm-0x4
+     7cf:	4c 8b 44 24 40       	mov    r8,QWORD PTR [rsp+0x40]
+     7d4:	48 89 c1             	mov    rcx,rax
+     7d7:	4d 85 ed             	test   r13,r13
+     7da:	0f 85 0e 01 00 00    	jne    8ee <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x8ee>
+     7e0:	42 c6 04 29 5d       	mov    BYTE PTR [rcx+r13*1],0x5d
+     7e5:	49 39 e8             	cmp    r8,rbp
+     7e8:	74 19                	je     803 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x803>
+     7ea:	48 8b 44 24 50       	mov    rax,QWORD PTR [rsp+0x50]
+     7ef:	4c 89 c7             	mov    rdi,r8
+     7f2:	48 89 0c 24          	mov    QWORD PTR [rsp],rcx
+     7f6:	48 8d 70 01          	lea    rsi,[rax+0x1]
+     7fa:	e8 00 00 00 00       	call   7ff <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x7ff>	7fb: R_X86_64_PLT32	_ZdlPvm-0x4
+     7ff:	48 8b 0c 24          	mov    rcx,QWORD PTR [rsp]
+     803:	48 89 4c 24 40       	mov    QWORD PTR [rsp+0x40],rcx
+     808:	4c 89 7c 24 50       	mov    QWORD PTR [rsp+0x50],r15
+     80d:	e9 d8 fa ff ff       	jmp    2ea <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x2ea>
+     812:	4d 85 c9             	test   r9,r9
+     815:	0f 88 64 12 00 00    	js     1a7f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a7f>
+     81b:	4d 01 f6             	add    r14,r14
+     81e:	4d 39 f1             	cmp    r9,r14
+     821:	0f 82 ba 01 00 00    	jb     9e1 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9e1>
+     827:	4c 89 cf             	mov    rdi,r9
+     82a:	48 83 c7 01          	add    rdi,0x1
+     82e:	0f 88 82 01 00 00    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+     834:	4d 89 ce             	mov    r14,r9
+     837:	48 89 4c 24 10       	mov    QWORD PTR [rsp+0x10],rcx
+     83c:	4c 89 4c 24 08       	mov    QWORD PTR [rsp+0x8],r9
+     841:	48 89 14 24          	mov    QWORD PTR [rsp],rdx
+     845:	e8 00 00 00 00       	call   84a <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x84a>	846: R_X86_64_PLT32	_Znwm-0x4
+     84a:	48 8b 14 24          	mov    rdx,QWORD PTR [rsp]
+     84e:	4c 8b 4c 24 08       	mov    r9,QWORD PTR [rsp+0x8]
+     853:	4c 8b 94 24 a0 00 00 00 	mov    r10,QWORD PTR [rsp+0xa0]
+     85b:	48 8b 4c 24 10       	mov    rcx,QWORD PTR [rsp+0x10]
+     860:	49 89 c0             	mov    r8,rax
+     863:	48 85 d2             	test   rdx,rdx
+     866:	0f 85 65 04 00 00    	jne    cd1 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xcd1>
+     86c:	4c 01 c2             	add    rdx,r8
+     86f:	48 83 f9 01          	cmp    rcx,0x1
+     873:	0f 84 7d 0b 00 00    	je     13f6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x13f6>
+     879:	89 c9                	mov    ecx,ecx
+     87b:	48 89 d7             	mov    rdi,rdx
+     87e:	4c 89 ee             	mov    rsi,r13
+     881:	f3 a4                	rep movs BYTE PTR es:[rdi],BYTE PTR ds:[rsi]
+     883:	4d 39 fa             	cmp    r10,r15
+     886:	74 26                	je     8ae <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x8ae>
+     888:	48 8b 84 24 b0 00 00 00 	mov    rax,QWORD PTR [rsp+0xb0]
+     890:	4c 89 d7             	mov    rdi,r10
+     893:	4c 89 44 24 08       	mov    QWORD PTR [rsp+0x8],r8
+     898:	4c 89 0c 24          	mov    QWORD PTR [rsp],r9
+     89c:	48 8d 70 01          	lea    rsi,[rax+0x1]
+     8a0:	e8 00 00 00 00       	call   8a5 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x8a5>	8a1: R_X86_64_PLT32	_ZdlPvm-0x4
+     8a5:	4c 8b 44 24 08       	mov    r8,QWORD PTR [rsp+0x8]
+     8aa:	4c 8b 0c 24          	mov    r9,QWORD PTR [rsp]
+     8ae:	4c 89 84 24 a0 00 00 00 	mov    QWORD PTR [rsp+0xa0],r8
+     8b6:	4c 89 c0             	mov    rax,r8
+     8b9:	4c 89 b4 24 b0 00 00 00 	mov    QWORD PTR [rsp+0xb0],r14
+     8c1:	e9 01 f9 ff ff       	jmp    1c7 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1c7>
+     8c6:	49 83 fd 01          	cmp    r13,0x1
+     8ca:	0f 84 16 07 00 00    	je     fe6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xfe6>
+     8d0:	4c 89 c6             	mov    rsi,r8
+     8d3:	4c 89 ea             	mov    rdx,r13
+     8d6:	48 89 c7             	mov    rdi,rax
+     8d9:	4c 89 04 24          	mov    QWORD PTR [rsp],r8
+     8dd:	e8 00 00 00 00       	call   8e2 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x8e2>	8de: R_X86_64_PLT32	memcpy-0x4
+     8e2:	4c 8b 04 24          	mov    r8,QWORD PTR [rsp]
+     8e6:	48 89 c1             	mov    rcx,rax
+     8e9:	e9 1b fe ff ff       	jmp    709 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x709>
+     8ee:	49 83 fd 01          	cmp    r13,0x1
+     8f2:	0f 84 dd 0a 00 00    	je     13d5 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x13d5>
+     8f8:	4c 89 c6             	mov    rsi,r8
+     8fb:	4c 89 ea             	mov    rdx,r13
+     8fe:	48 89 c7             	mov    rdi,rax
+     901:	4c 89 04 24          	mov    QWORD PTR [rsp],r8
+     905:	e8 00 00 00 00       	call   90a <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x90a>	906: R_X86_64_PLT32	memcpy-0x4
+     90a:	4c 8b 04 24          	mov    r8,QWORD PTR [rsp]
+     90e:	48 89 c1             	mov    rcx,rax
+     911:	e9 ca fe ff ff       	jmp    7e0 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x7e0>
+     916:	0f b6 01             	movzx  eax,BYTE PTR [rcx]
+     919:	88 07                	mov    BYTE PTR [rdi],al
+     91b:	48 8b 7c 24 40       	mov    rdi,QWORD PTR [rsp+0x40]
+     920:	e9 55 f9 ff ff       	jmp    27a <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x27a>
+     925:	4d 85 f6             	test   r14,r14
+     928:	0f 88 51 11 00 00    	js     1a7f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a7f>
+     92e:	48 01 c0             	add    rax,rax
+     931:	48 89 04 24          	mov    QWORD PTR [rsp],rax
+     935:	49 39 c6             	cmp    r14,rax
+     938:	0f 82 e9 06 00 00    	jb     1027 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1027>
+     93e:	4c 89 ef             	mov    rdi,r13
+     941:	48 83 c7 05          	add    rdi,0x5
+     945:	78 6f                	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+     947:	4c 89 34 24          	mov    QWORD PTR [rsp],r14
+     94b:	e8 00 00 00 00       	call   950 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x950>	94c: R_X86_64_PLT32	_Znwm-0x4
+     950:	48 8b 4c 24 40       	mov    rcx,QWORD PTR [rsp+0x40]
+     955:	49 89 c7             	mov    r15,rax
+     958:	4d 85 ed             	test   r13,r13
+     95b:	0f 85 9f 06 00 00    	jne    1000 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1000>
+     961:	43 c7 04 2f 20 61 74 20 	mov    DWORD PTR [r15+r13*1],0x20746120
+     969:	48 39 e9             	cmp    rcx,rbp
+     96c:	74 11                	je     97f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x97f>
+     96e:	48 8b 44 24 50       	mov    rax,QWORD PTR [rsp+0x50]
+     973:	48 89 cf             	mov    rdi,rcx
+     976:	48 8d 70 01          	lea    rsi,[rax+0x1]
+     97a:	e8 00 00 00 00       	call   97f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x97f>	97b: R_X86_64_PLT32	_ZdlPvm-0x4
+     97f:	48 8b 04 24          	mov    rax,QWORD PTR [rsp]
+     983:	4c 89 7c 24 40       	mov    QWORD PTR [rsp+0x40],r15
+     988:	48 89 44 24 50       	mov    QWORD PTR [rsp+0x50],rax
+     98d:	e9 a5 fb ff ff       	jmp    537 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x537>
+     992:	0f b6 94 24 00 01 00 00 	movzx  edx,BYTE PTR [rsp+0x100]
+     99a:	88 10                	mov    BYTE PTR [rax],dl
+     99c:	48 8b 84 24 a0 00 00 00 	mov    rax,QWORD PTR [rsp+0xa0]
+     9a4:	e9 1e f8 ff ff       	jmp    1c7 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1c7>
+     9a9:	49 8d 7f 01          	lea    rdi,[r15+0x1]
+     9ad:	4d 85 ff             	test   r15,r15
+     9b0:	0f 89 6c fa ff ff    	jns    422 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x422>
+     9b6:	e8 00 00 00 00       	call   9bb <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9bb>	9b7: R_X86_64_PLT32	_ZSt17__throw_bad_allocv-0x4
+     9bb:	48 8d 78 01          	lea    rdi,[rax+0x1]
+     9bf:	e8 00 00 00 00       	call   9c4 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9c4>	9c0: R_X86_64_PLT32	_Znwm-0x4
+     9c4:	4c 89 6c 24 50       	mov    QWORD PTR [rsp+0x50],r13
+     9c9:	48 89 44 24 40       	mov    QWORD PTR [rsp+0x40],rax
+     9ce:	48 89 c7             	mov    rdi,rax
+     9d1:	4c 89 ea             	mov    rdx,r13
+     9d4:	4c 89 f6             	mov    rsi,r14
+     9d7:	e8 00 00 00 00       	call   9dc <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9dc>	9d8: R_X86_64_PLT32	memcpy-0x4
+     9dc:	e9 c7 f9 ff ff       	jmp    3a8 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x3a8>
+     9e1:	49 8d 7e 01          	lea    rdi,[r14+0x1]
+     9e5:	4d 85 f6             	test   r14,r14
+     9e8:	0f 89 49 fe ff ff    	jns    837 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x837>
+     9ee:	eb c6                	jmp    9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+     9f0:	4d 85 ff             	test   r15,r15
+     9f3:	0f 89 a6 01 00 00    	jns    b9f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xb9f>
+     9f9:	eb bb                	jmp    9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+     9fb:	48 8b 7b 08          	mov    rdi,QWORD PTR [rbx+0x8]
+     9ff:	c6 84 24 94 00 00 00 00 	mov    BYTE PTR [rsp+0x94],0x0
+     a07:	4c 8d b4 24 90 00 00 00 	lea    r14,[rsp+0x90]
+     a0f:	48 8d 15 00 00 00 00 	lea    rdx,[rip+0x0]        # a16 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xa16>	a12: R_X86_64_PC32	_ZNK5boost6system6detail12std_category4nameEv-0x4
+     a16:	c7 84 24 90 00 00 00 73 74 64 3a 	mov    DWORD PTR [rsp+0x90],0x3a647473
+     a21:	48 8b 07             	mov    rax,QWORD PTR [rdi]
+     a24:	4c 89 b4 24 80 00 00 00 	mov    QWORD PTR [rsp+0x80],r14
+     a2c:	48 c7 84 24 88 00 00 00 04 00 00 00 	mov    QWORD PTR [rsp+0x88],0x4
+     a38:	48 8b 40 10          	mov    rax,QWORD PTR [rax+0x10]
+     a3c:	48 39 d0             	cmp    rax,rdx
+     a3f:	0f 85 9b 09 00 00    	jne    13e0 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x13e0>
+     a45:	48 8b 7f 08          	mov    rdi,QWORD PTR [rdi+0x8]
+     a49:	48 8b 07             	mov    rax,QWORD PTR [rdi]
+     a4c:	ff 10                	call   QWORD PTR [rax]
+     a4e:	49 89 c5             	mov    r13,rax
+     a51:	4c 89 ef             	mov    rdi,r13
+     a54:	e8 00 00 00 00       	call   a59 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xa59>	a55: R_X86_64_PLT32	strlen-0x4
+     a59:	48 8b 94 24 88 00 00 00 	mov    rdx,QWORD PTR [rsp+0x88]
+     a61:	49 89 c0             	mov    r8,rax
+     a64:	48 b8 ff ff ff ff ff ff ff 7f 	movabs rax,0x7fffffffffffffff
+     a6e:	48 29 d0             	sub    rax,rdx
+     a71:	4c 39 c0             	cmp    rax,r8
+     a74:	0f 82 ed 0f 00 00    	jb     1a67 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a67>
+     a7a:	48 8b bc 24 80 00 00 00 	mov    rdi,QWORD PTR [rsp+0x80]
+     a82:	4d 8d 0c 10          	lea    r9,[r8+rdx*1]
+     a86:	4c 39 f7             	cmp    rdi,r14
+     a89:	0f 84 76 09 00 00    	je     1405 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1405>
+     a8f:	4c 8b bc 24 90 00 00 00 	mov    r15,QWORD PTR [rsp+0x90]
+     a97:	4d 39 cf             	cmp    r15,r9
+     a9a:	0f 82 a4 03 00 00    	jb     e44 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xe44>
+     aa0:	4d 85 c0             	test   r8,r8
+     aa3:	74 28                	je     acd <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xacd>
+     aa5:	48 01 d7             	add    rdi,rdx
+     aa8:	49 83 f8 01          	cmp    r8,0x1
+     aac:	0f 84 87 05 00 00    	je     1039 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1039>
+     ab2:	4c 89 c2             	mov    rdx,r8
+     ab5:	4c 89 ee             	mov    rsi,r13
+     ab8:	4c 89 0c 24          	mov    QWORD PTR [rsp],r9
+     abc:	e8 00 00 00 00       	call   ac1 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xac1>	abd: R_X86_64_PLT32	memcpy-0x4
+     ac1:	48 8b bc 24 80 00 00 00 	mov    rdi,QWORD PTR [rsp+0x80]
+     ac9:	4c 8b 0c 24          	mov    r9,QWORD PTR [rsp]
+     acd:	4c 89 8c 24 88 00 00 00 	mov    QWORD PTR [rsp+0x88],r9
+     ad5:	4c 8d ac 24 c0 00 00 00 	lea    r13,[rsp+0xc0]
+     add:	48 8d 15 00 00 00 00 	lea    rdx,[rip+0x0]        # ae4 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xae4>	ae0: R_X86_64_PC32	.LC26-0x4
+     ae4:	31 c0                	xor    eax,eax
+     ae6:	42 c6 04 0f 00       	mov    BYTE PTR [rdi+r9*1],0x0
+     aeb:	8b 0b                	mov    ecx,DWORD PTR [rbx]
+     aed:	be 20 00 00 00       	mov    esi,0x20
+     af2:	4c 89 ef             	mov    rdi,r13
+     af5:	e8 00 00 00 00       	call   afa <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xafa>	af6: R_X86_64_PLT32	snprintf-0x4
+     afa:	4c 89 ef             	mov    rdi,r13
+     afd:	e8 00 00 00 00       	call   b02 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xb02>	afe: R_X86_64_PLT32	strlen-0x4
+     b02:	48 8b 94 24 88 00 00 00 	mov    rdx,QWORD PTR [rsp+0x88]
+     b0a:	48 89 c1             	mov    rcx,rax
+     b0d:	48 b8 ff ff ff ff ff ff ff 7f 	movabs rax,0x7fffffffffffffff
+     b17:	48 29 d0             	sub    rax,rdx
+     b1a:	48 39 c8             	cmp    rax,rcx
+     b1d:	0f 82 44 0f 00 00    	jb     1a67 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a67>
+     b23:	48 8b bc 24 80 00 00 00 	mov    rdi,QWORD PTR [rsp+0x80]
+     b2b:	4c 8d 0c 11          	lea    r9,[rcx+rdx*1]
+     b2f:	4c 39 f7             	cmp    rdi,r14
+     b32:	0f 84 d8 08 00 00    	je     1410 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1410>
+     b38:	4c 8b bc 24 90 00 00 00 	mov    r15,QWORD PTR [rsp+0x90]
+     b40:	4d 39 cf             	cmp    r15,r9
+     b43:	0f 82 df 03 00 00    	jb     f28 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xf28>
+     b49:	48 85 c9             	test   rcx,rcx
+     b4c:	74 1f                	je     b6d <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xb6d>
+     b4e:	48 01 fa             	add    rdx,rdi
+     b51:	48 83 f9 01          	cmp    rcx,0x1
+     b55:	0f 84 04 05 00 00    	je     105f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x105f>
+     b5b:	89 c9                	mov    ecx,ecx
+     b5d:	48 89 d7             	mov    rdi,rdx
+     b60:	4c 89 ee             	mov    rsi,r13
+     b63:	f3 a4                	rep movs BYTE PTR es:[rdi],BYTE PTR ds:[rsi]
+     b65:	48 8b bc 24 80 00 00 00 	mov    rdi,QWORD PTR [rsp+0x80]
+     b6d:	4c 89 8c 24 88 00 00 00 	mov    QWORD PTR [rsp+0x88],r9
+     b75:	42 c6 04 0f 00       	mov    BYTE PTR [rdi+r9*1],0x0
+     b7a:	4c 8b 84 24 88 00 00 00 	mov    r8,QWORD PTR [rsp+0x88]
+     b82:	48 8b 8c 24 80 00 00 00 	mov    rcx,QWORD PTR [rsp+0x80]
+     b8a:	e9 8e f6 ff ff       	jmp    21d <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x21d>
+     b8f:	41 bf 1e 00 00 00    	mov    r15d,0x1e
+     b95:	49 83 fe 0f          	cmp    r14,0xf
+     b99:	0f 86 e6 f4 ff ff    	jbe    85 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x85>
+     b9f:	49 8d 7f 01          	lea    rdi,[r15+0x1]
+     ba3:	e9 4b fb ff ff       	jmp    6f3 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x6f3>
+     ba8:	41 bf 1e 00 00 00    	mov    r15d,0x1e
+     bae:	49 83 fe 10          	cmp    r14,0x10
+     bb2:	0f 85 2d f7 ff ff    	jne    2e5 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x2e5>
+     bb8:	49 8d 7f 01          	lea    rdi,[r15+0x1]
+     bbc:	e9 09 fc ff ff       	jmp    7ca <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x7ca>
+     bc1:	4c 8d 44 24 70       	lea    r8,[rsp+0x70]
+     bc6:	bf 1a 00 00 00       	mov    edi,0x1a
+     bcb:	41 be 19 00 00 00    	mov    r14d,0x19
+     bd1:	4c 89 44 24 60       	mov    QWORD PTR [rsp+0x60],r8
+     bd6:	4c 89 04 24          	mov    QWORD PTR [rsp],r8
+     bda:	e8 00 00 00 00       	call   bdf <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xbdf>	bdb: R_X86_64_PLT32	_Znwm-0x4
+     bdf:	66 0f 6f 05 00 00 00 00 	movdqa xmm0,XMMWORD PTR [rip+0x0]        # be7 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xbe7>	be3: R_X86_64_PC32	.LC28-0x4
+     be7:	4c 8b 04 24          	mov    r8,QWORD PTR [rsp]
+     beb:	48 c7 44 24 70 19 00 00 00 	mov    QWORD PTR [rsp+0x70],0x19
+     bf4:	48 89 44 24 60       	mov    QWORD PTR [rsp+0x60],rax
+     bf9:	48 89 c1             	mov    rcx,rax
+     bfc:	0f 11 00             	movups XMMWORD PTR [rax],xmm0
+     bff:	66 0f 6f 05 00 00 00 00 	movdqa xmm0,XMMWORD PTR [rip+0x0]        # c07 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xc07>	c03: R_X86_64_PC32	.LC29-0x4
+     c07:	48 c7 44 24 68 19 00 00 00 	mov    QWORD PTR [rsp+0x68],0x19
+     c10:	c6 40 19 00          	mov    BYTE PTR [rax+0x19],0x0
+     c14:	0f 11 40 09          	movups XMMWORD PTR [rax+0x9],xmm0
+     c18:	48 b8 ff ff ff ff ff ff ff 7f 	movabs rax,0x7fffffffffffffff
+     c22:	48 8b 54 24 48       	mov    rdx,QWORD PTR [rsp+0x48]
+     c27:	48 29 d0             	sub    rax,rdx
+     c2a:	4c 39 f0             	cmp    rax,r14
+     c2d:	0f 82 34 0e 00 00    	jb     1a67 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a67>
+     c33:	48 8b 7c 24 40       	mov    rdi,QWORD PTR [rsp+0x40]
+     c38:	4e 8d 2c 32          	lea    r13,[rdx+r14*1]
+     c3c:	48 39 ef             	cmp    rdi,rbp
+     c3f:	0f 84 63 04 00 00    	je     10a8 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x10a8>
+     c45:	4c 8b 7c 24 50       	mov    r15,QWORD PTR [rsp+0x50]
+     c4a:	4d 39 ef             	cmp    r15,r13
+     c4d:	0f 82 ca 00 00 00    	jb     d1d <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xd1d>
+     c53:	4d 85 f6             	test   r14,r14
+     c56:	74 25                	je     c7d <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xc7d>
+     c58:	48 01 d7             	add    rdi,rdx
+     c5b:	49 83 fe 01          	cmp    r14,0x1
+     c5f:	0f 84 cd 07 00 00    	je     1432 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1432>
+     c65:	4c 89 f2             	mov    rdx,r14
+     c68:	48 89 ce             	mov    rsi,rcx
+     c6b:	4c 89 04 24          	mov    QWORD PTR [rsp],r8
+     c6f:	e8 00 00 00 00       	call   c74 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xc74>	c70: R_X86_64_PLT32	memcpy-0x4
+     c74:	48 8b 7c 24 40       	mov    rdi,QWORD PTR [rsp+0x40]
+     c79:	4c 8b 04 24          	mov    r8,QWORD PTR [rsp]
+     c7d:	4c 89 6c 24 48       	mov    QWORD PTR [rsp+0x48],r13
+     c82:	42 c6 04 2f 00       	mov    BYTE PTR [rdi+r13*1],0x0
+     c87:	48 8b 7c 24 60       	mov    rdi,QWORD PTR [rsp+0x60]
+     c8c:	4c 39 c7             	cmp    rdi,r8
+     c8f:	0f 84 18 f6 ff ff    	je     2ad <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x2ad>
+     c95:	48 8b 44 24 70       	mov    rax,QWORD PTR [rsp+0x70]
+     c9a:	48 8d 70 01          	lea    rsi,[rax+0x1]
+     c9e:	e8 00 00 00 00       	call   ca3 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xca3>	c9f: R_X86_64_PLT32	_ZdlPvm-0x4
+     ca3:	e9 05 f6 ff ff       	jmp    2ad <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x2ad>
+     ca8:	41 be 0f 00 00 00    	mov    r14d,0xf
+     cae:	49 83 f9 0f          	cmp    r9,0xf
+     cb2:	0f 86 eb f4 ff ff    	jbe    1a3 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a3>
+     cb8:	e9 5e fb ff ff       	jmp    81b <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x81b>
+     cbd:	41 8d 48 01          	lea    ecx,[r8+0x1]
+     cc1:	4c 89 f7             	mov    rdi,r14
+     cc4:	4c 89 fe             	mov    rsi,r15
+     cc7:	f3 a4                	rep movs BYTE PTR es:[rdi],BYTE PTR ds:[rsi]
+     cc9:	4c 89 f1             	mov    rcx,r14
+     ccc:	e9 44 f5 ff ff       	jmp    215 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x215>
+     cd1:	48 83 fa 01          	cmp    rdx,0x1
+     cd5:	0f 84 0f 07 00 00    	je     13ea <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x13ea>
+     cdb:	4c 89 d6             	mov    rsi,r10
+     cde:	48 89 c7             	mov    rdi,rax
+     ce1:	48 89 4c 24 18       	mov    QWORD PTR [rsp+0x18],rcx
+     ce6:	4c 89 4c 24 10       	mov    QWORD PTR [rsp+0x10],r9
+     ceb:	48 89 54 24 08       	mov    QWORD PTR [rsp+0x8],rdx
+     cf0:	4c 89 14 24          	mov    QWORD PTR [rsp],r10
+     cf4:	e8 00 00 00 00       	call   cf9 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xcf9>	cf5: R_X86_64_PLT32	memcpy-0x4
+     cf9:	48 8b 4c 24 18       	mov    rcx,QWORD PTR [rsp+0x18]
+     cfe:	4c 8b 4c 24 10       	mov    r9,QWORD PTR [rsp+0x10]
+     d03:	48 8b 54 24 08       	mov    rdx,QWORD PTR [rsp+0x8]
+     d08:	4c 8b 14 24          	mov    r10,QWORD PTR [rsp]
+     d0c:	49 89 c0             	mov    r8,rax
+     d0f:	48 85 c9             	test   rcx,rcx
+     d12:	0f 84 6b fb ff ff    	je     883 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x883>
+     d18:	e9 4f fb ff ff       	jmp    86c <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x86c>
+     d1d:	4d 85 ed             	test   r13,r13
+     d20:	0f 88 59 0d 00 00    	js     1a7f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a7f>
+     d26:	4d 01 ff             	add    r15,r15
+     d29:	4d 39 fd             	cmp    r13,r15
+     d2c:	0f 82 1b 03 00 00    	jb     104d <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x104d>
+     d32:	4c 89 ef             	mov    rdi,r13
+     d35:	48 83 c7 01          	add    rdi,0x1
+     d39:	0f 88 77 fc ff ff    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+     d3f:	4d 89 ef             	mov    r15,r13
+     d42:	4c 89 44 24 10       	mov    QWORD PTR [rsp+0x10],r8
+     d47:	48 89 4c 24 08       	mov    QWORD PTR [rsp+0x8],rcx
+     d4c:	48 89 14 24          	mov    QWORD PTR [rsp],rdx
+     d50:	e8 00 00 00 00       	call   d55 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xd55>	d51: R_X86_64_PLT32	_Znwm-0x4
+     d55:	48 8b 14 24          	mov    rdx,QWORD PTR [rsp]
+     d59:	4c 8b 54 24 40       	mov    r10,QWORD PTR [rsp+0x40]
+     d5e:	48 8b 4c 24 08       	mov    rcx,QWORD PTR [rsp+0x8]
+     d63:	4c 8b 44 24 10       	mov    r8,QWORD PTR [rsp+0x10]
+     d68:	49 89 c1             	mov    r9,rax
+     d6b:	48 85 d2             	test   rdx,rdx
+     d6e:	74 3e                	je     dae <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xdae>
+     d70:	48 83 fa 01          	cmp    rdx,0x1
+     d74:	0f 84 65 0a 00 00    	je     17df <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x17df>
+     d7a:	4c 89 d6             	mov    rsi,r10
+     d7d:	48 89 c7             	mov    rdi,rax
+     d80:	4c 89 44 24 18       	mov    QWORD PTR [rsp+0x18],r8
+     d85:	48 89 4c 24 10       	mov    QWORD PTR [rsp+0x10],rcx
+     d8a:	48 89 54 24 08       	mov    QWORD PTR [rsp+0x8],rdx
+     d8f:	4c 89 14 24          	mov    QWORD PTR [rsp],r10
+     d93:	e8 00 00 00 00       	call   d98 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xd98>	d94: R_X86_64_PLT32	memcpy-0x4
+     d98:	4c 8b 44 24 18       	mov    r8,QWORD PTR [rsp+0x18]
+     d9d:	48 8b 4c 24 10       	mov    rcx,QWORD PTR [rsp+0x10]
+     da2:	48 8b 54 24 08       	mov    rdx,QWORD PTR [rsp+0x8]
+     da7:	4c 8b 14 24          	mov    r10,QWORD PTR [rsp]
+     dab:	49 89 c1             	mov    r9,rax
+     dae:	48 85 c9             	test   rcx,rcx
+     db1:	74 3a                	je     ded <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xded>
+     db3:	4d 85 f6             	test   r14,r14
+     db6:	74 35                	je     ded <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xded>
+     db8:	49 8d 3c 11          	lea    rdi,[r9+rdx*1]
+     dbc:	49 83 fe 01          	cmp    r14,0x1
+     dc0:	0f 84 25 0a 00 00    	je     17eb <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x17eb>
+     dc6:	4c 89 f2             	mov    rdx,r14
+     dc9:	48 89 ce             	mov    rsi,rcx
+     dcc:	4c 89 44 24 10       	mov    QWORD PTR [rsp+0x10],r8
+     dd1:	4c 89 4c 24 08       	mov    QWORD PTR [rsp+0x8],r9
+     dd6:	4c 89 14 24          	mov    QWORD PTR [rsp],r10
+     dda:	e8 00 00 00 00       	call   ddf <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xddf>	ddb: R_X86_64_PLT32	memcpy-0x4
+     ddf:	4c 8b 44 24 10       	mov    r8,QWORD PTR [rsp+0x10]
+     de4:	4c 8b 4c 24 08       	mov    r9,QWORD PTR [rsp+0x8]
+     de9:	4c 8b 14 24          	mov    r10,QWORD PTR [rsp]
+     ded:	49 39 ea             	cmp    r10,rbp
+     df0:	74 23                	je     e15 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xe15>
+     df2:	48 8b 44 24 50       	mov    rax,QWORD PTR [rsp+0x50]
+     df7:	4c 89 d7             	mov    rdi,r10
+     dfa:	4c 89 44 24 08       	mov    QWORD PTR [rsp+0x8],r8
+     dff:	4c 89 0c 24          	mov    QWORD PTR [rsp],r9
+     e03:	48 8d 70 01          	lea    rsi,[rax+0x1]
+     e07:	e8 00 00 00 00       	call   e0c <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xe0c>	e08: R_X86_64_PLT32	_ZdlPvm-0x4
+     e0c:	4c 8b 44 24 08       	mov    r8,QWORD PTR [rsp+0x8]
+     e11:	4c 8b 0c 24          	mov    r9,QWORD PTR [rsp]
+     e15:	4c 89 4c 24 40       	mov    QWORD PTR [rsp+0x40],r9
+     e1a:	4c 89 cf             	mov    rdi,r9
+     e1d:	4c 89 7c 24 50       	mov    QWORD PTR [rsp+0x50],r15
+     e22:	e9 56 fe ff ff       	jmp    c7d <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xc7d>
+     e27:	48 85 c0             	test   rax,rax
+     e2a:	0f 84 78 f5 ff ff    	je     3a8 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x3a8>
+     e30:	48 89 ef             	mov    rdi,rbp
+     e33:	e9 99 fb ff ff       	jmp    9d1 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9d1>
+     e38:	48 8d 7c 24 40       	lea    rdi,[rsp+0x40]
+     e3d:	ff d0                	call   rax
+     e3f:	e9 00 f2 ff ff       	jmp    44 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x44>
+     e44:	4d 85 c9             	test   r9,r9
+     e47:	0f 88 32 0c 00 00    	js     1a7f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a7f>
+     e4d:	4d 01 ff             	add    r15,r15
+     e50:	4d 39 f9             	cmp    r9,r15
+     e53:	0f 82 2b 02 00 00    	jb     1084 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1084>
+     e59:	4c 89 cf             	mov    rdi,r9
+     e5c:	48 83 c7 01          	add    rdi,0x1
+     e60:	0f 88 50 fb ff ff    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+     e66:	4d 89 cf             	mov    r15,r9
+     e69:	4c 89 44 24 10       	mov    QWORD PTR [rsp+0x10],r8
+     e6e:	4c 89 4c 24 08       	mov    QWORD PTR [rsp+0x8],r9
+     e73:	48 89 14 24          	mov    QWORD PTR [rsp],rdx
+     e77:	e8 00 00 00 00       	call   e7c <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xe7c>	e78: R_X86_64_PLT32	_Znwm-0x4
+     e7c:	48 8b 14 24          	mov    rdx,QWORD PTR [rsp]
+     e80:	4c 8b 4c 24 08       	mov    r9,QWORD PTR [rsp+0x8]
+     e85:	4c 8b 94 24 80 00 00 00 	mov    r10,QWORD PTR [rsp+0x80]
+     e8d:	4c 8b 44 24 10       	mov    r8,QWORD PTR [rsp+0x10]
+     e92:	48 89 c1             	mov    rcx,rax
+     e95:	48 85 d2             	test   rdx,rdx
+     e98:	0f 84 a3 05 00 00    	je     1441 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1441>
+     e9e:	48 83 fa 01          	cmp    rdx,0x1
+     ea2:	0f 84 4d 0a 00 00    	je     18f5 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x18f5>
+     ea8:	4c 89 d6             	mov    rsi,r10
+     eab:	48 89 c7             	mov    rdi,rax
+     eae:	4c 89 44 24 18       	mov    QWORD PTR [rsp+0x18],r8
+     eb3:	4c 89 4c 24 10       	mov    QWORD PTR [rsp+0x10],r9
+     eb8:	48 89 54 24 08       	mov    QWORD PTR [rsp+0x8],rdx
+     ebd:	4c 89 14 24          	mov    QWORD PTR [rsp],r10
+     ec1:	e8 00 00 00 00       	call   ec6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xec6>	ec2: R_X86_64_PLT32	memcpy-0x4
+     ec6:	4c 8b 44 24 18       	mov    r8,QWORD PTR [rsp+0x18]
+     ecb:	4c 8b 4c 24 10       	mov    r9,QWORD PTR [rsp+0x10]
+     ed0:	48 8b 54 24 08       	mov    rdx,QWORD PTR [rsp+0x8]
+     ed5:	4c 8b 14 24          	mov    r10,QWORD PTR [rsp]
+     ed9:	48 89 c1             	mov    rcx,rax
+     edc:	4d 85 c0             	test   r8,r8
+     edf:	0f 85 5c 05 00 00    	jne    1441 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1441>
+     ee5:	4d 39 f2             	cmp    r10,r14
+     ee8:	74 26                	je     f10 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xf10>
+     eea:	48 8b 84 24 90 00 00 00 	mov    rax,QWORD PTR [rsp+0x90]
+     ef2:	4c 89 d7             	mov    rdi,r10
+     ef5:	48 89 4c 24 08       	mov    QWORD PTR [rsp+0x8],rcx
+     efa:	4c 89 0c 24          	mov    QWORD PTR [rsp],r9
+     efe:	48 8d 70 01          	lea    rsi,[rax+0x1]
+     f02:	e8 00 00 00 00       	call   f07 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xf07>	f03: R_X86_64_PLT32	_ZdlPvm-0x4
+     f07:	48 8b 4c 24 08       	mov    rcx,QWORD PTR [rsp+0x8]
+     f0c:	4c 8b 0c 24          	mov    r9,QWORD PTR [rsp]
+     f10:	48 89 8c 24 80 00 00 00 	mov    QWORD PTR [rsp+0x80],rcx
+     f18:	48 89 cf             	mov    rdi,rcx
+     f1b:	4c 89 bc 24 90 00 00 00 	mov    QWORD PTR [rsp+0x90],r15
+     f23:	e9 a5 fb ff ff       	jmp    acd <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xacd>
+     f28:	4d 85 c9             	test   r9,r9
+     f2b:	0f 88 4e 0b 00 00    	js     1a7f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a7f>
+     f31:	4d 01 ff             	add    r15,r15
+     f34:	4d 39 f9             	cmp    r9,r15
+     f37:	0f 82 59 01 00 00    	jb     1096 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1096>
+     f3d:	4c 89 cf             	mov    rdi,r9
+     f40:	48 83 c7 01          	add    rdi,0x1
+     f44:	0f 88 6c fa ff ff    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+     f4a:	4d 89 cf             	mov    r15,r9
+     f4d:	48 89 4c 24 10       	mov    QWORD PTR [rsp+0x10],rcx
+     f52:	4c 89 4c 24 08       	mov    QWORD PTR [rsp+0x8],r9
+     f57:	48 89 14 24          	mov    QWORD PTR [rsp],rdx
+     f5b:	e8 00 00 00 00       	call   f60 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xf60>	f5c: R_X86_64_PLT32	_Znwm-0x4
+     f60:	48 8b 14 24          	mov    rdx,QWORD PTR [rsp]
+     f64:	4c 8b 4c 24 08       	mov    r9,QWORD PTR [rsp+0x8]
+     f69:	4c 8b 94 24 80 00 00 00 	mov    r10,QWORD PTR [rsp+0x80]
+     f71:	48 8b 4c 24 10       	mov    rcx,QWORD PTR [rsp+0x10]
+     f76:	49 89 c0             	mov    r8,rax
+     f79:	48 85 d2             	test   rdx,rdx
+     f7c:	0f 85 f9 04 00 00    	jne    147b <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x147b>
+     f82:	4c 01 c2             	add    rdx,r8
+     f85:	48 83 f9 01          	cmp    rcx,0x1
+     f89:	0f 84 89 09 00 00    	je     1918 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1918>
+     f8f:	89 c9                	mov    ecx,ecx
+     f91:	48 89 d7             	mov    rdi,rdx
+     f94:	4c 89 ee             	mov    rsi,r13
+     f97:	f3 a4                	rep movs BYTE PTR es:[rdi],BYTE PTR ds:[rsi]
+     f99:	4d 39 f2             	cmp    r10,r14
+     f9c:	74 26                	je     fc4 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xfc4>
+     f9e:	48 8b 84 24 90 00 00 00 	mov    rax,QWORD PTR [rsp+0x90]
+     fa6:	4c 89 d7             	mov    rdi,r10
+     fa9:	4c 89 44 24 08       	mov    QWORD PTR [rsp+0x8],r8
+     fae:	4c 89 0c 24          	mov    QWORD PTR [rsp],r9
+     fb2:	48 8d 70 01          	lea    rsi,[rax+0x1]
+     fb6:	e8 00 00 00 00       	call   fbb <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xfbb>	fb7: R_X86_64_PLT32	_ZdlPvm-0x4
+     fbb:	4c 8b 44 24 08       	mov    r8,QWORD PTR [rsp+0x8]
+     fc0:	4c 8b 0c 24          	mov    r9,QWORD PTR [rsp]
+     fc4:	4c 89 84 24 80 00 00 00 	mov    QWORD PTR [rsp+0x80],r8
+     fcc:	4c 89 c7             	mov    rdi,r8
+     fcf:	4c 89 bc 24 90 00 00 00 	mov    QWORD PTR [rsp+0x90],r15
+     fd7:	e9 91 fb ff ff       	jmp    b6d <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xb6d>
+     fdc:	b8 0f 00 00 00       	mov    eax,0xf
+     fe1:	e9 40 f5 ff ff       	jmp    526 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x526>
+     fe6:	41 0f b6 00          	movzx  eax,BYTE PTR [r8]
+     fea:	88 01                	mov    BYTE PTR [rcx],al
+     fec:	e9 18 f7 ff ff       	jmp    709 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x709>
+     ff1:	0f b6 06             	movzx  eax,BYTE PTR [rsi]
+     ff4:	88 84 24 f0 00 00 00 	mov    BYTE PTR [rsp+0xf0],al
+     ffb:	e9 b3 f5 ff ff       	jmp    5b3 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x5b3>
+    1000:	49 83 fd 01          	cmp    r13,0x1
+    1004:	0f 84 52 05 00 00    	je     155c <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x155c>
+    100a:	48 89 ce             	mov    rsi,rcx
+    100d:	4c 89 ea             	mov    rdx,r13
+    1010:	48 89 c7             	mov    rdi,rax
+    1013:	48 89 4c 24 08       	mov    QWORD PTR [rsp+0x8],rcx
+    1018:	e8 00 00 00 00       	call   101d <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x101d>	1019: R_X86_64_PLT32	memcpy-0x4
+    101d:	48 8b 4c 24 08       	mov    rcx,QWORD PTR [rsp+0x8]
+    1022:	e9 3a f9 ff ff       	jmp    961 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x961>
+    1027:	48 8d 78 01          	lea    rdi,[rax+0x1]
+    102b:	48 85 c0             	test   rax,rax
+    102e:	0f 89 17 f9 ff ff    	jns    94b <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x94b>
+    1034:	e9 7d f9 ff ff       	jmp    9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+    1039:	41 0f b6 45 00       	movzx  eax,BYTE PTR [r13+0x0]
+    103e:	88 07                	mov    BYTE PTR [rdi],al
+    1040:	48 8b bc 24 80 00 00 00 	mov    rdi,QWORD PTR [rsp+0x80]
+    1048:	e9 80 fa ff ff       	jmp    acd <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xacd>
+    104d:	49 8d 7f 01          	lea    rdi,[r15+0x1]
+    1051:	4d 85 ff             	test   r15,r15
+    1054:	0f 89 e8 fc ff ff    	jns    d42 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xd42>
+    105a:	e9 57 f9 ff ff       	jmp    9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+    105f:	0f b6 84 24 c0 00 00 00 	movzx  eax,BYTE PTR [rsp+0xc0]
+    1067:	88 02                	mov    BYTE PTR [rdx],al
+    1069:	48 8b bc 24 80 00 00 00 	mov    rdi,QWORD PTR [rsp+0x80]
+    1071:	e9 f7 fa ff ff       	jmp    b6d <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xb6d>
+    1076:	4d 85 ff             	test   r15,r15
+    1079:	0f 88 37 f9 ff ff    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+    107f:	e9 34 fb ff ff       	jmp    bb8 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xbb8>
+    1084:	49 8d 7f 01          	lea    rdi,[r15+0x1]
+    1088:	4d 85 ff             	test   r15,r15
+    108b:	0f 89 d8 fd ff ff    	jns    e69 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xe69>
+    1091:	e9 20 f9 ff ff       	jmp    9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+    1096:	49 8d 7f 01          	lea    rdi,[r15+0x1]
+    109a:	4d 85 ff             	test   r15,r15
+    109d:	0f 89 aa fe ff ff    	jns    f4d <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xf4d>
+    10a3:	e9 0e f9 ff ff       	jmp    9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+    10a8:	41 bf 0f 00 00 00    	mov    r15d,0xf
+    10ae:	e9 97 fb ff ff       	jmp    c4a <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xc4a>
+    10b3:	48 8d 78 01          	lea    rdi,[rax+0x1]
+    10b7:	48 89 74 24 08       	mov    QWORD PTR [rsp+0x8],rsi
+    10bc:	48 89 04 24          	mov    QWORD PTR [rsp],rax
+    10c0:	e8 00 00 00 00       	call   10c5 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x10c5>	10c1: R_X86_64_PLT32	_Znwm-0x4
+    10c5:	48 8b 14 24          	mov    rdx,QWORD PTR [rsp]
+    10c9:	48 8b 74 24 08       	mov    rsi,QWORD PTR [rsp+0x8]
+    10ce:	48 89 84 24 e0 00 00 00 	mov    QWORD PTR [rsp+0xe0],rax
+    10d6:	48 89 c7             	mov    rdi,rax
+    10d9:	48 89 94 24 f0 00 00 00 	mov    QWORD PTR [rsp+0xf0],rdx
+    10e1:	48 89 14 24          	mov    QWORD PTR [rsp],rdx
+    10e5:	e8 00 00 00 00       	call   10ea <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x10ea>	10e6: R_X86_64_PLT32	memcpy-0x4
+    10ea:	48 8b 14 24          	mov    rdx,QWORD PTR [rsp]
+    10ee:	e9 c0 f4 ff ff       	jmp    5b3 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x5b3>
+    10f3:	41 0f b6 02          	movzx  eax,BYTE PTR [r10]
+    10f7:	41 88 01             	mov    BYTE PTR [r9],al
+    10fa:	e9 8f f3 ff ff       	jmp    48e <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x48e>
+    10ff:	0f b6 01             	movzx  eax,BYTE PTR [rcx]
+    1102:	88 07                	mov    BYTE PTR [rdi],al
+    1104:	e9 ba f3 ff ff       	jmp    4c3 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x4c3>
+    1109:	4d 85 c9             	test   r9,r9
+    110c:	0f 88 6d 09 00 00    	js     1a7f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a7f>
+    1112:	48 01 c0             	add    rax,rax
+    1115:	48 89 44 24 08       	mov    QWORD PTR [rsp+0x8],rax
+    111a:	49 39 c1             	cmp    r9,rax
+    111d:	0f 83 f8 02 00 00    	jae    141b <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x141b>
+    1123:	48 8d 78 01          	lea    rdi,[rax+0x1]
+    1127:	48 85 c0             	test   rax,rax
+    112a:	0f 88 86 f8 ff ff    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+    1130:	48 89 4c 24 20       	mov    QWORD PTR [rsp+0x20],rcx
+    1135:	4c 89 4c 24 18       	mov    QWORD PTR [rsp+0x18],r9
+    113a:	48 89 54 24 10       	mov    QWORD PTR [rsp+0x10],rdx
+    113f:	e8 00 00 00 00       	call   1144 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1144>	1140: R_X86_64_PLT32	_Znwm-0x4
+    1144:	48 8b 54 24 10       	mov    rdx,QWORD PTR [rsp+0x10]
+    1149:	4c 8b 4c 24 18       	mov    r9,QWORD PTR [rsp+0x18]
+    114e:	4c 8b 94 24 e0 00 00 00 	mov    r10,QWORD PTR [rsp+0xe0]
+    1156:	48 8b 4c 24 20       	mov    rcx,QWORD PTR [rsp+0x20]
+    115b:	49 89 c0             	mov    r8,rax
+    115e:	48 85 d2             	test   rdx,rdx
+    1161:	0f 85 92 03 00 00    	jne    14f9 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x14f9>
+    1167:	4c 01 c2             	add    rdx,r8
+    116a:	48 83 f9 01          	cmp    rcx,0x1
+    116e:	0f 84 df 07 00 00    	je     1953 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1953>
+    1174:	48 8b 34 24          	mov    rsi,QWORD PTR [rsp]
+    1178:	89 c9                	mov    ecx,ecx
+    117a:	48 89 d7             	mov    rdi,rdx
+    117d:	f3 a4                	rep movs BYTE PTR es:[rdi],BYTE PTR ds:[rsi]
+    117f:	4d 39 f2             	cmp    r10,r14
+    1182:	74 28                	je     11ac <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x11ac>
+    1184:	48 8b 84 24 f0 00 00 00 	mov    rax,QWORD PTR [rsp+0xf0]
+    118c:	4c 89 d7             	mov    rdi,r10
+    118f:	4c 89 44 24 18       	mov    QWORD PTR [rsp+0x18],r8
+    1194:	4c 89 4c 24 10       	mov    QWORD PTR [rsp+0x10],r9
+    1199:	48 8d 70 01          	lea    rsi,[rax+0x1]
+    119d:	e8 00 00 00 00       	call   11a2 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x11a2>	119e: R_X86_64_PLT32	_ZdlPvm-0x4
+    11a2:	4c 8b 44 24 18       	mov    r8,QWORD PTR [rsp+0x18]
+    11a7:	4c 8b 4c 24 10       	mov    r9,QWORD PTR [rsp+0x10]
+    11ac:	48 8b 44 24 08       	mov    rax,QWORD PTR [rsp+0x8]
+    11b1:	4c 89 84 24 e0 00 00 00 	mov    QWORD PTR [rsp+0xe0],r8
+    11b9:	48 89 84 24 f0 00 00 00 	mov    QWORD PTR [rsp+0xf0],rax
+    11c1:	e9 9b f4 ff ff       	jmp    661 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x661>
+    11c6:	4c 89 fa             	mov    rdx,r15
+    11c9:	4c 8b 3c 24          	mov    r15,QWORD PTR [rsp]
+    11cd:	be 10 00 00 00       	mov    esi,0x10
+    11d2:	31 c0                	xor    eax,eax
+    11d4:	4c 89 ff             	mov    rdi,r15
+    11d7:	e8 00 00 00 00       	call   11dc <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x11dc>	11d8: R_X86_64_PLT32	snprintf-0x4
+    11dc:	4c 89 ff             	mov    rdi,r15
+    11df:	e8 00 00 00 00       	call   11e4 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x11e4>	11e0: R_X86_64_PLT32	strlen-0x4
+    11e4:	48 8b 94 24 e8 00 00 00 	mov    rdx,QWORD PTR [rsp+0xe8]
+    11ec:	48 89 c1             	mov    rcx,rax
+    11ef:	48 b8 ff ff ff ff ff ff ff 7f 	movabs rax,0x7fffffffffffffff
+    11f9:	48 29 d0             	sub    rax,rdx
+    11fc:	48 39 c8             	cmp    rax,rcx
+    11ff:	0f 82 62 08 00 00    	jb     1a67 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a67>
+    1205:	4c 8b 84 24 e0 00 00 00 	mov    r8,QWORD PTR [rsp+0xe0]
+    120d:	4c 8d 0c 11          	lea    r9,[rcx+rdx*1]
+    1211:	4d 39 f0             	cmp    r8,r14
+    1214:	0f 84 0d 07 00 00    	je     1927 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1927>
+    121a:	4c 8b bc 24 f0 00 00 00 	mov    r15,QWORD PTR [rsp+0xf0]
+    1222:	4d 39 cf             	cmp    r15,r9
+    1225:	0f 82 3c 03 00 00    	jb     1567 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1567>
+    122b:	48 85 c9             	test   rcx,rcx
+    122e:	74 20                	je     1250 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1250>
+    1230:	49 01 d0             	add    r8,rdx
+    1233:	48 83 f9 01          	cmp    rcx,0x1
+    1237:	0f 84 b6 07 00 00    	je     19f3 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x19f3>
+    123d:	4c 89 c7             	mov    rdi,r8
+    1240:	48 8b 34 24          	mov    rsi,QWORD PTR [rsp]
+    1244:	89 c9                	mov    ecx,ecx
+    1246:	f3 a4                	rep movs BYTE PTR es:[rdi],BYTE PTR ds:[rsi]
+    1248:	4c 8b 84 24 e0 00 00 00 	mov    r8,QWORD PTR [rsp+0xe0]
+    1250:	4c 89 8c 24 e8 00 00 00 	mov    QWORD PTR [rsp+0xe8],r9
+    1258:	43 c6 04 08 00       	mov    BYTE PTR [r8+r9*1],0x0
+    125d:	e9 19 f4 ff ff       	jmp    67b <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x67b>
+    1262:	48 b8 ff ff ff ff ff ff ff 7f 	movabs rax,0x7fffffffffffffff
+    126c:	4c 29 e8             	sub    rax,r13
+    126f:	48 83 f8 0d          	cmp    rax,0xd
+    1273:	0f 86 ee 07 00 00    	jbe    1a67 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a67>
+    1279:	48 8b 84 24 e0 00 00 00 	mov    rax,QWORD PTR [rsp+0xe0]
+    1281:	4d 8d 45 0e          	lea    r8,[r13+0xe]
+    1285:	4c 39 f0             	cmp    rax,r14
+    1288:	0f 84 a4 06 00 00    	je     1932 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1932>
+    128e:	4c 8b bc 24 f0 00 00 00 	mov    r15,QWORD PTR [rsp+0xf0]
+    1296:	4d 39 c7             	cmp    r15,r8
+    1299:	0f 82 79 03 00 00    	jb     1618 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1618>
+    129f:	48 be 20 69 6e 20 66 75 6e 63 	movabs rsi,0x636e7566206e6920
+    12a9:	4c 01 e8             	add    rax,r13
+    12ac:	48 89 30             	mov    QWORD PTR [rax],rsi
+    12af:	48 be 6e 63 74 69 6f 6e 20 27 	movabs rsi,0x27206e6f6974636e
+    12b9:	48 89 70 06          	mov    QWORD PTR [rax+0x6],rsi
+    12bd:	48 8b 84 24 e0 00 00 00 	mov    rax,QWORD PTR [rsp+0xe0]
+    12c5:	4c 89 84 24 e8 00 00 00 	mov    QWORD PTR [rsp+0xe8],r8
+    12cd:	48 89 cf             	mov    rdi,rcx
+    12d0:	48 89 0c 24          	mov    QWORD PTR [rsp],rcx
+    12d4:	42 c6 04 00 00       	mov    BYTE PTR [rax+r8*1],0x0
+    12d9:	e8 00 00 00 00       	call   12de <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x12de>	12da: R_X86_64_PLT32	strlen-0x4
+    12de:	48 8b 94 24 e8 00 00 00 	mov    rdx,QWORD PTR [rsp+0xe8]
+    12e6:	49 89 c7             	mov    r15,rax
+    12e9:	48 b8 ff ff ff ff ff ff ff 7f 	movabs rax,0x7fffffffffffffff
+    12f3:	48 29 d0             	sub    rax,rdx
+    12f6:	4c 39 f8             	cmp    rax,r15
+    12f9:	0f 82 68 07 00 00    	jb     1a67 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a67>
+    12ff:	4c 8b 84 24 e0 00 00 00 	mov    r8,QWORD PTR [rsp+0xe0]
+    1307:	48 8b 0c 24          	mov    rcx,QWORD PTR [rsp]
+    130b:	4d 8d 0c 17          	lea    r9,[r15+rdx*1]
+    130f:	4d 39 f0             	cmp    r8,r14
+    1312:	0f 84 25 06 00 00    	je     193d <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x193d>
+    1318:	4c 8b ac 24 f0 00 00 00 	mov    r13,QWORD PTR [rsp+0xf0]
+    1320:	4d 39 cd             	cmp    r13,r9
+    1323:	0f 82 d8 03 00 00    	jb     1701 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1701>
+    1329:	4d 85 ff             	test   r15,r15
+    132c:	74 29                	je     1357 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1357>
+    132e:	49 8d 3c 10          	lea    rdi,[r8+rdx*1]
+    1332:	49 83 ff 01          	cmp    r15,0x1
+    1336:	0f 84 cc 06 00 00    	je     1a08 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a08>
+    133c:	4c 89 fa             	mov    rdx,r15
+    133f:	48 89 ce             	mov    rsi,rcx
+    1342:	4c 89 0c 24          	mov    QWORD PTR [rsp],r9
+    1346:	e8 00 00 00 00       	call   134b <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x134b>	1347: R_X86_64_PLT32	memcpy-0x4
+    134b:	4c 8b 84 24 e0 00 00 00 	mov    r8,QWORD PTR [rsp+0xe0]
+    1353:	4c 8b 0c 24          	mov    r9,QWORD PTR [rsp]
+    1357:	4c 89 8c 24 e8 00 00 00 	mov    QWORD PTR [rsp+0xe8],r9
+    135f:	43 c6 04 08 00       	mov    BYTE PTR [r8+r9*1],0x0
+    1364:	4c 8b ac 24 e8 00 00 00 	mov    r13,QWORD PTR [rsp+0xe8]
+    136c:	48 8b 8c 24 e0 00 00 00 	mov    rcx,QWORD PTR [rsp+0xe0]
+    1374:	4d 8d 45 01          	lea    r8,[r13+0x1]
+    1378:	4c 39 f1             	cmp    rcx,r14
+    137b:	0f 84 c7 05 00 00    	je     1948 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1948>
+    1381:	4c 8b bc 24 f0 00 00 00 	mov    r15,QWORD PTR [rsp+0xf0]
+    1389:	4d 39 c7             	cmp    r15,r8
+    138c:	0f 82 63 04 00 00    	jb     17f5 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x17f5>
+    1392:	42 c6 04 29 27       	mov    BYTE PTR [rcx+r13*1],0x27
+    1397:	48 8b 84 24 e0 00 00 00 	mov    rax,QWORD PTR [rsp+0xe0]
+    139f:	4c 89 84 24 e8 00 00 00 	mov    QWORD PTR [rsp+0xe8],r8
+    13a7:	4c 8d 44 24 70       	lea    r8,[rsp+0x70]
+    13ac:	42 c6 44 28 01 00    	mov    BYTE PTR [rax+r13*1+0x1],0x0
+    13b2:	48 8b 8c 24 e0 00 00 00 	mov    rcx,QWORD PTR [rsp+0xe0]
+    13ba:	4c 89 44 24 60       	mov    QWORD PTR [rsp+0x60],r8
+    13bf:	4c 39 f1             	cmp    rcx,r14
+    13c2:	0f 84 09 01 00 00    	je     14d1 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x14d1>
+    13c8:	4c 8b ac 24 e8 00 00 00 	mov    r13,QWORD PTR [rsp+0xe8]
+    13d0:	e9 d9 f2 ff ff       	jmp    6ae <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x6ae>
+    13d5:	41 0f b6 00          	movzx  eax,BYTE PTR [r8]
+    13d9:	88 01                	mov    BYTE PTR [rcx],al
+    13db:	e9 00 f4 ff ff       	jmp    7e0 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x7e0>
+    13e0:	ff d0                	call   rax
+    13e2:	49 89 c5             	mov    r13,rax
+    13e5:	e9 67 f6 ff ff       	jmp    a51 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xa51>
+    13ea:	41 0f b6 02          	movzx  eax,BYTE PTR [r10]
+    13ee:	41 88 00             	mov    BYTE PTR [r8],al
+    13f1:	e9 19 f9 ff ff       	jmp    d0f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xd0f>
+    13f6:	0f b6 84 24 00 01 00 00 	movzx  eax,BYTE PTR [rsp+0x100]
+    13fe:	88 02                	mov    BYTE PTR [rdx],al
+    1400:	e9 7e f4 ff ff       	jmp    883 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x883>
+    1405:	41 bf 0f 00 00 00    	mov    r15d,0xf
+    140b:	e9 87 f6 ff ff       	jmp    a97 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xa97>
+    1410:	41 bf 0f 00 00 00    	mov    r15d,0xf
+    1416:	e9 25 f7 ff ff       	jmp    b40 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xb40>
+    141b:	4c 89 cf             	mov    rdi,r9
+    141e:	48 83 c7 01          	add    rdi,0x1
+    1422:	0f 88 8e f5 ff ff    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+    1428:	4c 89 4c 24 08       	mov    QWORD PTR [rsp+0x8],r9
+    142d:	e9 fe fc ff ff       	jmp    1130 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1130>
+    1432:	0f b6 01             	movzx  eax,BYTE PTR [rcx]
+    1435:	88 07                	mov    BYTE PTR [rdi],al
+    1437:	48 8b 7c 24 40       	mov    rdi,QWORD PTR [rsp+0x40]
+    143c:	e9 3c f8 ff ff       	jmp    c7d <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xc7d>
+    1441:	48 8d 3c 11          	lea    rdi,[rcx+rdx*1]
+    1445:	49 83 f8 01          	cmp    r8,0x1
+    1449:	0f 84 b1 04 00 00    	je     1900 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1900>
+    144f:	4c 89 c2             	mov    rdx,r8
+    1452:	4c 89 ee             	mov    rsi,r13
+    1455:	4c 89 54 24 10       	mov    QWORD PTR [rsp+0x10],r10
+    145a:	48 89 4c 24 08       	mov    QWORD PTR [rsp+0x8],rcx
+    145f:	4c 89 0c 24          	mov    QWORD PTR [rsp],r9
+    1463:	e8 00 00 00 00       	call   1468 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1468>	1464: R_X86_64_PLT32	memcpy-0x4
+    1468:	4c 8b 54 24 10       	mov    r10,QWORD PTR [rsp+0x10]
+    146d:	48 8b 4c 24 08       	mov    rcx,QWORD PTR [rsp+0x8]
+    1472:	4c 8b 0c 24          	mov    r9,QWORD PTR [rsp]
+    1476:	e9 6a fa ff ff       	jmp    ee5 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xee5>
+    147b:	48 83 fa 01          	cmp    rdx,0x1
+    147f:	0f 84 87 04 00 00    	je     190c <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x190c>
+    1485:	4c 89 d6             	mov    rsi,r10
+    1488:	48 89 c7             	mov    rdi,rax
+    148b:	48 89 4c 24 18       	mov    QWORD PTR [rsp+0x18],rcx
+    1490:	4c 89 4c 24 10       	mov    QWORD PTR [rsp+0x10],r9
+    1495:	48 89 54 24 08       	mov    QWORD PTR [rsp+0x8],rdx
+    149a:	4c 89 14 24          	mov    QWORD PTR [rsp],r10
+    149e:	e8 00 00 00 00       	call   14a3 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x14a3>	149f: R_X86_64_PLT32	memcpy-0x4
+    14a3:	48 8b 4c 24 18       	mov    rcx,QWORD PTR [rsp+0x18]
+    14a8:	4c 8b 4c 24 10       	mov    r9,QWORD PTR [rsp+0x10]
+    14ad:	48 8b 54 24 08       	mov    rdx,QWORD PTR [rsp+0x8]
+    14b2:	4c 8b 14 24          	mov    r10,QWORD PTR [rsp]
+    14b6:	49 89 c0             	mov    r8,rax
+    14b9:	48 85 c9             	test   rcx,rcx
+    14bc:	0f 84 d7 fa ff ff    	je     f99 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xf99>
+    14c2:	e9 bb fa ff ff       	jmp    f82 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xf82>
+    14c7:	b8 0f 00 00 00       	mov    eax,0xf
+    14cc:	e9 62 f1 ff ff       	jmp    633 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x633>
+    14d1:	48 8b 84 24 e8 00 00 00 	mov    rax,QWORD PTR [rsp+0xe8]
+    14d9:	4c 89 c7             	mov    rdi,r8
+    14dc:	4c 8d 44 24 70       	lea    r8,[rsp+0x70]
+    14e1:	8d 48 01             	lea    ecx,[rax+0x1]
+    14e4:	4c 89 f6             	mov    rsi,r14
+    14e7:	f3 a4                	rep movs BYTE PTR es:[rdi],BYTE PTR ds:[rsi]
+    14e9:	4c 8b ac 24 e8 00 00 00 	mov    r13,QWORD PTR [rsp+0xe8]
+    14f1:	4c 89 c1             	mov    rcx,r8
+    14f4:	e9 c7 f1 ff ff       	jmp    6c0 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x6c0>
+    14f9:	48 83 fa 01          	cmp    rdx,0x1
+    14fd:	0f 84 5c 04 00 00    	je     195f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x195f>
+    1503:	4c 89 d6             	mov    rsi,r10
+    1506:	48 89 c7             	mov    rdi,rax
+    1509:	48 89 4c 24 28       	mov    QWORD PTR [rsp+0x28],rcx
+    150e:	4c 89 4c 24 20       	mov    QWORD PTR [rsp+0x20],r9
+    1513:	48 89 54 24 18       	mov    QWORD PTR [rsp+0x18],rdx
+    1518:	4c 89 54 24 10       	mov    QWORD PTR [rsp+0x10],r10
+    151d:	e8 00 00 00 00       	call   1522 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1522>	151e: R_X86_64_PLT32	memcpy-0x4
+    1522:	48 8b 4c 24 28       	mov    rcx,QWORD PTR [rsp+0x28]
+    1527:	4c 8b 4c 24 20       	mov    r9,QWORD PTR [rsp+0x20]
+    152c:	48 8b 54 24 18       	mov    rdx,QWORD PTR [rsp+0x18]
+    1531:	4c 8b 54 24 10       	mov    r10,QWORD PTR [rsp+0x10]
+    1536:	49 89 c0             	mov    r8,rax
+    1539:	48 85 c9             	test   rcx,rcx
+    153c:	0f 84 3d fc ff ff    	je     117f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x117f>
+    1542:	e9 20 fc ff ff       	jmp    1167 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1167>
+    1547:	0f b6 44 24 30       	movzx  eax,BYTE PTR [rsp+0x30]
+    154c:	41 88 00             	mov    BYTE PTR [r8],al
+    154f:	4c 8b 84 24 e0 00 00 00 	mov    r8,QWORD PTR [rsp+0xe0]
+    1557:	e9 05 f1 ff ff       	jmp    661 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x661>
+    155c:	0f b6 01             	movzx  eax,BYTE PTR [rcx]
+    155f:	41 88 07             	mov    BYTE PTR [r15],al
+    1562:	e9 fa f3 ff ff       	jmp    961 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x961>
+    1567:	4d 85 c9             	test   r9,r9
+    156a:	0f 88 0f 05 00 00    	js     1a7f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a7f>
+    1570:	4d 01 ff             	add    r15,r15
+    1573:	4d 39 f9             	cmp    r9,r15
+    1576:	0f 83 25 03 00 00    	jae    18a1 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x18a1>
+    157c:	49 8d 7f 01          	lea    rdi,[r15+0x1]
+    1580:	4d 85 ff             	test   r15,r15
+    1583:	0f 88 2d f4 ff ff    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+    1589:	48 89 4c 24 18       	mov    QWORD PTR [rsp+0x18],rcx
+    158e:	4c 89 4c 24 10       	mov    QWORD PTR [rsp+0x10],r9
+    1593:	48 89 54 24 08       	mov    QWORD PTR [rsp+0x8],rdx
+    1598:	e8 00 00 00 00       	call   159d <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x159d>	1599: R_X86_64_PLT32	_Znwm-0x4
+    159d:	48 8b 54 24 08       	mov    rdx,QWORD PTR [rsp+0x8]
+    15a2:	4c 8b 4c 24 10       	mov    r9,QWORD PTR [rsp+0x10]
+    15a7:	4c 8b 94 24 e0 00 00 00 	mov    r10,QWORD PTR [rsp+0xe0]
+    15af:	48 8b 4c 24 18       	mov    rcx,QWORD PTR [rsp+0x18]
+    15b4:	49 89 c0             	mov    r8,rax
+    15b7:	48 85 d2             	test   rdx,rdx
+    15ba:	0f 85 ab 03 00 00    	jne    196b <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x196b>
+    15c0:	4c 01 c2             	add    rdx,r8
+    15c3:	48 83 f9 01          	cmp    rcx,0x1
+    15c7:	0f 84 4d 04 00 00    	je     1a1a <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a1a>
+    15cd:	48 8b 34 24          	mov    rsi,QWORD PTR [rsp]
+    15d1:	89 c9                	mov    ecx,ecx
+    15d3:	48 89 d7             	mov    rdi,rdx
+    15d6:	f3 a4                	rep movs BYTE PTR es:[rdi],BYTE PTR ds:[rsi]
+    15d8:	4d 39 f2             	cmp    r10,r14
+    15db:	74 26                	je     1603 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1603>
+    15dd:	48 8b 84 24 f0 00 00 00 	mov    rax,QWORD PTR [rsp+0xf0]
+    15e5:	4c 89 d7             	mov    rdi,r10
+    15e8:	4c 89 44 24 08       	mov    QWORD PTR [rsp+0x8],r8
+    15ed:	4c 89 0c 24          	mov    QWORD PTR [rsp],r9
+    15f1:	48 8d 70 01          	lea    rsi,[rax+0x1]
+    15f5:	e8 00 00 00 00       	call   15fa <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x15fa>	15f6: R_X86_64_PLT32	_ZdlPvm-0x4
+    15fa:	4c 8b 44 24 08       	mov    r8,QWORD PTR [rsp+0x8]
+    15ff:	4c 8b 0c 24          	mov    r9,QWORD PTR [rsp]
+    1603:	4c 89 84 24 e0 00 00 00 	mov    QWORD PTR [rsp+0xe0],r8
+    160b:	4c 89 bc 24 f0 00 00 00 	mov    QWORD PTR [rsp+0xf0],r15
+    1613:	e9 38 fc ff ff       	jmp    1250 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1250>
+    1618:	4d 85 c0             	test   r8,r8
+    161b:	0f 88 5e 04 00 00    	js     1a7f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a7f>
+    1621:	4d 01 ff             	add    r15,r15
+    1624:	4d 39 f8             	cmp    r8,r15
+    1627:	0f 83 89 02 00 00    	jae    18b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x18b6>
+    162d:	49 8d 7f 01          	lea    rdi,[r15+0x1]
+    1631:	4d 85 ff             	test   r15,r15
+    1634:	0f 88 7c f3 ff ff    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+    163a:	4c 89 44 24 08       	mov    QWORD PTR [rsp+0x8],r8
+    163f:	48 89 0c 24          	mov    QWORD PTR [rsp],rcx
+    1643:	e8 00 00 00 00       	call   1648 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1648>	1644: R_X86_64_PLT32	_Znwm-0x4
+    1648:	4d 85 ed             	test   r13,r13
+    164b:	48 8b 0c 24          	mov    rcx,QWORD PTR [rsp]
+    164f:	4c 8b 94 24 e0 00 00 00 	mov    r10,QWORD PTR [rsp+0xe0]
+    1657:	4c 8b 44 24 08       	mov    r8,QWORD PTR [rsp+0x8]
+    165c:	49 89 c1             	mov    r9,rax
+    165f:	74 37                	je     1698 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1698>
+    1661:	49 83 fd 01          	cmp    r13,0x1
+    1665:	0f 84 c7 03 00 00    	je     1a32 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a32>
+    166b:	4c 89 d6             	mov    rsi,r10
+    166e:	4c 89 ea             	mov    rdx,r13
+    1671:	48 89 c7             	mov    rdi,rax
+    1674:	4c 89 44 24 10       	mov    QWORD PTR [rsp+0x10],r8
+    1679:	48 89 4c 24 08       	mov    QWORD PTR [rsp+0x8],rcx
+    167e:	4c 89 14 24          	mov    QWORD PTR [rsp],r10
+    1682:	e8 00 00 00 00       	call   1687 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1687>	1683: R_X86_64_PLT32	memcpy-0x4
+    1687:	4c 8b 44 24 10       	mov    r8,QWORD PTR [rsp+0x10]
+    168c:	48 8b 4c 24 08       	mov    rcx,QWORD PTR [rsp+0x8]
+    1691:	4c 8b 14 24          	mov    r10,QWORD PTR [rsp]
+    1695:	49 89 c1             	mov    r9,rax
+    1698:	48 b8 20 69 6e 20 66 75 6e 63 	movabs rax,0x636e7566206e6920
+    16a2:	4d 01 cd             	add    r13,r9
+    16a5:	49 89 45 00          	mov    QWORD PTR [r13+0x0],rax
+    16a9:	48 b8 6e 63 74 69 6f 6e 20 27 	movabs rax,0x27206e6f6974636e
+    16b3:	49 89 45 06          	mov    QWORD PTR [r13+0x6],rax
+    16b7:	4d 39 f2             	cmp    r10,r14
+    16ba:	74 30                	je     16ec <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x16ec>
+    16bc:	48 8b 84 24 f0 00 00 00 	mov    rax,QWORD PTR [rsp+0xf0]
+    16c4:	4c 89 d7             	mov    rdi,r10
+    16c7:	4c 89 4c 24 10       	mov    QWORD PTR [rsp+0x10],r9
+    16cc:	4c 89 44 24 08       	mov    QWORD PTR [rsp+0x8],r8
+    16d1:	48 8d 70 01          	lea    rsi,[rax+0x1]
+    16d5:	48 89 0c 24          	mov    QWORD PTR [rsp],rcx
+    16d9:	e8 00 00 00 00       	call   16de <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x16de>	16da: R_X86_64_PLT32	_ZdlPvm-0x4
+    16de:	4c 8b 4c 24 10       	mov    r9,QWORD PTR [rsp+0x10]
+    16e3:	4c 8b 44 24 08       	mov    r8,QWORD PTR [rsp+0x8]
+    16e8:	48 8b 0c 24          	mov    rcx,QWORD PTR [rsp]
+    16ec:	4c 89 8c 24 e0 00 00 00 	mov    QWORD PTR [rsp+0xe0],r9
+    16f4:	4c 89 bc 24 f0 00 00 00 	mov    QWORD PTR [rsp+0xf0],r15
+    16fc:	e9 bc fb ff ff       	jmp    12bd <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x12bd>
+    1701:	4d 85 c9             	test   r9,r9
+    1704:	0f 88 75 03 00 00    	js     1a7f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a7f>
+    170a:	4d 01 ed             	add    r13,r13
+    170d:	4d 39 e9             	cmp    r9,r13
+    1710:	0f 83 b5 01 00 00    	jae    18cb <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x18cb>
+    1716:	49 8d 7d 01          	lea    rdi,[r13+0x1]
+    171a:	4d 85 ed             	test   r13,r13
+    171d:	0f 88 93 f2 ff ff    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+    1723:	4c 89 4c 24 10       	mov    QWORD PTR [rsp+0x10],r9
+    1728:	48 89 54 24 08       	mov    QWORD PTR [rsp+0x8],rdx
+    172d:	48 89 0c 24          	mov    QWORD PTR [rsp],rcx
+    1731:	e8 00 00 00 00       	call   1736 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1736>	1732: R_X86_64_PLT32	_Znwm-0x4
+    1736:	48 8b 54 24 08       	mov    rdx,QWORD PTR [rsp+0x8]
+    173b:	48 8b 0c 24          	mov    rcx,QWORD PTR [rsp]
+    173f:	4c 8b 94 24 e0 00 00 00 	mov    r10,QWORD PTR [rsp+0xe0]
+    1747:	4c 8b 4c 24 10       	mov    r9,QWORD PTR [rsp+0x10]
+    174c:	49 89 c0             	mov    r8,rax
+    174f:	48 85 d2             	test   rdx,rdx
+    1752:	0f 84 61 02 00 00    	je     19b9 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x19b9>
+    1758:	48 83 fa 01          	cmp    rdx,0x1
+    175c:	0f 84 dc 02 00 00    	je     1a3e <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a3e>
+    1762:	4c 89 d6             	mov    rsi,r10
+    1765:	48 89 c7             	mov    rdi,rax
+    1768:	4c 89 4c 24 18       	mov    QWORD PTR [rsp+0x18],r9
+    176d:	48 89 4c 24 10       	mov    QWORD PTR [rsp+0x10],rcx
+    1772:	48 89 54 24 08       	mov    QWORD PTR [rsp+0x8],rdx
+    1777:	4c 89 14 24          	mov    QWORD PTR [rsp],r10
+    177b:	e8 00 00 00 00       	call   1780 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1780>	177c: R_X86_64_PLT32	memcpy-0x4
+    1780:	4c 8b 4c 24 18       	mov    r9,QWORD PTR [rsp+0x18]
+    1785:	48 8b 4c 24 10       	mov    rcx,QWORD PTR [rsp+0x10]
+    178a:	48 8b 54 24 08       	mov    rdx,QWORD PTR [rsp+0x8]
+    178f:	4c 8b 14 24          	mov    r10,QWORD PTR [rsp]
+    1793:	49 89 c0             	mov    r8,rax
+    1796:	4d 85 ff             	test   r15,r15
+    1799:	0f 85 1a 02 00 00    	jne    19b9 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x19b9>
+    179f:	4d 39 f2             	cmp    r10,r14
+    17a2:	74 26                	je     17ca <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x17ca>
+    17a4:	48 8b 84 24 f0 00 00 00 	mov    rax,QWORD PTR [rsp+0xf0]
+    17ac:	4c 89 d7             	mov    rdi,r10
+    17af:	4c 89 44 24 08       	mov    QWORD PTR [rsp+0x8],r8
+    17b4:	4c 89 0c 24          	mov    QWORD PTR [rsp],r9
+    17b8:	48 8d 70 01          	lea    rsi,[rax+0x1]
+    17bc:	e8 00 00 00 00       	call   17c1 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x17c1>	17bd: R_X86_64_PLT32	_ZdlPvm-0x4
+    17c1:	4c 8b 44 24 08       	mov    r8,QWORD PTR [rsp+0x8]
+    17c6:	4c 8b 0c 24          	mov    r9,QWORD PTR [rsp]
+    17ca:	4c 89 84 24 e0 00 00 00 	mov    QWORD PTR [rsp+0xe0],r8
+    17d2:	4c 89 ac 24 f0 00 00 00 	mov    QWORD PTR [rsp+0xf0],r13
+    17da:	e9 78 fb ff ff       	jmp    1357 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1357>
+    17df:	41 0f b6 02          	movzx  eax,BYTE PTR [r10]
+    17e3:	41 88 01             	mov    BYTE PTR [r9],al
+    17e6:	e9 c3 f5 ff ff       	jmp    dae <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xdae>
+    17eb:	0f b6 01             	movzx  eax,BYTE PTR [rcx]
+    17ee:	88 07                	mov    BYTE PTR [rdi],al
+    17f0:	e9 f8 f5 ff ff       	jmp    ded <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xded>
+    17f5:	4d 85 c0             	test   r8,r8
+    17f8:	0f 88 81 02 00 00    	js     1a7f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a7f>
+    17fe:	4d 01 ff             	add    r15,r15
+    1801:	4d 39 f8             	cmp    r8,r15
+    1804:	0f 83 d6 00 00 00    	jae    18e0 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x18e0>
+    180a:	49 8d 7f 01          	lea    rdi,[r15+0x1]
+    180e:	4d 85 ff             	test   r15,r15
+    1811:	0f 88 9f f1 ff ff    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+    1817:	4c 89 04 24          	mov    QWORD PTR [rsp],r8
+    181b:	e8 00 00 00 00       	call   1820 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1820>	181c: R_X86_64_PLT32	_Znwm-0x4
+    1820:	4d 85 ed             	test   r13,r13
+    1823:	4c 8b 04 24          	mov    r8,QWORD PTR [rsp]
+    1827:	4c 8b 8c 24 e0 00 00 00 	mov    r9,QWORD PTR [rsp+0xe0]
+    182f:	48 89 c1             	mov    rcx,rax
+    1832:	74 2d                	je     1861 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1861>
+    1834:	49 83 fd 01          	cmp    r13,0x1
+    1838:	0f 84 16 02 00 00    	je     1a54 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a54>
+    183e:	4c 89 ce             	mov    rsi,r9
+    1841:	4c 89 ea             	mov    rdx,r13
+    1844:	48 89 c7             	mov    rdi,rax
+    1847:	4c 89 44 24 08       	mov    QWORD PTR [rsp+0x8],r8
+    184c:	4c 89 0c 24          	mov    QWORD PTR [rsp],r9
+    1850:	e8 00 00 00 00       	call   1855 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1855>	1851: R_X86_64_PLT32	memcpy-0x4
+    1855:	4c 8b 44 24 08       	mov    r8,QWORD PTR [rsp+0x8]
+    185a:	4c 8b 0c 24          	mov    r9,QWORD PTR [rsp]
+    185e:	48 89 c1             	mov    rcx,rax
+    1861:	4d 39 f1             	cmp    r9,r14
+    1864:	74 26                	je     188c <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x188c>
+    1866:	48 8b 84 24 f0 00 00 00 	mov    rax,QWORD PTR [rsp+0xf0]
+    186e:	4c 89 cf             	mov    rdi,r9
+    1871:	48 89 4c 24 08       	mov    QWORD PTR [rsp+0x8],rcx
+    1876:	4c 89 04 24          	mov    QWORD PTR [rsp],r8
+    187a:	48 8d 70 01          	lea    rsi,[rax+0x1]
+    187e:	e8 00 00 00 00       	call   1883 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1883>	187f: R_X86_64_PLT32	_ZdlPvm-0x4
+    1883:	48 8b 4c 24 08       	mov    rcx,QWORD PTR [rsp+0x8]
+    1888:	4c 8b 04 24          	mov    r8,QWORD PTR [rsp]
+    188c:	48 89 8c 24 e0 00 00 00 	mov    QWORD PTR [rsp+0xe0],rcx
+    1894:	4c 89 bc 24 f0 00 00 00 	mov    QWORD PTR [rsp+0xf0],r15
+    189c:	e9 f1 fa ff ff       	jmp    1392 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1392>
+    18a1:	4c 89 cf             	mov    rdi,r9
+    18a4:	48 83 c7 01          	add    rdi,0x1
+    18a8:	0f 88 08 f1 ff ff    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+    18ae:	4d 89 cf             	mov    r15,r9
+    18b1:	e9 d3 fc ff ff       	jmp    1589 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1589>
+    18b6:	4c 89 ef             	mov    rdi,r13
+    18b9:	48 83 c7 0f          	add    rdi,0xf
+    18bd:	0f 88 f3 f0 ff ff    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+    18c3:	4d 89 c7             	mov    r15,r8
+    18c6:	e9 6f fd ff ff       	jmp    163a <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x163a>
+    18cb:	4c 89 cf             	mov    rdi,r9
+    18ce:	48 83 c7 01          	add    rdi,0x1
+    18d2:	0f 88 de f0 ff ff    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+    18d8:	4d 89 cd             	mov    r13,r9
+    18db:	e9 43 fe ff ff       	jmp    1723 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1723>
+    18e0:	4c 89 ef             	mov    rdi,r13
+    18e3:	48 83 c7 02          	add    rdi,0x2
+    18e7:	0f 88 c9 f0 ff ff    	js     9b6 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x9b6>
+    18ed:	4d 89 c7             	mov    r15,r8
+    18f0:	e9 22 ff ff ff       	jmp    1817 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1817>
+    18f5:	41 0f b6 02          	movzx  eax,BYTE PTR [r10]
+    18f9:	88 01                	mov    BYTE PTR [rcx],al
+    18fb:	e9 dc f5 ff ff       	jmp    edc <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xedc>
+    1900:	41 0f b6 45 00       	movzx  eax,BYTE PTR [r13+0x0]
+    1905:	88 07                	mov    BYTE PTR [rdi],al
+    1907:	e9 d9 f5 ff ff       	jmp    ee5 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xee5>
+    190c:	41 0f b6 02          	movzx  eax,BYTE PTR [r10]
+    1910:	41 88 00             	mov    BYTE PTR [r8],al
+    1913:	e9 a1 fb ff ff       	jmp    14b9 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x14b9>
+    1918:	0f b6 84 24 c0 00 00 00 	movzx  eax,BYTE PTR [rsp+0xc0]
+    1920:	88 02                	mov    BYTE PTR [rdx],al
+    1922:	e9 72 f6 ff ff       	jmp    f99 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0xf99>
+    1927:	41 bf 0f 00 00 00    	mov    r15d,0xf
+    192d:	e9 f0 f8 ff ff       	jmp    1222 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1222>
+    1932:	41 bf 0f 00 00 00    	mov    r15d,0xf
+    1938:	e9 59 f9 ff ff       	jmp    1296 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1296>
+    193d:	41 bd 0f 00 00 00    	mov    r13d,0xf
+    1943:	e9 d8 f9 ff ff       	jmp    1320 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1320>
+    1948:	41 bf 0f 00 00 00    	mov    r15d,0xf
+    194e:	e9 36 fa ff ff       	jmp    1389 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1389>
+    1953:	0f b6 44 24 30       	movzx  eax,BYTE PTR [rsp+0x30]
+    1958:	88 02                	mov    BYTE PTR [rdx],al
+    195a:	e9 20 f8 ff ff       	jmp    117f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x117f>
+    195f:	41 0f b6 02          	movzx  eax,BYTE PTR [r10]
+    1963:	41 88 00             	mov    BYTE PTR [r8],al
+    1966:	e9 ce fb ff ff       	jmp    1539 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1539>
+    196b:	48 83 fa 01          	cmp    rdx,0x1
+    196f:	0f 84 b1 00 00 00    	je     1a26 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a26>
+    1975:	4c 89 d6             	mov    rsi,r10
+    1978:	48 89 c7             	mov    rdi,rax
+    197b:	48 89 4c 24 20       	mov    QWORD PTR [rsp+0x20],rcx
+    1980:	4c 89 4c 24 18       	mov    QWORD PTR [rsp+0x18],r9
+    1985:	48 89 54 24 10       	mov    QWORD PTR [rsp+0x10],rdx
+    198a:	4c 89 54 24 08       	mov    QWORD PTR [rsp+0x8],r10
+    198f:	e8 00 00 00 00       	call   1994 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1994>	1990: R_X86_64_PLT32	memcpy-0x4
+    1994:	48 8b 4c 24 20       	mov    rcx,QWORD PTR [rsp+0x20]
+    1999:	4c 8b 4c 24 18       	mov    r9,QWORD PTR [rsp+0x18]
+    199e:	48 8b 54 24 10       	mov    rdx,QWORD PTR [rsp+0x10]
+    19a3:	4c 8b 54 24 08       	mov    r10,QWORD PTR [rsp+0x8]
+    19a8:	49 89 c0             	mov    r8,rax
+    19ab:	48 85 c9             	test   rcx,rcx
+    19ae:	0f 84 24 fc ff ff    	je     15d8 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x15d8>
+    19b4:	e9 07 fc ff ff       	jmp    15c0 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x15c0>
+    19b9:	49 8d 3c 10          	lea    rdi,[r8+rdx*1]
+    19bd:	49 83 ff 01          	cmp    r15,0x1
+    19c1:	0f 84 83 00 00 00    	je     1a4a <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a4a>
+    19c7:	4c 89 fa             	mov    rdx,r15
+    19ca:	48 89 ce             	mov    rsi,rcx
+    19cd:	4c 89 54 24 10       	mov    QWORD PTR [rsp+0x10],r10
+    19d2:	4c 89 44 24 08       	mov    QWORD PTR [rsp+0x8],r8
+    19d7:	4c 89 0c 24          	mov    QWORD PTR [rsp],r9
+    19db:	e8 00 00 00 00       	call   19e0 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x19e0>	19dc: R_X86_64_PLT32	memcpy-0x4
+    19e0:	4c 8b 54 24 10       	mov    r10,QWORD PTR [rsp+0x10]
+    19e5:	4c 8b 44 24 08       	mov    r8,QWORD PTR [rsp+0x8]
+    19ea:	4c 8b 0c 24          	mov    r9,QWORD PTR [rsp]
+    19ee:	e9 ac fd ff ff       	jmp    179f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x179f>
+    19f3:	0f b6 44 24 30       	movzx  eax,BYTE PTR [rsp+0x30]
+    19f8:	41 88 00             	mov    BYTE PTR [r8],al
+    19fb:	4c 8b 84 24 e0 00 00 00 	mov    r8,QWORD PTR [rsp+0xe0]
+    1a03:	e9 48 f8 ff ff       	jmp    1250 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1250>
+    1a08:	0f b6 01             	movzx  eax,BYTE PTR [rcx]
+    1a0b:	88 07                	mov    BYTE PTR [rdi],al
+    1a0d:	4c 8b 84 24 e0 00 00 00 	mov    r8,QWORD PTR [rsp+0xe0]
+    1a15:	e9 3d f9 ff ff       	jmp    1357 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1357>
+    1a1a:	0f b6 44 24 30       	movzx  eax,BYTE PTR [rsp+0x30]
+    1a1f:	88 02                	mov    BYTE PTR [rdx],al
+    1a21:	e9 b2 fb ff ff       	jmp    15d8 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x15d8>
+    1a26:	41 0f b6 02          	movzx  eax,BYTE PTR [r10]
+    1a2a:	41 88 00             	mov    BYTE PTR [r8],al
+    1a2d:	e9 79 ff ff ff       	jmp    19ab <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x19ab>
+    1a32:	41 0f b6 02          	movzx  eax,BYTE PTR [r10]
+    1a36:	41 88 01             	mov    BYTE PTR [r9],al
+    1a39:	e9 5a fc ff ff       	jmp    1698 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1698>
+    1a3e:	41 0f b6 02          	movzx  eax,BYTE PTR [r10]
+    1a42:	41 88 00             	mov    BYTE PTR [r8],al
+    1a45:	e9 4c fd ff ff       	jmp    1796 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1796>
+    1a4a:	0f b6 01             	movzx  eax,BYTE PTR [rcx]
+    1a4d:	88 07                	mov    BYTE PTR [rdi],al
+    1a4f:	e9 4b fd ff ff       	jmp    179f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x179f>
+    1a54:	41 0f b6 01          	movzx  eax,BYTE PTR [r9]
+    1a58:	88 01                	mov    BYTE PTR [rcx],al
+    1a5a:	e9 02 fe ff ff       	jmp    1861 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1861>
+    1a5f:	4c 89 f7             	mov    rdi,r14
+    1a62:	e9 7a f6 ff ff       	jmp    10e1 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x10e1>
+    1a67:	48 8d 3d 00 00 00 00 	lea    rdi,[rip+0x0]        # 1a6e <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a6e>	1a6a: R_X86_64_PC32	.LC24-0x4
+    1a6e:	e8 00 00 00 00       	call   1a73 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a73>	1a6f: R_X86_64_PLT32	_ZSt20__throw_length_errorPKc-0x4
+    1a73:	48 8d 3d 00 00 00 00 	lea    rdi,[rip+0x0]        # 1a7a <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a7a>	1a76: R_X86_64_PC32	.LC23-0x4
+    1a7a:	e8 00 00 00 00       	call   1a7f <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a7f>	1a7b: R_X86_64_PLT32	_ZSt19__throw_logic_errorPKc-0x4
+    1a7f:	48 8d 3d 00 00 00 00 	lea    rdi,[rip+0x0]        # 1a86 <_ZN5boost6system26throw_exception_from_errorERKNS0_10error_codeERKNS_15source_locationE+0x1a86>	1a82: R_X86_64_PC32	.LC25-0x4
+    1a86:	e8 00 00 00 00       	call   1a8b <.LC16+0x19e6>	1a87: R_X86_64_PLT32	_ZSt20__throw_length_errorPKc-0x4
+
+Disassembly of section .text.read_inorder:
+
+0000000000000000 <read_inorder>:
+   0:	48 8b 47 10          	mov    rax,QWORD PTR [rdi+0x10]
+   4:	31 d2                	xor    edx,edx
+   6:	48 85 c0             	test   rax,rax
+   9:	74 0a                	je     15 <read_inorder+0x15>
+   b:	48 8d 44 00 ff       	lea    rax,[rax+rax*1-0x1]
+  10:	48 39 c6             	cmp    rsi,rax
+  13:	72 0b                	jb     20 <read_inorder+0x20>
+  15:	48 89 d0             	mov    rax,rdx
+  18:	c3                   	ret
+  19:	0f 1f 80 00 00 00 00 	nop    DWORD PTR [rax+0x0]
+  20:	48 8b 07             	mov    rax,QWORD PTR [rdi]
+  23:	48 8d 0c 76          	lea    rcx,[rsi+rsi*2]
+  27:	48 8d 04 88          	lea    rax,[rax+rcx*4]
+  2b:	80 78 08 00          	cmp    BYTE PTR [rax+0x8],0x0
+  2f:	75 e4                	jne    15 <read_inorder+0x15>
+  31:	80 78 04 00          	cmp    BYTE PTR [rax+0x4],0x0
+  35:	48 0f 45 d0          	cmovne rdx,rax
+  39:	48 89 d0             	mov    rax,rdx
+  3c:	c3                   	ret
+
+Disassembly of section .text.read_heap:
+
+0000000000000000 <read_heap>:
+   0:	48 8b 4f 10          	mov    rcx,QWORD PTR [rdi+0x10]
+   4:	48 89 fa             	mov    rdx,rdi
+   7:	45 31 c0             	xor    r8d,r8d
+   a:	48 85 c9             	test   rcx,rcx
+   d:	74 4c                	je     5b <read_heap+0x5b>
+   f:	48 8d 44 09 ff       	lea    rax,[rcx+rcx*1-0x1]
+  14:	48 39 c6             	cmp    rsi,rax
+  17:	73 42                	jae    5b <read_heap+0x5b>
+  19:	31 c0                	xor    eax,eax
+  1b:	bf 01 00 00 00       	mov    edi,0x1
+  20:	f3 48 0f bc c1       	tzcnt  rax,rcx
+  25:	48 89 f1             	mov    rcx,rsi
+  28:	48 f7 d1             	not    rcx
+  2b:	f3 48 0f bc c9       	tzcnt  rcx,rcx
+  30:	29 c8                	sub    eax,ecx
+  32:	48 d3 ee             	shr    rsi,cl
+  35:	89 c1                	mov    ecx,eax
+  37:	48 d1 ee             	shr    rsi,1
+  3a:	48 d3 e7             	shl    rdi,cl
+  3d:	48 8d 44 3e ff       	lea    rax,[rsi+rdi*1-0x1]
+  42:	48 8d 0c 40          	lea    rcx,[rax+rax*2]
+  46:	48 8b 02             	mov    rax,QWORD PTR [rdx]
+  49:	48 8d 04 88          	lea    rax,[rax+rcx*4]
+  4d:	80 78 08 00          	cmp    BYTE PTR [rax+0x8],0x0
+  51:	75 08                	jne    5b <read_heap+0x5b>
+  53:	80 78 04 00          	cmp    BYTE PTR [rax+0x4],0x0
+  57:	4c 0f 45 c0          	cmovne r8,rax
+  5b:	4c 89 c0             	mov    rax,r8
+  5e:	c3                   	ret
+
+Disassembly of section .text.first_peak:
+
+0000000000000000 <first_peak>:
+   0:	48 8b 47 10          	mov    rax,QWORD PTR [rdi+0x10]
+   4:	31 d2                	xor    edx,edx
+   6:	48 85 c0             	test   rax,rax
+   9:	74 0c                	je     17 <first_peak+0x17>
+   b:	48 8b 17             	mov    rdx,QWORD PTR [rdi]
+   e:	48 0f bd c0          	bsr    rax,rax
+  12:	48 98                	cdqe
+  14:	8b 14 c2             	mov    edx,DWORD PTR [rdx+rax*8]
+  17:	89 d0                	mov    eax,edx
+  19:	c3                   	ret
+
+Disassembly of section .text.leaf_at:
+
+0000000000000000 <leaf_at>:
+   0:	48 3b 77 18          	cmp    rsi,QWORD PTR [rdi+0x18]
+   4:	73 2a                	jae    30 <leaf_at+0x30>
+   6:	55                   	push   rbp
+   7:	48 89 fd             	mov    rbp,rdi
+   a:	48 89 f7             	mov    rdi,rsi
+   d:	53                   	push   rbx
+   e:	48 89 f3             	mov    rbx,rsi
+  11:	48 01 db             	add    rbx,rbx
+  14:	48 83 ec 08          	sub    rsp,0x8
+  18:	e8 00 00 00 00       	call   1d <leaf_at+0x1d>	19: R_X86_64_PLT32	__popcountdi2-0x4
+  1d:	48 98                	cdqe
+  1f:	48 29 c3             	sub    rbx,rax
+  22:	48 8b 45 00          	mov    rax,QWORD PTR [rbp+0x0]
+  26:	8b 04 d8             	mov    eax,DWORD PTR [rax+rbx*8]
+  29:	48 83 c4 08          	add    rsp,0x8
+  2d:	5b                   	pop    rbx
+  2e:	5d                   	pop    rbp
+  2f:	c3                   	ret
+  30:	31 c0                	xor    eax,eax
+  32:	c3                   	ret
+
+Disassembly of section .text.key_at:
+
+0000000000000000 <key_at>:
+   0:	48 8b 47 18          	mov    rax,QWORD PTR [rdi+0x18]
+   4:	a8 01                	test   al,0x1
+   6:	74 17                	je     1f <key_at+0x1f>
+   8:	48 83 f8 01          	cmp    rax,0x1
+   c:	74 0a                	je     18 <key_at+0x18>
+   e:	31 d2                	xor    edx,edx
+  10:	89 d0                	mov    eax,edx
+  12:	c3                   	ret
+  13:	0f 1f 44 00 00       	nop    DWORD PTR [rax+rax*1+0x0]
+  18:	8b 47 08             	mov    eax,DWORD PTR [rdi+0x8]
+  1b:	85 c0                	test   eax,eax
+  1d:	75 ef                	jne    e <key_at+0xe>
+  1f:	48 8b 47 38          	mov    rax,QWORD PTR [rdi+0x38]
+  23:	48 8b 17             	mov    rdx,QWORD PTR [rdi]
+  26:	48 83 f8 ff          	cmp    rax,0xffffffffffffffff
+  2a:	74 e2                	je     e <key_at+0xe>
+  2c:	48 8b 7a 08          	mov    rdi,QWORD PTR [rdx+0x8]
+  30:	40 0f b6 f6          	movzx  esi,sil
+  34:	31 d2                	xor    edx,edx
+  36:	66 2e 0f 1f 84 00 00 00 00 00 	cs nop WORD PTR [rax+rax*1+0x0]
+  40:	48 8d 04 40          	lea    rax,[rax+rax*2]
+  44:	48 8d 0c c7          	lea    rcx,[rdi+rax*8]
+  48:	31 c0                	xor    eax,eax
+  4a:	0f a3 d6             	bt     esi,edx
+  4d:	0f 92 c0             	setb   al
+  50:	48 83 c2 01          	add    rdx,0x1
+  54:	48 8b 44 c1 08       	mov    rax,QWORD PTR [rcx+rax*8+0x8]
+  59:	48 83 fa 03          	cmp    rdx,0x3
+  5d:	74 06                	je     65 <key_at+0x65>
+  5f:	48 83 f8 ff          	cmp    rax,0xffffffffffffffff
+  63:	75 db                	jne    40 <key_at+0x40>
+  65:	31 d2                	xor    edx,edx
+  67:	48 83 f8 ff          	cmp    rax,0xffffffffffffffff
+  6b:	74 a3                	je     10 <key_at+0x10>
+  6d:	48 8d 04 40          	lea    rax,[rax+rax*2]
+  71:	48 8d 04 c7          	lea    rax,[rdi+rax*8]
+  75:	80 78 04 00          	cmp    BYTE PTR [rax+0x4],0x0
+  79:	74 93                	je     e <key_at+0xe>
+  7b:	8b 10                	mov    edx,DWORD PTR [rax]
+  7d:	89 d0                	mov    eax,edx
+  7f:	c3                   	ret
+
+Disassembly of section .text.append_peak:
+
+0000000000000000 <append_peak>:
+   0:	4c 8b 47 10          	mov    r8,QWORD PTR [rdi+0x10]
+   4:	48 89 f8             	mov    rax,rdi
+   7:	89 f2                	mov    edx,esi
+   9:	31 ff                	xor    edi,edi
+   b:	49 83 f8 ff          	cmp    r8,0xffffffffffffffff
+   f:	74 1b                	je     2c <append_peak+0x2c>
+  11:	48 8b 48 08          	mov    rcx,QWORD PTR [rax+0x8]
+  15:	48 83 f9 40          	cmp    rcx,0x40
+  19:	74 15                	je     30 <append_peak+0x30>
+  1b:	be 01 00 00 00       	mov    esi,0x1
+  20:	48 d3 e6             	shl    rsi,cl
+  23:	48 83 ee 01          	sub    rsi,0x1
+  27:	49 39 f0             	cmp    r8,rsi
+  2a:	72 04                	jb     30 <append_peak+0x30>
+  2c:	89 f8                	mov    eax,edi
+  2e:	c3                   	ret
+  2f:	90                   	nop
+  30:	4c 89 c6             	mov    rsi,r8
+  33:	48 f7 d6             	not    rsi
+  36:	f3 48 0f bc f6       	tzcnt  rsi,rsi
+  3b:	4c 63 de             	movsxd r11,esi
+  3e:	85 f6                	test   esi,esi
+  40:	0f 84 8a 00 00 00    	je     d0 <append_peak+0xd0>
+  46:	31 f6                	xor    esi,esi
+  48:	48 39 f1             	cmp    rcx,rsi
+  4b:	74 7b                	je     c8 <append_peak+0xc8>
+  4d:	4c 8b 08             	mov    r9,QWORD PTR [rax]
+  50:	4d 8d 14 f1          	lea    r10,[r9+rsi*8]
+  54:	41 0f b6 7a 04       	movzx  edi,BYTE PTR [r10+0x4]
+  59:	40 84 ff             	test   dil,dil
+  5c:	74 ce                	je     2c <append_peak+0x2c>
+  5e:	48 83 c6 01          	add    rsi,0x1
+  62:	41 03 12             	add    edx,DWORD PTR [r10]
+  65:	49 39 f3             	cmp    r11,rsi
+  68:	75 de                	jne    48 <append_peak+0x48>
+  6a:	4b 8d 0c d9          	lea    rcx,[r9+r11*8]
+  6e:	89 11                	mov    DWORD PTR [rcx],edx
+  70:	48 89 ca             	mov    rdx,rcx
+  73:	4c 29 ca             	sub    rdx,r9
+  76:	c6 41 04 01          	mov    BYTE PTR [rcx+0x4],0x1
+  7a:	83 e2 08             	and    edx,0x8
+  7d:	74 21                	je     a0 <append_peak+0xa0>
+  7f:	41 c6 41 04 00       	mov    BYTE PTR [r9+0x4],0x0
+  84:	49 83 c1 08          	add    r9,0x8
+  88:	4c 39 c9             	cmp    rcx,r9
+  8b:	74 26                	je     b3 <append_peak+0xb3>
+  8d:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nop WORD PTR [rax+rax*1+0x0]
+  98:	0f 1f 84 00 00 00 00 00 	nop    DWORD PTR [rax+rax*1+0x0]
+  a0:	41 c6 41 04 00       	mov    BYTE PTR [r9+0x4],0x0
+  a5:	49 83 c1 10          	add    r9,0x10
+  a9:	41 c6 41 fc 00       	mov    BYTE PTR [r9-0x4],0x0
+  ae:	4c 39 c9             	cmp    rcx,r9
+  b1:	75 ed                	jne    a0 <append_peak+0xa0>
+  b3:	49 83 c0 01          	add    r8,0x1
+  b7:	bf 01 00 00 00       	mov    edi,0x1
+  bc:	4c 89 40 10          	mov    QWORD PTR [rax+0x10],r8
+  c0:	e9 67 ff ff ff       	jmp    2c <append_peak+0x2c>
+  c5:	0f 1f 00             	nop    DWORD PTR [rax]
+  c8:	31 ff                	xor    edi,edi
+  ca:	89 f8                	mov    eax,edi
+  cc:	c3                   	ret
+  cd:	0f 1f 00             	nop    DWORD PTR [rax]
+  d0:	48 8b 08             	mov    rcx,QWORD PTR [rax]
+  d3:	89 11                	mov    DWORD PTR [rcx],edx
+  d5:	c6 41 04 01          	mov    BYTE PTR [rcx+0x4],0x1
+  d9:	eb d8                	jmp    b3 <append_peak+0xb3>
+
+Disassembly of section .text.append_history:
+
+0000000000000000 <append_history>:
+   0:	48 b8 ff ff ff ff ff ff ff 7f 	movabs rax,0x7fffffffffffffff
+   a:	41 57                	push   r15
+   c:	41 56                	push   r14
+   e:	41 55                	push   r13
+  10:	41 54                	push   r12
+  12:	55                   	push   rbp
+  13:	53                   	push   rbx
+  14:	48 83 ec 28          	sub    rsp,0x28
+  18:	48 8b 6f 18          	mov    rbp,QWORD PTR [rdi+0x18]
+  1c:	48 89 7c 24 10       	mov    QWORD PTR [rsp+0x10],rdi
+  21:	48 39 c5             	cmp    rbp,rax
+  24:	0f 84 07 01 00 00    	je     131 <append_history+0x131>
+  2a:	49 89 ec             	mov    r12,rbp
+  2d:	49 83 f4 ff          	xor    r12,0xffffffffffffffff
+  31:	0f 84 11 01 00 00    	je     148 <append_history+0x148>
+  37:	48 89 f9             	mov    rcx,rdi
+  3a:	48 8b 7f 10          	mov    rdi,QWORD PTR [rdi+0x10]
+  3e:	f3 4d 0f bc e4       	tzcnt  r12,r12
+  43:	48 8b 41 08          	mov    rax,QWORD PTR [rcx+0x8]
+  47:	49 63 d4             	movsxd rdx,r12d
+  4a:	48 89 7c 24 18       	mov    QWORD PTR [rsp+0x18],rdi
+  4f:	48 89 04 24          	mov    QWORD PTR [rsp],rax
+  53:	48 c1 e0 03          	shl    rax,0x3
+  57:	48 c1 f8 03          	sar    rax,0x3
+  5b:	48 29 f8             	sub    rax,rdi
+  5e:	48 39 c2             	cmp    rdx,rax
+  61:	0f 83 ca 00 00 00    	jae    131 <append_history+0x131>
+  67:	48 8b 01             	mov    rax,QWORD PTR [rcx]
+  6a:	4c 8d 3c f8          	lea    r15,[rax+rdi*8]
+  6e:	48 89 04 24          	mov    QWORD PTR [rsp],rax
+  72:	41 89 37             	mov    DWORD PTR [r15],esi
+  75:	41 c6 47 04 01       	mov    BYTE PTR [r15+0x4],0x1
+  7a:	45 85 e4             	test   r12d,r12d
+  7d:	0f 84 42 01 00 00    	je     1c5 <append_history+0x1c5>
+  83:	44 89 e0             	mov    eax,r12d
+  86:	4d 8d 6f 08          	lea    r13,[r15+0x8]
+  8a:	45 31 e4             	xor    r12d,r12d
+  8d:	48 89 44 24 08       	mov    QWORD PTR [rsp+0x8],rax
+  92:	4d 89 ee             	mov    r14,r13
+  95:	eb 36                	jmp    cd <append_history+0xcd>
+  97:	66 0f 1f 84 00 00 00 00 00 	nop    WORD PTR [rax+rax*1+0x0]
+  a0:	41 80 7e fc 00       	cmp    BYTE PTR [r14-0x4],0x0
+  a5:	74 58                	je     ff <append_history+0xff>
+  a7:	8b 00                	mov    eax,DWORD PTR [rax]
+  a9:	41 03 46 f8          	add    eax,DWORD PTR [r14-0x8]
+  ad:	41 c6 46 04 01       	mov    BYTE PTR [r14+0x4],0x1
+  b2:	49 83 c6 08          	add    r14,0x8
+  b6:	41 89 46 f8          	mov    DWORD PTR [r14-0x8],eax
+  ba:	49 8d 44 24 01       	lea    rax,[r12+0x1]
+  bf:	48 39 44 24 08       	cmp    QWORD PTR [rsp+0x8],rax
+  c4:	0f 84 c6 00 00 00    	je     190 <append_history+0x190>
+  ca:	49 89 c4             	mov    r12,rax
+  cd:	44 89 e1             	mov    ecx,r12d
+  d0:	48 89 eb             	mov    rbx,rbp
+  d3:	48 d3 eb             	shr    rbx,cl
+  d6:	48 d3 e3             	shl    rbx,cl
+  d9:	48 83 eb 01          	sub    rbx,0x1
+  dd:	48 89 df             	mov    rdi,rbx
+  e0:	e8 00 00 00 00       	call   e5 <append_history+0xe5>	e1: R_X86_64_PLT32	__popcountdi2-0x4
+  e5:	4c 89 e7             	mov    rdi,r12
+  e8:	48 8b 14 24          	mov    rdx,QWORD PTR [rsp]
+  ec:	48 98                	cdqe
+  ee:	48 29 c7             	sub    rdi,rax
+  f1:	48 8d 04 5f          	lea    rax,[rdi+rbx*2]
+  f5:	48 8d 04 c2          	lea    rax,[rdx+rax*8]
+  f9:	80 78 04 00          	cmp    BYTE PTR [rax+0x4],0x0
+  fd:	75 a1                	jne    a0 <append_history+0xa0>
+  ff:	4d 39 f7             	cmp    r15,r14
+ 102:	75 20                	jne    124 <append_history+0x124>
+ 104:	eb 2b                	jmp    131 <append_history+0x131>
+ 106:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nop WORD PTR [rax+rax*1+0x0]
+ 111:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nop WORD PTR [rax+rax*1+0x0]
+ 11c:	0f 1f 40 00          	nop    DWORD PTR [rax+0x0]
+ 120:	49 83 c5 08          	add    r13,0x8
+ 124:	41 c6 47 04 00       	mov    BYTE PTR [r15+0x4],0x0
+ 129:	4d 89 ef             	mov    r15,r13
+ 12c:	4d 39 f5             	cmp    r13,r14
+ 12f:	75 ef                	jne    120 <append_history+0x120>
+ 131:	48 83 c4 28          	add    rsp,0x28
+ 135:	31 c0                	xor    eax,eax
+ 137:	5b                   	pop    rbx
+ 138:	5d                   	pop    rbp
+ 139:	41 5c                	pop    r12
+ 13b:	41 5d                	pop    r13
+ 13d:	41 5e                	pop    r14
+ 13f:	41 5f                	pop    r15
+ 141:	c3                   	ret
+ 142:	66 0f 1f 44 00 00    	nop    WORD PTR [rax+rax*1+0x0]
+ 148:	48 8b 47 08          	mov    rax,QWORD PTR [rdi+0x8]
+ 14c:	48 8b 57 10          	mov    rdx,QWORD PTR [rdi+0x10]
+ 150:	48 89 04 24          	mov    QWORD PTR [rsp],rax
+ 154:	48 c1 e0 03          	shl    rax,0x3
+ 158:	48 c1 f8 03          	sar    rax,0x3
+ 15c:	48 89 54 24 18       	mov    QWORD PTR [rsp+0x18],rdx
+ 161:	48 29 d0             	sub    rax,rdx
+ 164:	48 83 f8 40          	cmp    rax,0x40
+ 168:	76 c7                	jbe    131 <append_history+0x131>
+ 16a:	48 8b 07             	mov    rax,QWORD PTR [rdi]
+ 16d:	41 bc 40 00 00 00    	mov    r12d,0x40
+ 173:	4c 8d 3c d0          	lea    r15,[rax+rdx*8]
+ 177:	48 89 04 24          	mov    QWORD PTR [rsp],rax
+ 17b:	41 89 37             	mov    DWORD PTR [r15],esi
+ 17e:	41 c6 47 04 01       	mov    BYTE PTR [r15+0x4],0x1
+ 183:	e9 fb fe ff ff       	jmp    83 <append_history+0x83>
+ 188:	0f 1f 84 00 00 00 00 00 	nop    DWORD PTR [rax+rax*1+0x0]
+ 190:	49 8d 4c 24 02       	lea    rcx,[r12+0x2]
+ 195:	48 8b 44 24 18       	mov    rax,QWORD PTR [rsp+0x18]
+ 19a:	48 83 c5 01          	add    rbp,0x1
+ 19e:	48 01 c8             	add    rax,rcx
+ 1a1:	48 89 c1             	mov    rcx,rax
+ 1a4:	48 8b 44 24 10       	mov    rax,QWORD PTR [rsp+0x10]
+ 1a9:	48 89 48 10          	mov    QWORD PTR [rax+0x10],rcx
+ 1ad:	48 89 68 18          	mov    QWORD PTR [rax+0x18],rbp
+ 1b1:	48 83 c4 28          	add    rsp,0x28
+ 1b5:	b8 01 00 00 00       	mov    eax,0x1
+ 1ba:	5b                   	pop    rbx
+ 1bb:	5d                   	pop    rbp
+ 1bc:	41 5c                	pop    r12
+ 1be:	41 5d                	pop    r13
+ 1c0:	41 5e                	pop    r14
+ 1c2:	41 5f                	pop    r15
+ 1c4:	c3                   	ret
+ 1c5:	b9 01 00 00 00       	mov    ecx,0x1
+ 1ca:	eb c9                	jmp    195 <append_history+0x195>

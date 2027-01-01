@@ -1,0 +1,46 @@
+EXM-002 before moving the example headers
+check-example.cpp:1:10: fatal error: intrusive/examples/bitcoin/merkle.hpp: No such file or directory
+    1 | #include <intrusive/examples/bitcoin/merkle.hpp>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+The native linker also found a name collision between an object folder and its executable.
+/usr/bin/ld: cannot open output file bitcoin: Is a directory
+The original checker expected a named target for each protocol.
+ValueError: Missing or duplicate profile check bitcoin
+The requested include compiled and its consumer ran after moving the sources.
+PASS explicit example path
+Structural target, visibility, dependency, sibling and missing output controls
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 1.433s
+
+OK
+The first report reader failed to reject a missing single-header compile.
+AssertionError: ValueError not raised
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.018s
+
+OK
+
+Quoted include from a separate consumer. Expected value from Python hashlib.
+#include "intrusive/examples/bitcoin/merkle.hpp"
+#include <cstdio>
+
+namespace btc = webcpp::intrusive::examples::bitcoin;
+
+int main() {
+    btc::digest first{}, second{};
+    first[0] = 1;
+    second[0] = 2;
+    auto parent = btc::hash_pair(0, first, second);
+    if (!parent) return 1;
+    for (auto value : *parent) std::printf("%02x", static_cast<unsigned>(value));
+    std::puts("");
+}
+PASS gcc, core and digest paths alone exclude the example
+PASS gcc exceptions=on explicit example include, double SHA-256 for two ordered transaction IDs 4bb6dd7f695e21b2665306aa4af643b21aaed64ee28baf98fc0baac77a6e8fff
+PASS gcc exceptions=off explicit example include, double SHA-256 for two ordered transaction IDs 4bb6dd7f695e21b2665306aa4af643b21aaed64ee28baf98fc0baac77a6e8fff
+PASS clang, core and digest paths alone exclude the example
+PASS clang exceptions=on explicit example include, double SHA-256 for two ordered transaction IDs 4bb6dd7f695e21b2665306aa4af643b21aaed64ee28baf98fc0baac77a6e8fff
+PASS clang exceptions=off explicit example include, double SHA-256 for two ordered transaction IDs 4bb6dd7f695e21b2665306aa4af643b21aaed64ee28baf98fc0baac77a6e8fff

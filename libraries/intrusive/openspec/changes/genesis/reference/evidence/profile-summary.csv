@@ -1,0 +1,13 @@
+mode,log,driver,protocol,scope,files,source_cases,selected_cases,excluded_cases,cpp_records,positive,negative,incomplete,generated,overlapping_records
+on,profiles.log,sequence,BTC,primary,3,17,17,0,24,24,0,0,0,0
+on,profiles.log,sequence,BT2,primary,12,20,20,0,47,42,3,2,0,0
+on,profiles.log,mls,MLS,primary,6,132,128,4,128,128,0,0,0,0
+on,profiles.log,forest,Utreexo,primary,4,76,76,0,76,74,2,0,512,28
+on,profiles.log,sparse,MS-SMT,primary,8,9,9,0,8,7,1,0,0,0
+on,profiles.log,sequence,CT,auxiliary,685,685,685,0,685,43,642,0,0,0
+off,profiles-no.log,sequence,BTC,primary,3,17,17,0,24,24,0,0,0,0
+off,profiles-no.log,sequence,BT2,primary,12,20,20,0,47,42,3,2,0,0
+off,profiles-no.log,mls,MLS,primary,6,132,128,4,128,128,0,0,0,0
+off,profiles-no.log,forest,Utreexo,primary,4,76,76,0,76,74,2,0,512,28
+off,profiles-no.log,sparse,MS-SMT,primary,8,9,9,0,8,7,1,0,0,0
+off,profiles-no.log,sequence,CT,auxiliary,685,685,685,0,685,43,642,0,0,0

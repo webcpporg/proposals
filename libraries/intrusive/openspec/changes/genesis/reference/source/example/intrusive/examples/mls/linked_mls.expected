@@ -1,0 +1,5 @@
+position 0 occupied
+position 1 blank
+position 2 blank
+parent 1 sibling 2
+visited 3

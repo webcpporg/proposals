@@ -1,0 +1,3 @@
+test/dense_test.cpp:29:15: error: static assertion failed
+   29 | static_assert(!std::is_assignable_v<wi::dense_view<commitment>&,wi::dense_view<commitment>>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -1,0 +1,25 @@
+clang version 24.0.0git (https:/github.com/llvm/llvm-project f718ebe873411a562ef6e5c27da36d75b7aaec98)
+Target: x86_64-unknown-linux-gnu
+Thread model: posix
+MODE exceptions
+No errors detected.
+PASS SHR-001
+PASS SHR-002
+PASS SHR-003
+PASS SHR-004
+PASS SHR-005
+PASS SHR-006
+PASS SHR-007
+PASS SHR-008
+PASS SHR-009
+MODE no-exceptions
+No errors detected.
+PASS SHR-001
+PASS SHR-002
+PASS SHR-003
+PASS SHR-004
+PASS SHR-005
+PASS SHR-006
+PASS SHR-007
+PASS SHR-008
+PASS SHR-009

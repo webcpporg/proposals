@@ -1,0 +1,13 @@
+include-boundaries 0 0
+licence 0 0
+bare-throw 0 0
+blank-lines 0 0
+changelog 0 0
+doc-code-spans 0 0
+doc-comments 0 0
+jam-comments 0 0
+line-length 0 0
+native-exists 0 0
+nodiscard-results 0 0
+octal-escapes 0 0
+raw-rules 0 0

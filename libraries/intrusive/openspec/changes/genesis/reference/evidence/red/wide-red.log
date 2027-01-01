@@ -1,0 +1,7 @@
+test/frontier.cpp:203:15: error: static assertion failed due to requirement 'wi::required_levels(unsigned long long{1} << 32) == 33'
+  203 | static_assert(wi::required_levels(std::uint64_t{1} << 32) == 33);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+test/frontier.cpp:203:59: note: expression evaluates to '0 == 33'
+  203 | static_assert(wi::required_levels(std::uint64_t{1} << 32) == 33);
+      |               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~
+1 error generated.

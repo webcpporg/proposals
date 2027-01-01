@@ -1,0 +1,38 @@
+test_annex (__main__.AcceptanceTests.test_annex) ... ok
+test_borrowed (__main__.AcceptanceTests.test_borrowed) ... ok
+test_clang_evidence (__main__.AcceptanceTests.test_clang_evidence) ... ok
+test_coverage_inventory (__main__.AcceptanceTests.test_coverage_inventory) ... ok
+test_distinct_programs (__main__.AcceptanceTests.test_distinct_programs) ... ok
+test_each_delegation_once (__main__.AcceptanceTests.test_each_delegation_once) ... ok
+test_example_dependencies (__main__.AcceptanceTests.test_example_dependencies) ... ok
+test_installed_boundary (__main__.AcceptanceTests.test_installed_boundary) ... ok
+test_lane_import (__main__.AcceptanceTests.test_lane_import) ... ok
+test_missing_and_duplicate (__main__.AcceptanceTests.test_missing_and_duplicate) ... ok
+test_missing_lane_duplicate_and_bad_exit (__main__.AcceptanceTests.test_missing_lane_duplicate_and_bad_exit) ... ok
+test_missing_program_and_missing_function (__main__.AcceptanceTests.test_missing_program_and_missing_function) ... ok
+test_no_historical_pass (__main__.AcceptanceTests.test_no_historical_pass) ... ok
+test_operation_clients (__main__.AcceptanceTests.test_operation_clients) ... ok
+test_operation_headers (__main__.AcceptanceTests.test_operation_headers) ... ok
+test_profile_client_evidence (__main__.AcceptanceTests.test_profile_client_evidence) ... ok
+test_profile_isolation (__main__.AcceptanceTests.test_profile_isolation) ... ok
+test_registered_headers (__main__.AcceptanceTests.test_registered_headers) ... ok
+test_reject_toolset_substitution (__main__.AcceptanceTests.test_reject_toolset_substitution) ... ok
+test_scope (__main__.AcceptanceTests.test_scope) ... ok
+test_shared (__main__.AcceptanceTests.test_shared) ... ok
+test_shared_fingerprints (__main__.AcceptanceTests.test_shared_fingerprints) ... ok
+test_stale_and_unreviewed (__main__.AcceptanceTests.test_stale_and_unreviewed) ... ok
+test_standalone_modes (__main__.AcceptanceTests.test_standalone_modes) ... ok
+test_structural_targets (__main__.AcceptanceTests.test_structural_targets) ... ok
+test_supplemental_matrix (__main__.AcceptanceTests.test_supplemental_matrix) ... ok
+test_unreachable_tree_header (__main__.AcceptanceTests.test_unreachable_tree_header) ... ok
+test_web_inventory (__main__.AcceptanceTests.test_web_inventory) ... ok
+test_wrong_scope (__main__.AcceptanceTests.test_wrong_scope) ... ok
+
+----------------------------------------------------------------------
+Ran 29 tests in 1.084s
+
+OK
+Release 151 checks per compiler, Chromium 96 programs
+graph 12 matching configurations and output fields
+sparse 34 matching configurations and output fields
+sequence 18 matching configurations and output fields

@@ -1,0 +1,23 @@
+Review of installed headers and example placement
+Initial compile of the example consumer with the proposed local includes
+independent.cpp:2:10: fatal error: merkle_bitcoin.hpp: No such file or directory
+    2 | #include "merkle_bitcoin.hpp"
+      |          ^~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+
+Initial negative check of an example header included from an installed header
+F
+======================================================================
+FAIL: test_installed_boundary (__main__.AcceptanceTests.test_installed_boundary) (line='#include "merkle_bitcoin.hpp"')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "controls/acceptance_test.py", line 44, in test_installed_boundary
+    with self.assertRaises(ValueError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.501s
+
+FAILED (failures=1)
+Current local includes compile with GCC 14.

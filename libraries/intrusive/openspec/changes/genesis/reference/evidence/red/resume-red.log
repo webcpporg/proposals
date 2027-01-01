@@ -1,0 +1,11 @@
+test/cursor_test.cpp(28): test '!nested_result && nested_result.error()==wi::error::invalid_state' failed in function 'callback_cancellation()::<lambda(const int&, bool)>'
+test/cursor_test.cpp(31): test 'local_frames[0].vertex.has_value()' failed in function 'callback_cancellation()::<lambda(const int&, bool)>'
+test/cursor_test.cpp(36): test 'walk_cursor.step(1,4,child_fn,visitor_fn)==state::cancelled' failed in function 'void callback_cancellation()'
+test/cursor_test.cpp(28): test '!nested_result && nested_result.error()==wi::error::invalid_state' failed in function 'callback_cancellation()::<lambda(const int&, bool)>'
+test/cursor_test.cpp(36): test 'walk_cursor.step(1,4,child_fn,visitor_fn)==state::cancelled' failed in function 'void callback_cancellation()'
+test/cursor_test.cpp(37): test 'walk_cursor.terminal()&&!local_frames[0].vertex' failed in function 'void callback_cancellation()'
+test/cursor_test.cpp(28): test '!nested_result && nested_result.error()==wi::error::invalid_state' failed in function 'callback_cancellation()::<lambda(const int&, bool)>'
+test/cursor_test.cpp(28): test '!nested_result && nested_result.error()==wi::error::invalid_state' failed in function 'callback_cancellation()::<lambda(const int&, bool)>'
+test/cursor_test.cpp(31): test 'local_frames[0].vertex.has_value()' failed in function 'callback_cancellation()::<lambda(const int&, bool)>'
+test/cursor_test.cpp(36): test 'walk_cursor.step(1,4,child_fn,visitor_fn)==state::cancelled' failed in function 'void callback_cancellation()'
+10 errors detected.

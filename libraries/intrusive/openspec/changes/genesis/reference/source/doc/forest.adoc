@@ -1,0 +1,161 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-forest]
+== Keep a forest of authenticated peaks
+
+A client may need a commitment after every insertion. Keeping only a list
+of complete binary peaks avoids retaining each input. A client serving
+proofs needs additional data. A client comparing several historical versions
+needs to preserve shared identities. Choose the representation according to
+which of those queries the client must answer.
+
+[cols="2,3,3",options="header"]
+|===
+|Model |What survives |What a query needs
+|`forest_stump` |Historical count and at most 63 active peak slots |A borrowed witness for the requested keys
+|`mmr` |Every position in append order |An exclusive array of optional commitments
+|`snapshot_pool` |Immutable leaves and parents shared between roots |Live root descriptors and the original pool
+|===
+
+=== Count history separately from membership
+
+When seven leaves have arrived, the set bits of seven select peaks of
+heights two, one and zero. The eighth leaf closes three binary carries.
+The following diagram labels materialized entries by zero-based postorder
+position.
+
+[literal]
+....
+Seven leaves                      Eighth append
+
+          6                            14
+       /     \                       /    \
+      2       5       9             6      13
+     / \     / \     / \           ...    /  \
+    0   1   3   4   7   8   10           9    12
+                                        ...  /  \
+                                            10  11
+....
+
+An MMR with n leaves has `2n - popcount(n)` nodes. For seven leaves
+that gives eleven entries with peaks 6, 9 and 10. For eight leaves
+there are fifteen entries and one peak. A materialized MMR supplies
+the zero-based position of each new parent to the combining function.
+Use `mmr_encode` and `mmr_decode` for either numbering base. A request for
+`mmr_ancestor` in distinct peaks succeeds with an empty optional.
+The https://docs.grin.mw/wiki/chain-state/merkle-mountain-range/[Grin overview]
+shows this geometry and a separate convention for hashing positions and
+combining peaks. Choose those rules explicitly when that profile applies.
+
+Utreexo uses similar carries but stores peak commitments in decreasing
+height order. A deletion can promote one child or leave a vacant peak.
+The historical counter stays unchanged. A vacant slot is a disengaged
+optional. The fixture adapter translates the external all-zero marker at
+the boundary. A proof address consists of a height and horizontal offset.
+Use `forest_decode` for a row-major label and `forest_encode` for the inverse.
+The pinned Rust JSON counts rows up to the ceiling of log2 of the allocation
+count. The Go and Rust proof APIs also use a fixed row ceiling of 63.
+Never interpret one numbering system as another by copying the integer.
+
+=== Append Utreexo leaves and build a multiproof
+
+The Rust fixture hashes each one-byte preimage with SHA-256. A real
+consumer supplies its own leaf commitments. Parents use SHA-512/256,
+which has its own initialization values. Truncating SHA-512 gives a
+different commitment. Passing a ready leaf to `append_forest` keeps the
+first peak byte for byte.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/utreexo/forest.hpp[tag=profile,indent=0]
+----
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/utreexo/utreexo.cpp[tag=append,indent=0]
+----
+
+The following source discloses just the siblings needed to remove two
+leaves and keep a proof for another. In a larger implementation this
+lookup could consult a materialized forest. A stump contains insufficient
+history for the lookup. Targets may arrive out of order. The algorithm
+keeps each position paired with its commitment, requests missing siblings
+in ascending row order and checks each reconstructed peak at its own slot.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/utreexo/utreexo.cpp[tag=prove,indent=0]
+----
+
+=== Retain a proof across a mixed update
+
+`update_forest` verifies both input witnesses against the previous state
+before contracting shared paths. Only after the deletions does it append
+the new leaves. Pass indices into the addition sequence to remember fresh
+leaves. The empty list here keeps only the existing claim.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/utreexo/utreexo.cpp[tag=update,indent=0]
+----
+
+[listing]
+----
+include::{examples}/intrusive/examples/utreexo/utreexo.expected[]
+----
+
+The resulting `after` snapshot owns its peak values. The `cells` view
+borrows the work buffer until its next use. Copy its entries or project
+the selected fields before reusing that buffer, as the example does.
+Deletion entries refer to `origin`. Addition entries, witnesses and
+retained claims use `where`. A destroyed entry identifies a vacant
+peak consumed during a carry. Several flags can apply to one cell.
+Use disjoint input, output and work spans. A malformed witness is an error.
+A mismatching digest returns false in `verify_forest_proof` and prevents
+a new state from being issued by `update_forest`.
+
+The explicit work buffer scales with disclosed and inserted nodes, including
+the siblings. The combined update sorts those entries and takes O(k log k)
+time for k entries plus the provider cost. Peak-only append takes constant
+amortized carries, with at most 62 carries in one successful append.
+
+=== Compare versions without mutating either root
+
+A `snapshot_pool` stores immutable equal-height branches. The client keeps
+a descriptor for each root of interest. A replacement copies one root path
+and preserves the identities of the siblings. For example, replacing the
+second asset in a complete four-asset tree copies that asset, its parent
+and the root. The entire right branch retains the same physical nodes.
+
+[literal]
+....
+  original -> (AB, CD)         updated -> (AB', CD)
+                |   |                       |    |
+                |   +----------> (C,D) <---------+
+                v                           |
+              (A,B)                       (A,B')
+....
+
+The comparison operation `diff` examines a pair of identities before
+descending. Equal identities skip the whole branch. Different identities
+with equal leaf values produce no delta. Apply each reported replacement
+to a candidate root to replay the change. Cost follows the number of
+compared occurrences. A heavily shared graph can expose many occurrences
+even when it occupies very little memory.
+
+The caller retains the backing slots for the lifetime of the pool.
+`collect` takes the complete set of live roots and returns the number of
+reclaimed positions. It checks all handles before marking the reachable
+union. A recycled slot has a new generation, so a stale handle cannot
+refer to its replacement. Never collect while traversing or keep references
+to reclaimed commitments. A descriptor has no validity beyond its pool.
+
+Callbacks that compute commitments or provide siblings must leave the
+active data structure, its storage and its inputs unchanged. In particular,
+do not call an editing operation on a pool from a parent combiner. A
+`diff` visitor may create new versions because that operation only reads
+previously published identities. It may never collect the pool.

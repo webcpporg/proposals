@@ -1,0 +1,5 @@
+scenario_id,test,evidence_detail,status
+GEN-018,controls/comparison.cpp::invalid_shape,An external binary reader enforces mandatory children and the degree budget. fold_hashes rejects the reported errors after 3 and 5 reads and detects a cycle after 1. Every frame is released.,pass
+GEN-025,controls/comparison.cpp::alias_contract,A dense slot accepts its own prior value by copy. Client staging supports final output overlapping input. The client rejects full or partial scratch alias before invoking the disjoint-only generator and checks the unchanged original.,pass
+GEN-046,controls/comparison.cpp::backends,"WebCPP.Hash SHA-256 via Hash2, OpenSSL 3.5.7 and BearSSL f8a2f3d produces byte-identical eight leaves, seven parents including the independently anchored root and all eight three-sibling proofs. A separate static assertion checks that SHA3-256 is unavailable on BearSSL.",pass
+TOP-MIG-009,controls/comparison.cpp::dispatch,"Historical and candidate sparse inclusion verification both select the const parent. Independent expected order, child operands, bit positions and heights match all seven recorded calls.",pass

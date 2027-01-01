@@ -1,0 +1,22 @@
+controls/shared_gen.cpp: In function ‘int main()’:
+controls/shared_gen.cpp:9:5: error: ‘fold_constraints’ was not declared in this scope
+    9 |     fold_constraints();
+      |     ^~~~~~~~~~~~~~~~
+controls/shared_gen.cpp:10:5: error: ‘projection_paths’ was not declared in this scope
+   10 |     projection_paths();
+      |     ^~~~~~~~~~~~~~~~
+controls/shared_gen.cpp:11:5: error: ‘subtree’ was not declared in this scope
+   11 |     subtree();
+      |     ^~~~~~~
+controls/shared_gen.cpp:12:5: error: ‘logical_levels’ was not declared in this scope
+   12 |     logical_levels();
+      |     ^~~~~~~~~~~~~~
+controls/shared_gen.cpp:13:5: error: ‘presence’ was not declared in this scope
+   13 |     presence();
+      |     ^~~~~~~~
+controls/shared_gen.cpp:14:5: error: ‘guarded_path’ was not declared in this scope
+   14 |     guarded_path();
+      |     ^~~~~~~~~~~~
+controls/shared_gen.cpp:15:5: error: ‘copy_peaks’ was not declared in this scope
+   15 |     copy_peaks();
+      |     ^~~~~~~~~~

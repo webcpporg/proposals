@@ -1,0 +1,7 @@
+scenario_id,test,evidence_detail,status
+TOP-TRI-004,controls/extra.cpp::odd_segments,A borrowed nibble view of three public Patricia slots reads the 012 branch and the unequal three-nibble terminal suffixes 345 and bcf. Both original record addresses survive.,pass
+TOP-TRI-009,controls/extra.cpp::wide_path,A linked graph with 256 first-level choices and just two deeper edges yields positions 0 256 257 258. A missing final choice returns missing_node. Both paths have zero ordinary C++ allocations.,pass
+TOP-CUR-007,controls/extra.cpp::bounded_walks,Boost breadth_first_visit on as_graph with the bounded client buffer peaks at four entries. fold_hashes needs three frames. Exact sizes succeed. Zero and one-short buffers report insufficient_capacity with intact guards.,pass
+TOP-CUR-010,controls/extra.cpp::bounded_walks,A positive allocation counter control precedes six measured walks. BFS visits all seven implicit positions and fold counts the four leaves. Queue and stack peaks and zero ordinary C++ allocations are reported in evidence/extra.log.,pass
+TOP-TRE-009,controls/extra.cpp::directed_tree,"Client validation via visit_graph and in_degree separates a valid directed tree from a diamond DAG with two parents, two roots, an unreachable component with a self-loop and a reachable cycle.",pass
+BST-008,controls/extra.cpp::interleave,Two independent sparse trees use the real Taproot Assets V0 and V1 rules and known roots. A late sum overflow preserves the V1 leaf and root. A subsequent V0 update changes only its own cache generation and total.,pass

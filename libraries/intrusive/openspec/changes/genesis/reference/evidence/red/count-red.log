@@ -1,0 +1,9 @@
+test/frontier.cpp:30:42: error: static assertion failed
+   30 | static_assert(accepts_count<unsigned> && !accepts_count<bool>);
+      |                                          ^~~~~~~~~~~~~~~~~~~~
+test/frontier.cpp:31:15: error: static assertion failed
+   31 | static_assert(!accepts_count<unsigned const> && !accepts_count<char16_t>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+test/linked_test.cpp:46:15: error: static assertion failed
+   46 | static_assert(!borrows_temporary<default_tree> && !borrows_traits<default_tree>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

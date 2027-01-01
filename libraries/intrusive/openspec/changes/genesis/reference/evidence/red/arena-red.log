@@ -1,0 +1,6 @@
+test/sparse_test.cpp:363:15: error: static assertion failed
+  363 | static_assert(!valid_arena<missing_columns>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+test/sparse_test.cpp:364:15: error: static assertion failed
+  364 | static_assert(!valid_arena<throwing_column>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~

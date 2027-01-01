@@ -1,0 +1,6 @@
+test/algorithm_views.cpp:80:15: error: static assertion failed
+   80 | static_assert(!wi::commitment_view<mutable_lookup>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+test/dense_test.cpp:37:15: error: static assertion failed
+   37 | static_assert(!dense_sink<void (*)(std::size_t, unsigned)>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

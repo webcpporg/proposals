@@ -1,0 +1,232 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-reading]
+== Structures in the literature
+
+These references explain the ideas behind the interfaces. The linked
+Wikipedia articles introduce the vocabulary. Textbooks and papers give
+the algorithms and their assumptions. A protocol specification defines
+which bytes a particular application commits to. The contracts of this
+library describe what a call does with the storage you supply.
+
+[#reading-binary]
+=== Binary trees, layouts and traversal
+
+* Wikipedia contributors,
+  https://en.wikipedia.org/wiki/Tree_(data_structure)[Tree (data structure)],
+  https://en.wikipedia.org/wiki/Binary_tree[Binary tree] and
+  https://en.wikipedia.org/wiki/Tree_traversal[Tree traversal].
+  A binary node has at most two children. A perfect tree imposes the
+  additional requirements that every branch have both children and all
+  leaves have the same depth. Compare <<webcpp-intrusive-perfect_tree,`perfect_tree`>>
+  with <<webcpp-intrusive-linked_tree,`linked_tree`>>, where either child may be absent.
+* Pat Morin, https://opendatastructures.org/ods-cpp/6_1_Basic_Binary_Tree.html[Open Data Structures (in {cpp}), section 6.1],
+  especially 6.1.2. Parent links let a traversal return to an ancestor
+  without storing the path separately. Try the three orders in the
+  <<intrusive-linked-members,linked tree example>>.
+* Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest and Clifford Stein,
+  https://mitpress.mit.edu/9780262046305/introduction-to-algorithms/[Introduction to Algorithms, fourth edition],
+  MIT Press, 2022. Sections 6.1 and 10.3 cover heap layout and rooted
+  trees. <<webcpp-intrusive-layout,`layout::heap`>> uses the level order.
+  It imposes no priority rule on the values. In particular, a smaller
+  commitment never moves above a larger one just because of its value.
+
+[#reading-hooks]
+=== Hooks and caller ownership
+
+* Olaf Krzikalla and Ion Gaztañaga, Boost.Intrusive 1.93,
+  https://www.boost.org/doc/libs/1_93_0/doc/html/intrusive/usage.html[How to use Boost.Intrusive]
+  and https://www.boost.org/doc/libs/1_93_0/doc/html/intrusive/safe_hook.html[Safe hooks].
+  A base hook and a member hook provide different ways of embedding link
+  storage. Each simultaneous membership needs its own independent links.
+* Boost.Intrusive 1.93,
+  https://www.boost.org/doc/libs/1_93_0/doc/html/intrusive/bst_hooks.html[Binary search tree hooks].
+  The hooks provide left, right and parent links. WebCPP uses them for a
+  positional tree. A caller selects the side, so in-order iteration need
+  not produce sorted keys.
+
+[#reading-merkle]
+=== Merkle trees and authenticated logs
+
+* Wikipedia contributors, https://en.wikipedia.org/wiki/Merkle_tree[Merkle tree].
+  Begin with the picture of data blocks, leaf hashes and parent hashes.
+  In <<intrusive-introduction,the four-leaf example>>, each letter already
+  stands for the result of the application rule at that leaf.
+* Ralph C. Merkle, https://doi.org/10.1109/SP.1980.10006[Protocols for Public Key Cryptosystems],
+  IEEE Symposium on Security and Privacy, 1980. Historical background on
+  tree authentication. The hash function and serialization used in a
+  current application come from that application's specification.
+* Scott A. Crosby and Dan S. Wallach,
+  https://static.usenix.org/event/sec09/tech/full_papers/crosby.pdf[Efficient Data Structures for Tamper-Evident Logging],
+  USENIX Security, 2009, section 3. A history tree relates a particular
+  root to a prefix length. This explains why a consistency check takes two
+  lengths as well as two roots.
+
+[#reading-frontier]
+=== Incremental trees and the frontier
+
+The incremental tree describes *what grows*. The frontier describes *what
+the implementation retains*. With 13 inputs, our table contains the
+roots of three complete subtrees. A reader can extend the sequence using
+those roots, even after discarding the earlier leaves.
+
+* The https://zips.z.cash/protocol/protocol.pdf[Zcash Protocol Specification],
+  sections 3.8 and 4.9, describes fixed-depth incremental note commitment
+  trees and their paths. It supplies an example of the tree model.
+* The Zcash {cpp} implementation uses the names
+  https://github.com/zcash/zcash/blob/089de245b7cb6d0fecad4932af7d09c82121582b/src/zcash/IncrementalMerkleTree.hpp#L143[`IncrementalMerkleTree`]
+  and https://github.com/zcash/zcash/blob/089de245b7cb6d0fecad4932af7d09c82121582b/src/zcash/IncrementalMerkleTree.hpp#L340[`OrchardMerkleFrontier`].
+  In Rust, `incrementalmerkletree` 0.9.2 documents
+  https://docs.rs/incrementalmerkletree/0.9.2/incrementalmerkletree/frontier/struct.Frontier.html[`Frontier`]
+  and https://docs.rs/incrementalmerkletree/0.9.2/incrementalmerkletree/frontier/struct.NonEmptyFrontier.html[`NonEmptyFrontier`].
+  The Rust representation retains the last leaf and information for its
+  witness. The name alone does not specify which nodes are stored.
+* Transparency Dev,
+  https://github.com/transparency-dev/merkle/blob/6287513ca898db91fa5e4b151c7a4622714dac2c/docs/compact_ranges.md[Compact Ranges],
+  sections _Definition_ and _Merging Compact Ranges_. For a prefix starting
+  at zero, the minimal cover by perfect subtrees explains precisely which
+  peaks our <<webcpp-intrusive-basic_frontier,frontier>> iterates.
+* Cormen et al., _Introduction to Algorithms_, fourth edition, section 16.1.
+  Incrementing a binary counter explains the cost of a carry chain.
+  Over n consecutive appends from empty, the number of parent combinations
+  during insertion is n minus the number of peaks left. Each combination
+  removes one outstanding root. Finalization is a separate cost.
+
+[#reading-forest]
+=== Mountains and forests
+
+* Grin documentation,
+  https://docs.grin.mw/wiki/chain-state/merkle-mountain-range/[Merkle Mountain Ranges].
+  Follow the append order to see why an MMR keeps old parents and can
+  expose more than one peak. Check the index base when translating
+  positions. The local <<webcpp-intrusive-mmr,`mmr`>> uses zero-based postorder.
+* The Utreexo
+  https://github.com/utreexo/utreexo/blob/a4a905f65434cd610c9ed8c48e59ce9f55ba06a0/stump.go[Go stump implementation]
+  distinguishes roots and historical leaf count from the proof data needed
+  to update them. The <<intrusive-forest,forest example>> explains why
+  deleting a leaf does not rewind the counter.
+
+[#reading-trie]
+=== Tries, compressed prefixes and sparse maps
+
+* Wikipedia contributors,
+  https://en.wikipedia.org/wiki/Trie[Trie] and
+  https://en.wikipedia.org/wiki/Radix_tree[Radix tree].
+  A prefix selects a subtree. Compression can skip a run with only one
+  continuation, provided the lookup still validates that run.
+* Robert Sedgewick and Kevin Wayne,
+  https://algs4.cs.princeton.edu/52trie/[Algorithms, fourth edition, section 5.2, Tries].
+  Compare exact lookup with longest prefix matching. Their string examples
+  use characters. <<webcpp-intrusive-radix_index,`radix_index`>> uses a bit
+  count and keeps leading zero bits significant.
+* Donald R. Morrison,
+  https://doi.org/10.1145/321479.321481[PATRICIA, Practical Algorithm To Retrieve Information Coded in Alphanumeric],
+  _Journal of the ACM_ 15(4), 1968, pp. 514-534. For an implementation
+  comparison see John Hentosh's
+  https://algs4.cs.princeton.edu/code/edu/princeton/cs/algs4/PatriciaST.java.html[PatriciaST].
+  Our index stores complete bounded prefixes and permits an empty fallback
+  prefix. It does not adopt the Java representation.
+* Adam Eijdenberg, Ben Laurie and Al Cutter,
+  https://github.com/google/trillian/blob/a63e0dc4cb93798be85b35bd8fcff3ad7b17a1ec/docs/papers/VerifiableDataStructures.pdf[Verifiable Data Structures],
+  _Verifiable Maps_. A key selects a path even when the map is almost
+  empty. The <<intrusive-sparse-members,sparse tree>> omits storage for empty
+  branches while still accounting for their commitments at the correct height.
+
+[#reading-persistence]
+=== Persistent trees, sharing and reclamation
+
+* Wikipedia contributors,
+  https://en.wikipedia.org/wiki/Persistent_data_structure[Persistent data structure]
+  and https://en.wikipedia.org/wiki/Directed_acyclic_graph[Directed acyclic graph].
+  Each version has a tree-shaped view. Drawing all the versions together can
+  reveal a shared subtree with more than one incoming edge.
+* James R. Driscoll, Neil Sarnak, Daniel D. Sleator and Robert E. Tarjan,
+  https://www.cs.cmu.edu/~sleator/papers/Persistence.htm[Making Data Structures Persistent],
+  _Journal of Computer and System Sciences_ 38(1), 1989. Persistence means
+  that previous versions remain accessible. It says nothing about writing
+  to disk. In <<webcpp-intrusive-snapshot_pool,`snapshot_pool`>> a change
+  copies one path. The caller explicitly identifies roots to keep at collection.
+  Copying a descriptor alone does not retain its nodes.
+
+[#reading-graph]
+=== Graphs, ordered children and depth-first search
+
+* Wikipedia contributors,
+  https://en.wikipedia.org/wiki/Graph_(abstract_data_type)[Graph (abstract data type)],
+  https://en.wikipedia.org/wiki/Adjacency_list[Adjacency list] and
+  https://en.wikipedia.org/wiki/Depth-first_search[Depth-first search].
+  Following an edge down a branch is different from visiting every vertex
+  once. Several paths can reach the same vertex.
+* Sedgewick and Wayne,
+  https://algs4.cs.princeton.edu/42digraph/[Algorithms, fourth edition, section 4.2, Directed Graphs].
+  Compare an outgoing adjacency list with the two memberships of an
+  edge in <<webcpp-intrusive-linked_graph,`linked_graph`>>. The second
+  membership permits incoming queries without a search through every source.
+* Robert E. Tarjan,
+  https://doi.org/10.1137/0201010[Depth-First Search and Linear Graph Algorithms],
+  _SIAM Journal on Computing_ 1(2), 1972, pp. 146-160. For the {cpp}
+  interface, compare Boost.Graph 1.93
+  https://www.boost.org/doc/libs/1_93_0/libs/graph/doc/html/graph/concepts/IncidenceGraph.html[IncidenceGraph]
+  and https://www.boost.org/doc/libs/1_93_0/libs/graph/doc/html/graph/algorithms/traversal/depth_first_visit.html[depth_first_visit].
+  A graph search can mark a vertex on its first visit. A resumable
+  <<webcpp-intrusive-depth_first_cursor,cursor>> can encounter it again on
+  a second path. Budget work for visited occurrences in that case.
+
+[#reading-storage]
+=== External arrays, free slots and cached values
+
+* Wikipedia contributors,
+  https://en.wikipedia.org/wiki/AoS_and_SoA[AoS and SoA] and
+  https://en.wikipedia.org/wiki/Free_list[Free list].
+  The first choice changes which fields sit next to one another in memory.
+  The second determines how an erased slot becomes available for reuse.
+  Neither determines the logical order of the keys. Compare
+  <<webcpp-intrusive-sparse_aos,`sparse_aos`>> and
+  <<webcpp-intrusive-sparse_soa,`sparse_soa`>> using the same key set.
+* Wikipedia contributors, https://en.wikipedia.org/wiki/Cache_(computing)[Cache (computing)].
+  See also MIT OpenCourseWare, 6.006,
+  https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-fall-2011/resources/lecture-8-hashing-with-chaining/[Lecture 8, Hashing with Chaining],
+  on direct access. The caller supplies the slot number to
+  <<webcpp-intrusive-hash_cache,`hash_cache`>>. The cache checks the stamp
+  and dirty bit. It does not hash a lookup key or resolve collisions.
+
+[#reading-proofs]
+=== Proofs and protocol rules
+
+A proof is meaningful only under a particular tree construction. For two
+adjacent leaves, independent inclusion paths repeat work above their parent.
+A multiproof can carry that shared part once. For background see Lum Ramabaja
+and Arber Avdullahu, https://arxiv.org/abs/2002.07648[Compact Merkle Multiproofs],
+2020. The paper studies how much position information a proof needs.
+The <<intrusive-multiproof,local representation>> keeps explicit positions
+and a separate context. There is no implied wire compatibility.
+
+[cols="2,4,4",options="header"]
+|===
+|Example |Source of the rule |What to look for
+|<<intrusive-frontier,Bitcoin block>>
+|https://developer.bitcoin.org/reference/block_chain.html[Bitcoin Developer Reference, Block Chain]
+|Keep transaction order. Duplicate the last item on a nontrivial odd row.
+|<<intrusive-taproot,Taproot>>
+|https://bips.dev/341/[BIP 341, Script validation rules]
+|Sort the pair before the tagged TapBranch hash. The block rule would give a different construction.
+|<<intrusive-sequence-bep52,BitTorrent v2>>
+|https://www.bittorrent.org/beps/bep_0052.html[BEP 52, pieces root and hash requests]
+|A missing block starts with a zero commitment. A partial real block uses its actual bytes.
+|<<intrusive-mls,MLS>>
+|https://www.rfc-editor.org/rfc/rfc9420.html#section-7.8[RFC 9420, section 7.8] and https://www.rfc-editor.org/rfc/rfc9420.html#appendix-C[Appendix C]
+|A blank leaf still has an index. Tree hashes differ from the parent hashes of section 7.9.
+|<<intrusive-forest,Utreexo>>
+|https://github.com/utreexo/utreexo/blob/a4a905f65434cd610c9ed8c48e59ce9f55ba06a0/stump.go[Reference implementation, stump update]
+|Preserve root order and the allocation count when checking a batch of changes.
+|<<intrusive-sparse,Taproot Assets>>
+|https://github.com/lightninglabs/taproot-assets/blob/3472f9e31d2b5d3c3007b8580582fa7a805c9075/mssmt/tree.go[MS-SMT implementation, tree operations]
+|A key selects a path of 256 decisions. The authenticated amount belongs in the commitment.
+|<<intrusive-sequence-log,Certificate Transparency>>
+|https://www.rfc-editor.org/rfc/rfc9162.html#section-2.1[RFC 9162, sections 2.1.1, 2.1.3 and 2.1.4]
+|Reconstruct an inclusion path or check a prefix relation. Neither operation authenticates a log's signature.
+|===

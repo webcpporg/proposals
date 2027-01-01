@@ -1,0 +1,232 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-concepts]
+== Concepts
+
+A {cpp} *concept* states what an algorithm needs from a type. The compiler
+can check that a lookup returns the right pointer type. It cannot tell
+whether the pointer will still be valid tomorrow, or whether a callback
+silently reverses its children. The right column describes the part you
+must guarantee.
+
+[#intrusive-tree-concepts]
+=== Which tree operations can I use?
+
+Include `<webcpp/intrusive/trees/concepts.hpp>` for both families of
+contracts. The two smaller headers are `trees/concepts/traversal.hpp`
+and `trees/concepts/mutation.hpp`. Use these names in constraints on
+algorithms that accept a built-in or an external representation.
+
+[cols="2,4",options="header"]
+|===
+|Concept |Required behavior
+|<<webcpp-intrusive-trees-readable,`trees::readable`>>
+|Report size, capacity, leaf count and emptiness on a const binding.
+|<<webcpp-intrusive-trees-traversable,`trees::traversable`>>
+|Also visit its primary sequence through independent copies of a forward iterator.
+|<<webcpp-intrusive-trees-materialized,`trees::materialized`>>
+|Provide separate multipass ranges of leaves and nodes in addition to counts.
+|<<webcpp-intrusive-trees-single_root,`trees::single_root`>>
+|Return a pointer or checked result for one root without further arguments.
+|<<webcpp-intrusive-trees-appendable,`trees::appendable`>>
+|Publish a completed carry in a level table, or accept a value with a postorder parent operation. Failure preserves the prefix.
+|<<webcpp-intrusive-trees-updatable,`trees::updatable`>>
+|Replace a leaf at a given ordinal. An affected parent may require refresh.
+|<<webcpp-intrusive-trees-keyed,`trees::keyed`>>
+|Look up a key on a const binding and erase it using supplied scratch frames.
+|===
+
+See <<intrusive-tree-matrix,the tested matrix>> for the capabilities of
+each alias. A type can accept appends even if it exposes no iterators.
+
+=== Which operations must my table provide?
+
+[cols="2,3,3",options="header"]
+|===
+|Concept |What the algorithm asks for |What a correct implementation does
+|<<webcpp-intrusive-readable_frontier,`readable_frontier`>>
+|`value_type`, an unsigned `leaf_count()` and `peak(height)` on a const table.
+|Lends one stable value for each set bit in the count. This is sufficient to inspect a prefix.
+|<<webcpp-intrusive-appendable_frontier,`appendable_frontier`>>
+|Readable access, `leaf_capacity()` and nonthrowing `publish(height, value)`.
+|Publishes one completed carry, retires lower peaks and increments the count exactly once.
+|<<webcpp-intrusive-resettable_frontier,`resettable_frontier`>>
+|Appendable access and nonthrowing `clear()`.
+|Releases the live peaks and sets the count to zero. The same table can serve another reduction.
+|<<webcpp-intrusive-commitment_view,`commitment_view`>>
+|`value_type`, `leaf_count()`, `domain()` and const `find(position)`.
+|Returns a stable pointer to a clean commitment or null if unavailable. Both inputs to `diff` must agree on extent and rules.
+|===
+
+For example, a reader over a saved list of peaks can meet
+`readable_frontier` without being able to append. An append-only writer
+can meet `appendable_frontier` without being able to reset. Accept the
+smallest contract that answers the question. See
+<<intrusive-algorithms,the external table>> for a working implementation.
+
+=== Which operations must my callbacks provide?
+
+[cols="2,3,3",options="header"]
+|===
+|Concept |Inputs |Meaning
+|<<webcpp-intrusive-ordered_parent,`ordered_parent`>>
+|Child height, left value, right value.
+|Returns the ordered parent or an error. Combining two leaves receives height zero.
+|<<webcpp-intrusive-frontier_reduction,`frontier_reduction`>>
+|A bound rule object with a matching `value_type` and a const `parent` operation.
+|Combines real siblings. A forest can stop here and keep multiple roots.
+|<<webcpp-intrusive-root_reduction,`root_reduction`>>
+|Frontier reduction plus `unpaired`, `empty_root` and a copyable commitment.
+|Handles a missing right sibling and zero inputs. A root query leaves the stored peaks intact.
+|<<webcpp-intrusive-positioned_parent,`positioned_parent`>>
+|In-order position of the parent, left value, right value.
+|Reconstructs a particular node for a multiproof. Combining A and B in the introduction receives position 1.
+|<<webcpp-intrusive-level_reader,`level_reader`>>
+|Height above the leaves and horizontal offset in that row.
+|Reads the commitment of a sibling for an inclusion or range proof. Row zero contains the leaves.
+|<<webcpp-intrusive-child_lookup,`child_lookup`>>
+|Parent handle and zero-based child ordinal.
+|Returns a child, a successful empty optional at the end, or an error when the read fails. A blank node that must be visited still has a handle.
+|===
+
+A parent callback can accept a `std::size_t` in several constructions.
+That type alone does not say what the number means. For A and B, the
+ordered callback receives child height 0, the sparse callback receives
+parent height 1, and the positioned callback receives node position 1.
+For C and D the heights stay the same but the position becomes 5.
+Use distinct callable types or named adapters when switching conventions.
+
+[#intrusive-customization]
+=== Traits, options and projections
+
+A *trait* describes a type. An *option* selects one part of a configuration.
+A *projection* extracts the input of one operation from an application
+record, for example a transaction identifier. None requires an inheritance
+hierarchy.
+
+[cols="3,4",options="header"]
+|===
+|Customization |When to use it
+|<<webcpp-intrusive-frontier_access-03,`frontier_access`>>
+|The level table is a subobject of a larger handle. Return references to that same table for const and mutable access.
+|<<webcpp-intrusive-frontier_value_t,`frontier_value_t`>>, <<webcpp-intrusive-frontier_count_t,`frontier_count_t`>>
+|An adapter needs the precise stored value or counter type of the selected table.
+|<<webcpp-intrusive-frontier_traits,`frontier_traits`>>, <<webcpp-intrusive-external_reduction,`external_reduction`>>
+|Bind a rule object once, or supply operations explicitly when consuming ready commitments.
+|<<webcpp-intrusive-sparse_depth,`sparse_depth`>>, <<webcpp-intrusive-sparse_bits,`sparse_bits`>>
+|Specify how many decisions form a key path and which bit selects each child.
+|<<webcpp-intrusive-sparse_storage,`sparse_storage`>>
+|Choose an interleaved or split arena and the width of its child indices.
+|<<webcpp-intrusive-sparse_empty,`sparse_empty`>>, <<webcpp-intrusive-sparse_parent,`sparse_parent`>>
+|Define a canonical empty value by height and an ordered combination for each parent.
+|===
+
+[#intrusive-operations]
+== Algorithms by task
+
+Free algorithms can use an external representation. Container members
+manage its binding and expose convenient operations for that representation.
+The <<intrusive-algorithms,algorithm chapter>> maps each family to its
+smallest include.
+
+[cols="2,3,3",options="header"]
+|===
+|I want to |Start with |Check before calling
+|Continue a stream
+|<<webcpp-intrusive-append-0ac,`append`>>, <<webcpp-intrusive-append_range-00,`append_range`>>
+|One failed append preserves its previous state. A failed range can leave an accepted prefix.
+|Replace the stream
+|<<webcpp-intrusive-assign_range,`assign_range`>>, <<webcpp-intrusive-compute_root-06,`compute_root`>>
+|Both start by clearing the previous prefix. The second also finalizes a root.
+|Inspect a prefix and keep going
+|<<webcpp-intrusive-root-04,`root`>>
+|Provide the unpaired and empty cases. For a forest, inspect the peaks directly.
+|Reduce an external tree from the children up
+|<<webcpp-intrusive-fold_hashes,`fold_hashes`>>
+|Give the fold enough <<webcpp-intrusive-fold_frame,frames>> for the deepest active path.
+|Compare two trees
+|<<webcpp-intrusive-diff-06,`diff`>>
+|The sink receives changed leaf ordinals. The return value counts inspected pairs.
+|Walk a graph
+|<<webcpp-intrusive-for_each_out_edge,`for_each_out_edge`>>, <<webcpp-intrusive-visit_graph,`visit_graph`>>
+|Choose outgoing edges at one vertex or a bounded traversal of reachable vertices.
+|Check one leaf
+|<<webcpp-intrusive-make_inclusion_proof,`make_inclusion_proof`>>, <<webcpp-intrusive-verify_inclusion,`verify_inclusion`>>
+|This sequence construction duplicates the last child. Supply the actual leaf count and a trusted root.
+|Check a complete aligned block
+|<<webcpp-intrusive-make_range_proof,`make_range_proof`>>, <<webcpp-intrusive-verify_range_proof,`verify_range_proof`>>
+|Correlate the returned <<webcpp-intrusive-range_request,request fields>> with the original query.
+|Check several leaves together
+|<<webcpp-intrusive-make_multiproof,`make_multiproof`>>, <<webcpp-intrusive-verify_multiproof,`verify_multiproof`>>
+|Supply independent <<webcpp-intrusive-proof_context,context>> and enough workspace for shared paths.
+|Reuse proof material
+|<<webcpp-intrusive-normalize_proof,`normalize_proof`>>, <<webcpp-intrusive-merge_proofs,`merge_proofs`>>, <<webcpp-intrusive-extract_proof,`extract_proof`>>
+|Respect canonical order and context. Verify the result against the intended root.
+|Check a transition
+|<<webcpp-intrusive-verify_update,`verify_update`>>, <<webcpp-intrusive-verify_sparse_update,`verify_sparse_update`>>
+|Supply both trusted commitments and the intended changes.
+|Check an append-only log
+|<<webcpp-intrusive-make_consistency_proof-0f,`make_consistency_proof`>>, <<webcpp-intrusive-verify_consistency-08,`verify_consistency`>>
+|Use the two prefix sizes and their trusted roots under the same log rules.
+|Check a key
+|<<webcpp-intrusive-verify_sparse_inclusion,`verify_sparse_inclusion`>>, <<webcpp-intrusive-verify_sparse_absence,`verify_sparse_absence`>>
+|Use the same bit order, depth and definition of an empty leaf as the writer.
+|Omit predictable siblings
+|<<webcpp-intrusive-compress_sparse_proof,`compress_sparse_proof`>>, <<webcpp-intrusive-expand_sparse_proof,`expand_sparse_proof`>>
+|The bitmap refers to heights in a sparse proof. The application chooses its wire format.
+|Advance a forest
+|<<webcpp-intrusive-verify_forest_proof,`verify_forest_proof`>>, <<webcpp-intrusive-update_forest,`update_forest`>>, <<webcpp-intrusive-update_proof,`update_proof`>>
+|Keep the historical allocation count, prior roots and a valid witness for the affected positions.
+|===
+
+[#intrusive-errors]
+== Results and errors
+
+Check a `boost::system::result` before using the value. For a verifier
+returning `result<bool>`, first check whether the call produced an answer.
+Then check the answer itself.
+
+[cols="2,3,4",options="header"]
+|===
+|Outcome |Example |Action
+|Value `true` |The reconstructed commitment matches the trusted root. |Accept this statement in the checked context.
+|Value `false` |The proof is well formed but a changed leaf gives another root. |Reject the statement. Repeating the same calculation will give the same result.
+|Error |A sibling is missing, an index is invalid or a read failed. |Preserve the error. Repair the input, storage or provider before retrying.
+|===
+
+Read each function's contract. For example, `sparse_tree::prove` is a
+*generator*. Its successful `false` means that the queried key was absent
+and that the output is an absence path. The verifier still needs a trusted
+root. This is different from `verify_sparse_absence` returning `false`.
+
+These are the structural codes in the
+<<webcpp-intrusive-error,`webcpp.intrusive` category>>.
+A callback can return an error from another category. Use the category
+and value together when diagnosing a failure.
+
+[cols="2,3,4",options="header"]
+|===
+|Code |Likely cause |First thing to check
+|`invalid_parameters` |An out-of-range position or an unexpected length. |Check the units. An ordinal, node position and byte offset differ.
+|`insufficient_capacity` |A table, output span or scratch area is too short. |Run the sizing operation, then check the element count of each span.
+|`invalid_state` |The structure cannot perform this operation now. |Check initialization and reentry from callbacks.
+|`overflow` |An index, counter or aggregate would exceed its representation. |Check the limit including any reserved sentinel value.
+|`cycle` |A child points back to the active path. |Inspect the source links before resuming traversal.
+|`depth_exceeded` |A path would exceed a configured depth bound. |Check the geometry and the allowed depth separately.
+|`already_linked` |A hook or arena is already claimed. |Release the previous binding or use a separate hook or table.
+|`wrong_owner` |A node or edge belongs to another index. |Use the original index to detach the record.
+|`missing_node` |A required child or commitment is unavailable. |Supply the record or compute the pending value before retrying.
+|`conflict` |Two claims disagree or a slot is already occupied. |Check position, domain, padding and the insert versus replace operation.
+|`stale` |A version or node identity has expired. |Acquire the current descriptor or use a retained root.
+|===
+
+A failed operation can leave usable work behind. Read the
+<<intrusive-member-guide,member contracts>> before retrying. In particular,
+do not submit an accepted prefix of a stream twice or present a partially
+written proof as complete.
+
+include::member-guide.adoc[]

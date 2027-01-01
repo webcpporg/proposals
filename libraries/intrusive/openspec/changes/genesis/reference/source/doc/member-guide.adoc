@@ -1,0 +1,215 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-member-guide]
+== Member guide
+
+An alias can select a configured implementation. Start here when the
+reference for an alias shows the type definition but you need an operation
+on an object. The links open the corresponding type or member declaration.
+
+For the four `basic_tree` aliases see the <<intrusive-tree-options,settings
+and members>> and the <<intrusive-tree-matrix,capability matrix>>. The
+following sections explain the representations those aliases select.
+
+[#intrusive-materialization]
+=== What does it mean to materialize a tree?
+
+To *materialize* a value is to compute it and store it so another operation
+can read it later. A position can exist in the geometry even if no value
+has ever been stored there. An application can also keep the commitment
+of a block while discarding all the original bytes of the block.
+
+Take the four leaves from the <<intrusive-introduction,introduction>>.
+After combining A and B into P, the application can release A and B if
+the only future operation is to extend the stream. A server that must
+prove A later will need B, or a way to recover it. The difference is which
+values the server can retrieve.
+
+[cols="2,3,4",options="header"]
+|===
+|Representation |What is stored after four inputs? |What can change?
+|<<webcpp-intrusive-perfect_tree,`perfect_tree`>>
+|One extent. All seven positions can be calculated. No commitments are stored.
+|Use a new geometry for a different number of leaves.
+|<<webcpp-intrusive-frontier,`frontier`>>
+|Only R remains as a live peak. The caller's other reserved slots are empty.
+|Append E to retain R and E. The table no longer has B for an earlier proof.
+|<<webcpp-intrusive-dense_tree,`dense_tree`>>
+|After a complete refresh the table holds A, P, B, R, C, Q, D in logical order.
+|Replace C in place. Refresh Q and R. A live view now sees the new values.
+|<<webcpp-intrusive-mmr,`mmr`>>
+|The append order is A, B, P, C, D, Q, R. All seven commitments remain.
+|Append E as the next mountain. The existing seven records retain their positions.
+|<<webcpp-intrusive-snapshot_pool,`snapshot_pool`>>
+|The first version uses seven slots, reached by a root identity.
+|Replace C by copying its path. The old and new roots share four nodes. Keep both roots or reclaim the old path.
+|===
+
+Ask three independent questions.
+
+. *Growth.* Are leaf positions fixed, appended in order or selected by key?
+. *Retention.* Which commitments can be read without replaying the input?
+. *Versions.* Can readers still reach a previous value after a replacement?
+
+Incremental computation is possible with several retention choices.
+An MMR appends while retaining all previously materialized nodes.
+A dense tree refreshes only the ancestors of an edited leaf.
+Neither operation requires copying the entire tree. A retained history of
+appends and a retained history of replacements answer different questions.
+
+Physical storage is a separate choice. Changing from in-order slots to
+heap order, or from interleaved to split columns, can preserve all three
+answers. Discarding a sibling changes the answer to the second question.
+A proof generator must then obtain that sibling through another reader.
+This is why the <<intrusive-concepts,concepts>> describe the operations an
+algorithm can rely on instead of assuming that every tree offers every query.
+
+[#intrusive-tree-members]
+=== Append a leaf or replace one?
+
+Decide whether the *number* of leaves or a previously accepted *value*
+will change. An incremental tree adds a new rightmost leaf. The
+<<webcpp-intrusive-frontier,frontier>> is the small part of that tree
+retained between appends. A <<webcpp-intrusive-merkle-tree,materialized tree>>
+reserves its shape up front and lets you change an existing leaf.
+
+[cols="2,3,3",options="header"]
+|===
+|Question |`merkle::frontier<Rules>` |`merkle::tree<T>`
+|How do I start?
+|Construct with optional slots and, if needed, the rules. Inspect them with `traits()`.
+|Call <<webcpp-intrusive-dense_tree-bind-08,`bind`>> with a leaf count and slots. Call `view()` for a read-only handle.
+|How do I add data?
+|<<webcpp-intrusive-basic_frontier-append-0d,`append`>> consumes one input. `append_range` continues a stream. `assign_range` starts over.
+|<<webcpp-intrusive-dense_tree-update_leaf,`update_leaf`>> assigns or replaces an ordinal. `set_padding` supplies a virtual leaf. The extent stays fixed.
+|Where is the root?
+|<<webcpp-intrusive-basic_frontier-root,`root()`>> assembles one on request if the rules support it. `roots()` exposes the current peaks.
+|<<webcpp-intrusive-dense_tree-recompute_dirty,`recompute_dirty`>> refreshes changed parents. `root()` borrows a clean result or returns null. `validate_hashes` checks stored parents.
+|What does `size()` count?
+|Live peaks. `capacity()` and `max_size()` count usable levels. `leaf_count()` and `leaf_capacity()` count inputs accepted and supported.
+|Positions covering real inputs. `capacity()` counts bound slots. `leaf_count()` counts real inputs. `shape()` includes padding. `domain()` identifies the construction.
+|Can I read a specific leaf?
+|A leaf remains separately readable only while it is a peak. `front()` and `back()` require a nonempty range.
+|`contains` checks logical membership. `find` looks up a clean value. `index_of` and `position_of` translate between positions and physical indices.
+|Can I start over?
+|Check `empty()` or `full()`. Use `clear()` to reuse the level table.
+|Use `clear()` to discard values while keeping positions. End use of old views before rebinding the table.
+|===
+
+An unconfigured `frontier<T>` accepts explicit callbacks through
+<<webcpp-intrusive-basic_frontier-carry,`carry`>> and
+<<webcpp-intrusive-basic_frontier-finish,`finish`>>. Use the corresponding
+free algorithms `append` and `root` for code that must also work with an
+external table. `compute_root` consumes a complete input range. It is a
+free algorithm, as are proof generation, verification and comparison.
+
+For 13 inputs, forward iteration yields three roots covering input
+ordinals 0 through 7, 8 through 11 and 12. It cannot recover the original
+13 commitments. The four iterator pairs are `begin/end`, `cbegin/cend`,
+`rbegin/rend` and `crbegin/crend`. All lend read-only access. Clear or
+append invalidates earlier iterators. After an edit, start a new traversal.
+
+=== Iterators and views
+
+[cols="2,3,4",options="header"]
+|===
+|Source |Traversal |What dereferencing means
+|<<webcpp-intrusive-basic_frontier,`frontier`>>
+|`begin()` to `end()`, `rbegin()` to `rend()` or `roots()`
+|A read-only commitment. Forward iteration visits the largest completed subtree first. Reverse iteration starts with the smallest.
+|<<webcpp-intrusive-dense_view,`dense_view`>>
+|`leaves()`, `nodes()`, `dirty_nodes()` or `levels()`
+|A position, or a row of positions for `levels()`. Use `find` to read a clean value.
+|<<webcpp-intrusive-sparse_tree,`sparse_tree`>>
+|`nodes()` or `leaves()`
+|A reference to a stored commitment. The arena determines the order. Reused slots can change that order.
+|<<webcpp-intrusive-linked_tree,`linked_tree`>>
+|`begin()` to `end()` or `walk(order)`
+|The actual application record. Default forward iteration visits the parent first.
+|<<webcpp-intrusive-mmr,`mmr`>>
+|`nodes()` or `peaks()`
+|The nodes follow physical append order. Each peak also identifies the mountain it closes.
+|===
+
+A view is cheap to acquire. Traversing it may still scan many positions.
+For instance, the sparse ranges skip free slots but inspect up to the
+highest slot reached. Obtain a fresh range after mutation. Keep the object
+behind a `roots()` view alive even if its storage has a longer lifetime.
+
+[#intrusive-sparse-members]
+=== Editing a sparse tree
+
+<<webcpp-intrusive-sparse_tree,`sparse_tree`>> selects the stored
+`value_type`, the arena's `storage_type` and `index_type`, and the bit reader's
+`key_type`. The path has `depth` decisions. A scratch record has type
+`frame_type`. Allocate `workspace_size` of them, which is `depth + 1`.
+Use <<webcpp-intrusive-sparse_storage_size,`sparse_storage_size`>> for the
+separate node budget.
+
+[cols="3,4,3",options="header"]
+|===
+|Member |Contract |Cost or failure
+|Construction and `status()`
+|Pass the arena, the empty operation and the parent operation, then any custom bit reader and key extractor. Check the binding before the first edit.
+|Scans the arena. Rejects reused storage, incompatible columns, impossible capacity or engaged slots.
+|`size()`, `leaf_count()`, `empty()`, `capacity()`
+|Count live nodes, count occupied keys, test for no nodes and report available physical extent, respectively.
+|Constant time. An unsuccessful binding has zero capacity.
+|`root()` and `at(key)`
+|Return the stored commitment or the canonical empty commitment for that height. A missing key yields the empty leaf.
+|One root lookup or at most `depth` child steps, plus the empty operation if needed.
+|`insert_or_assign(key, value, scratch)`
+|Stage changed nodes in exclusive scratch. Keep it disjoint from the live arena and the inputs. Inserting the canonical empty leaf is invalid.
+|One path. A reported failure preserves the published tree.
+|`insert_or_assign(record, projection, scratch)`
+|Extract the key with the configured extractor and the value with the supplied projection. Apply the same edit.
+|Adds the cost of both projections.
+|`prove(key, siblings)`
+|Write one sibling at each height, nearest the leaf first. The Boolean reports key presence.
+|Exactly `depth` output slots, disjoint from the arena. Discard partial output on error.
+|`erase(key, scratch)`
+|Remove the leaf and prefixes no remaining key needs. Erasing an absent key succeeds with adequate scratch.
+|At most one path. A reported failure preserves the live tree.
+|`clear()` and destruction
+|Destroy live values. Clearing retains the binding. Destruction also releases the arena.
+|Linear in the high-water mark. All borrowed entries expire.
+|===
+
+Follow <<intrusive-sparse,the asset example>> to see the storage, scratch
+and proof buffer used together. For layout details see
+<<reading-storage,interleaved and split storage>>.
+
+[#intrusive-linked-members]
+=== Linking and unlinking objects
+
+The <<webcpp-intrusive-linked_tree,`linked_tree`>> alias resolves the
+selected hook or value traits and size type into
+<<webcpp-intrusive-linked_tree_impl-01,`linked_tree_impl`>>.
+Given a root P with left child A and right child B, preorder yields P, A, B,
+inorder yields A, P, B and postorder yields A, B, P. Choose postorder when
+the parent needs both child results.
+
+[cols="3,5",options="header"]
+|===
+|Member |Contract
+|`link_root(record)`, `link(parent, side, record)`
+|Begin an empty tree, then attach a free hook to an available slot. Keep each linked object at its current address.
+|`root()`, `parent(record)`, `child(record, side)`
+|Follow a single link. Test for an absent result before dereferencing it. Use members of this tree for navigation.
+|`contains(record)`, `iterator_to(record)`
+|Check membership before converting a record into a traversal position. A hook in some other index does not confer membership here.
+|`walk(order)`, `begin()`, `end()`
+|Use an lvalue tree. Finish the walk before changing links. The const overloads expose read-only records.
+|`unlink_subtree(record)`, `clear()`
+|Detach a branch or the whole tree. The detached objects remain the caller's responsibility.
+|===
+
+A <<webcpp-intrusive-linked_graph,`linked_graph`>> uses `bind` for the
+vertices and `connect` for individual edge records. `size()` counts edges.
+`num_vertices` counts vertices. `clear()` disconnects edges while retaining
+the vertices. `reset()` releases the vertex binding as well.
+See <<intrusive-linked,the two representations of the same public records>>.

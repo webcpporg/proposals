@@ -1,0 +1,16 @@
+PASS gcc -fexceptions double include intrusive/examples/bitcoin/fixture.hpp
+PASS gcc -fexceptions double include intrusive/examples/mls/fixture.hpp
+PASS gcc -fexceptions double include intrusive/examples/support/sequence_fixture.hpp
+PASS gcc -fexceptions double include intrusive/examples/torrent/fixture.hpp
+PASS gcc -fno-exceptions double include intrusive/examples/bitcoin/fixture.hpp
+PASS gcc -fno-exceptions double include intrusive/examples/mls/fixture.hpp
+PASS gcc -fno-exceptions double include intrusive/examples/support/sequence_fixture.hpp
+PASS gcc -fno-exceptions double include intrusive/examples/torrent/fixture.hpp
+PASS clang -fexceptions double include intrusive/examples/bitcoin/fixture.hpp
+PASS clang -fexceptions double include intrusive/examples/mls/fixture.hpp
+PASS clang -fexceptions double include intrusive/examples/support/sequence_fixture.hpp
+PASS clang -fexceptions double include intrusive/examples/torrent/fixture.hpp
+PASS clang -fno-exceptions double include intrusive/examples/bitcoin/fixture.hpp
+PASS clang -fno-exceptions double include intrusive/examples/mls/fixture.hpp
+PASS clang -fno-exceptions double include intrusive/examples/support/sequence_fixture.hpp
+PASS clang -fno-exceptions double include intrusive/examples/torrent/fixture.hpp

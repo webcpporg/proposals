@@ -1,0 +1,9 @@
+requirement,operation,STL,Boost_1_93_0,symbol,test,decision,cost,link
+SEQ-1,borrow external table,std::span and std::optional,boost/intrusive/unordered_set.hpp,bucket_traits,frontier,Use caller bound span of optional commitments because levels are implicit links and lookup uses bits rather than hash or hook,O(height),headers
+SEQ-1,configure count,std::size_t,boost/intrusive/set.hpp and boost/intrusive/options.hpp and boost/intrusive/pack_options.hpp,make_set and size_type and pack_options,frontier,Canonicalize count as in make_set but no comparison or rotations for ordered leaves,O(1),headers
+SEQ-1,enumerate peaks,std::views::reverse and filter and transform,boost/intrusive/list.hpp,const_reverse_iterator,frontier,Use range views over contiguous caller slots because no sequence links exist,O(height),headers
+SEQ-2,ordered reduction,std::accumulate,boost/intrusive/bstree_algorithms.hpp,insert_commit,frontier,Use delayed carry publication because arbitrary folds change pairing or lose error state,O(log n) worst append,headers
+SEQ-3,ordered path,std::bit_width,boost/intrusive/bstree_algorithms.hpp,get_header,sequence,Address siblings by offset and retain synthetic duplicates because no linked search tree exists,O(log n),headers
+SEQ-4,aligned range,std::has_single_bit,boost/intrusive/bstree_algorithms.hpp,lower_bound,sequence,Read complete aligned subtree and uncovered ancestors because no lookup key or ordering comparator exists,O(length + height),headers
+SEQ-5,prefix consistency,std::bit_floor,boost/intrusive/bstree_algorithms.hpp,clone,consistency,Split authenticated extents rather than clone nodes or require persistent pointers,O(log n),headers
+SEQ-6,aligned log subtree,std::bit_width and countr_zero,boost/intrusive/bstree_algorithms.hpp,lower_bound,consistency,Use an offset in the prefix split to avoid a separate inclusion algorithm,O(log n),headers

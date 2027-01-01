@@ -1,0 +1,8 @@
+test/cursor_test.cpp:1:10: fatal error: webcpp/intrusive/cursor.hpp: No such file or directory
+    1 | #include <webcpp/intrusive/cursor.hpp>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+test/radix_test.cpp:1:10: fatal error: webcpp/intrusive/radix.hpp: No such file or directory
+    1 | #include <webcpp/intrusive/radix.hpp>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.

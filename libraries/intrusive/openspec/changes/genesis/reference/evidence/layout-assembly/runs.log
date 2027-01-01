@@ -1,0 +1,8 @@
+-std=c++23 -O3 -DNDEBUG -fno-exceptions -fno-rtti -ffunction-sections -Wall -Wextra -Werror
+GNU objdump (GNU Binutils for Debian) 2.44
+gcc g++ (Debian 14.2.0-19) 14.2.0
+gcc before PASS handle_bytes 56 24 32 72
+gcc after PASS handle_bytes 40 24 32 72 56
+clang clang version 24.0.0git (https:/github.com/llvm/llvm-project f718ebe873411a562ef6e5c27da36d75b7aaec98)
+clang before PASS handle_bytes 56 24 32 72
+clang after PASS handle_bytes 40 24 32 72 56

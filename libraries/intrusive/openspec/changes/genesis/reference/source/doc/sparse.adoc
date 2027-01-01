@@ -1,0 +1,145 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-sparse]
+== Authenticate assets with a sparse sum tree
+
+Two assets can have 256-bit addresses even in a wallet with only two records.
+Each bit decides which branch to follow. Addresses that agree on the first
+255 decisions require 258 positions in all. Addresses that differ at the
+first decision need 513. The client supplies these positions and a table
+of 257 empty commitments. At no point does it count all possible addresses.
+
+=== Choose the commitment and the rule
+
+A Taproot Assets commitment binds a digest and an unsigned total. Always
+compare both fields when checking a trusted root. Here height zero means
+one leaf.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/mssmt/tree.hpp[tag=sum,indent=0]
+----
+
+Hash the actual payload followed by its eight-byte big-endian amount.
+The empty leaf hashes exactly eight zero bytes. Fill each higher table
+entry by combining the preceding entry with itself under BranchV0.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/mssmt/tree.hpp[tag=leaf,indent=0]
+----
+
+A version belongs to the parent operation of one tree. BranchV0 commits
+the total after both child digests. BranchV1 commits each amount after its
+own digest. Only two canonical empty children of the right height preserve
+the V0 chain. Overflow must fail before the candidate becomes visible.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/mssmt/tree.hpp[tag=branch,indent=0]
+----
+
+The default tree uses interleaved slots with native indices and tests bit
+zero of byte zero first. It accepts a key and its ready commitment directly.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/mssmt/tree.hpp[tag=tree,indent=0]
+----
+
+=== Change the physical layout and the input record
+
+Here the client groups commitments together and keeps link pairs in a
+separate array. This arrangement permits scanning values without reading
+all the links. A 16-bit link reserves 65535 for absence, leaving 65535
+positions numbered from zero. Use wider indices when the checked bound
+exceeds the range. The implementation keeps optional values in either
+layout so unused slots never require a default commitment.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/mssmt/mssmt.cpp[tag=select,indent=0]
+----
+
+The two vectors and the scratch vector are client allocations made once.
+Fixed arrays or arena slices work under the same contract. Bind only
+disjoint empty arrays, keep them alive and avoid resizing or rewrapping
+them until the tree is destroyed. The constructor checks each position.
+A second binding to the same adapter reports `already_linked`.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/mssmt/mssmt.cpp[tag=bind,indent=0]
+----
+
+Boost.Intrusive extracts the option type through `pack_options`.
+WebCPP invokes the extractor and commitment projection for each record.
+Only the resulting commitment and links live in the slots. An internal
+node has no corresponding asset object or object hook.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/mssmt/mssmt.cpp[tag=insert,indent=0]
+----
+
+=== Check membership and absence
+
+The example uses the computed root for a local round trip. A remote
+verifier must obtain its root independently. A successful `prove` returns
+true for membership or false for absence, with siblings ordered from leaf
+to root in either case. An error carries no usable output. After successful
+verification, false means that the witness failed to match the anchor.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/mssmt/mssmt.cpp[tag=proof,indent=0]
+----
+
+The same path authenticates a change to one key. Give
+`verify_sparse_update` both trusted roots, the key, the previous and next
+commitments, the path, the orientation and the parent operation. Precompute
+the empty leaf for an insertion or removal. A digest provider failure
+propagates with its original error category.
+
+[listing]
+----
+include::{examples}/intrusive/examples/mssmt/mssmt.expected[]
+----
+
+The wire adapter uses a two-byte big-endian count, that many 40-byte
+commitments and a 32-byte low-bit-first bitmap. Bit one stands for the
+height-specific empty. The pinned Go byte reader rejects trailing bytes.
+The example also rejects redundant explicit empties and compares sums
+when recognizing an empty. Compression, expansion and verification take
+linear time in the depth. Input, output and scratch may not overlap.
+
+=== Bind an external arena
+
+[cols="2,2,3",options="header"]
+|===
+|Application choice |Intrusive interface |Contract
+|Where to store records |`sparse_tree` in `intrusive/sparse.hpp` |One exclusive arena per live tree
+|How to read keys |`sparse_bits`, `sparse_depth`, Boost `key_of_value` |Keys are equal by their sequence of decisions
+|How to combine values |`sparse_empty`, `sparse_parent` |Objects retain independent state and reference stable tables
+|Which value to store |Client computes a commitment |Verification needs no leaf constructor
+|Which size to query |`leaf_count`, `size`, `capacity` |The first counts leaves. The other two count occupied and total physical slots respectively.
+|How to replace a value |`insert_or_assign`, `erase` |Reserve the canonical empty for absence
+|How to produce a path |`prove`, `at` |Use the same transcript for one-key transitions
+|===
+
+Root access is constant time. Each update stages one frame per position
+along the path before publishing any writes. Failed edits preserve every
+live entry. Successful ones invalidate borrowed node and leaf views.
+Both views scan the high-water mark in physical order and expose only
+const references. Erasure links released slots into a reusable free list.
+The native corpus client and `sparse_test.cpp` exercise the adapter,
+including both version states and two physical layouts.
+
+The bit selector, key extractor, projections, empty table and parent
+operation must leave the active tree and its backing storage unchanged.
+Do not reenter a mutation from a callback. Separate trees may use distinct
+stateful providers and workspace buffers at the same time.

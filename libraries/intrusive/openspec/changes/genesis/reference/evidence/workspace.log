@@ -1,0 +1,3 @@
+PASS inventory. Initial checkout heads and changed paths match, excluding only the development link.
+SHA256 input inventory 56c3ab6ef391420bd2f1e3c2abc32a65a775600a255fdd57ae45fc96d57eb570
+SHA256 baseline.txt 47c1bf7d070dcf9e4ad27fc0d33bb3961e31eee51200e11be5881a4ab4e4c2e9

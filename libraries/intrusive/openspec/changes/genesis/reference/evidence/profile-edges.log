@@ -1,0 +1,12 @@
+ecc23da4e10397deb4cf51ba89e611771012c1621bc367e289c608aca03b8b03  controls/profile_edges.cpp
+50eace0005af01346d2f272701d3bd1017a6eeef25bd4a3b0690086360217868  controls/profile_edges.sh
+g++ (Debian 14.2.0-19) 14.2.0
+Checked eight MLS diagnostics
+Oracle records 178
+Expected transcript SHA-256 c0740b0a0edecc14068f4fc4f1b2089aa1469e2387434eb91dc00ac717b6472f
+No errors detected.
+Observed transcript SHA-256 c0740b0a0edecc14068f4fc4f1b2089aa1469e2387434eb91dc00ac717b6472f
+PASS profile_edges -fexceptions
+No errors detected.
+Observed transcript SHA-256 c0740b0a0edecc14068f4fc4f1b2089aa1469e2387434eb91dc00ac717b6472f
+PASS profile_edges -fno-exceptions

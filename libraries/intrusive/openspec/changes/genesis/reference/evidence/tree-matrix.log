@@ -1,0 +1,10 @@
+GCC 14.2.0
+Inputs 71ccf7167137e33bfba3cf9393ffaf287401d18b3a18e52f4aa2ce0f2cc8b935
+basic_incremental_tree 1 0 0 0 1
+basic_dense_tree 0 1 1 0 1
+basic_mmr 1 1 0 0 0
+basic_sparse_tree 0 1 0 1 1
+PASS tree_test.cpp exceptions=on ASan UBSan LSan
+PASS tree_matrix.cpp exceptions=on ASan UBSan LSan
+PASS tree_test.cpp exceptions=off ASan UBSan LSan
+PASS tree_matrix.cpp exceptions=off ASan UBSan LSan

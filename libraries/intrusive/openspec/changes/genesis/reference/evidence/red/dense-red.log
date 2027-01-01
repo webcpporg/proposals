@@ -1,0 +1,8 @@
+test/dense_test.cpp:1:10: fatal error: webcpp/intrusive/dense.hpp: No such file or directory
+    1 | #include <webcpp/intrusive/dense.hpp>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+test/cache_test.cpp:1:10: fatal error: webcpp/intrusive/cache.hpp: No such file or directory
+    1 | #include <webcpp/intrusive/cache.hpp>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.

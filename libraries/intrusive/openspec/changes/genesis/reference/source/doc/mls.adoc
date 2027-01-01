@@ -1,0 +1,70 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-mls]
+== Hash the public part of an MLS tree
+
+A blank member slot remains at a definite position. In
+https://www.rfc-editor.org/rfc/rfc9420.html#section-7.8[RFC 9420 section 7.8],
+the preimage of a blank leaf contains the leaf index. Two missing members
+at different indices therefore have different inputs to the hash function.
+A table of empty commitments indexed only by height would lose this distinction.
+
+....
+            1 (blank parent)
+           / \
+          0   2        in-order positions
+          0   1        leaf indices
+....
+
+This small example computes the public commitment for an empty subtree.
+Use the encoded fields of actual public nodes in the same positions when
+populating a real ratchet tree. A completely blank subtree is a useful local
+example. A serialized ratchet_tree extension must end at an occupied node.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/mls/mls.cpp[tag=example,indent=0]
+----
+
+[listing]
+----
+include::{examples}/intrusive/examples/mls/mls.expected[]
+----
+
+=== How the reduction gets its inputs
+
+The example adapter stages decoded data and child hashes in application
+vectors. The structural fold uses a caller-provided stack. It requests
+children in order, starts an empty reduction at each position, passes
+completed children into their parent and emits each hash in postorder.
+A node with a trusted clean cached commitment can end enumeration immediately.
+Invalidating a leaf and every parent on its direct path makes the same code
+recompute only that path. Keep the suite, snapshot, exclusions and public
+node encoding fixed when reusing commitments.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/mls/tree.hpp[tag=tree-hash,indent=0]
+----
+
+The type byte appears once. For a leaf the four-byte big-endian ordinal
+comes before the presence flag. A parent encodes two variable-length
+digests in left-to-right order. SHA-512 needs two length bytes for a
+64-byte digest. The separate ParentHashInput in section 7.9 binds the
+encryption key, the upper parent hash and the original sibling commitment.
+The client removes excluded unmerged members before supplying that last
+commitment. The example does not authenticate credentials or process private
+keys.
+
+=== Pair the paths before filtering
+
+For eight leaves the path from position 0 has parent and sibling pairs
+(1, 2), (3, 5), (7, 11). If position 5 has an empty resolution, omit the
+whole middle pair. Filtering the parent and sibling lists independently
+could associate the wrong public key with a parent. The arithmetic geometry
+owns its extent, so the paired view remains valid even if its source shape
+was a temporary.

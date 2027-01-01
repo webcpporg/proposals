@@ -1,0 +1,48 @@
+scenario_id,test,evidence_detail,status
+BTC-001,test/sequence_bitcoin.cpp::vectors,No txid produces 32 zero bytes and a clear mutation flag,pass
+BTC-002,test/sequence_bitcoin.cpp::vectors|test/sequence.cpp::inclusion|controls/profile_edges.cpp::bitcoin_edges,Singleton preserves txid and accepts a zero-length path,pass
+BTC-003,test/sequence_bitcoin.cpp::vectors,Two little-endian txids equal the 4bb6dd7f anchor,pass
+BTC-004,test/sequence_bitcoin.cpp::vectors,Reversed txids equal the 4b7afd3d anchor from Python hashlib,pass
+BTC-005,test/sequence_bitcoin.cpp::vectors,Three distinct txids give 6a0d809e without mutation,pass
+BTC-006,test/sequence_bitcoin.cpp::vectors,An explicit repeated fourth leaf preserves the root and changes the flag,pass
+BTC-007,test/sequence_bitcoin.cpp::vectors,Equal leaves across the pair boundary leave the flag clear,pass
+BTC-008,test/sequence_bitcoin.cpp::vectors,Equal real parent hashes mark mutation,pass
+BTC-009,test/sequence_bitcoin.cpp::vectors,Five leaves match raw 2740649f anchor,pass
+BTC-010,test/sequence_bitcoin.cpp::prefix_reference|controls/profile_edges.cpp::bitcoin_edges,Two series of 65 prefixes match an independent level reducer including flags,pass
+BTC-011,test/sequence_bitcoin.cpp::vectors|controls/profile_edges.cpp::bitcoin_edges,Genesis display txid reverses to the known raw bytes and back,pass
+BTC-012,test/sequence_bitcoin.cpp::paths|controls/profile_edges.cpp::bitcoin_edges,Compare every explicit sibling with an independent level oracle and authenticate each path against the known root.,pass
+BTC-013,test/sequence_bitcoin.cpp::paths,Altered explicit duplicate and missing siblings fail shape checking,pass
+BTC-014,test/sequence_bitcoin.cpp::paths,Flipped direction and altered digest each yield false,pass
+BTC-015,test/sequence_bitcoin.cpp::paths,End position and surplus digest both yield an error,pass
+BTC-016,test/interop/sequence.cpp::block,All ten serialized testnet blocks match their header commitments,pass
+BTC-017,test/interop/sequence.cpp::block,Height zero transaction is independently double-hashed by C++ and Python,pass
+BTC-018,test/interop/sequence.cpp::block,Both witness roots match hashlib independently of txid roots,pass
+BTC-019,test/interop/sequence.cpp::block,Zero coinbase witness and exact subsequent wtxids match Python witness tree,pass
+BTC-020,test/interop/sequence.cpp::block,Double SHA-256 of root and reserve matches two extracted commitments,pass
+BT2-001,test/sequence_bittorrent.cpp::files|test/interop/sequence.cpp::file,Empty file omits its root and layer,pass
+BT2-002,test/interop/sequence.cpp::file,One byte matches official FileHasher over true length,pass
+BT2-003,test/interop/sequence.cpp::file,16383 bytes match official FileHasher without byte padding,pass
+BT2-004,test/interop/sequence.cpp::file|controls/profile_edges.cpp::bittorrent_edges,One full 16 KiB block matches FileHasher,pass
+BT2-005,test/interop/sequence.cpp::file,16385 bytes match two real blocks in FileHasher,pass
+BT2-006,test/sequence_bittorrent.cpp::files|test/interop/sequence.cpp::file|controls/profile_edges.cpp::bittorrent_edges,Three real blocks match FileHasher and zero digest differs from SHA-256 of zero block,pass
+BT2-007,test/sequence_bittorrent.cpp::files,65537 bytes produce the external root and all three 32-byte piece hashes,pass
+BT2-008,test/sequence_bittorrent.cpp::files,Rebuilding published layer at piece height recovers original file root,pass
+BT2-009,test/sequence_bittorrent.cpp::files,Height zero is zero and next two heights hash their empty children,pass
+BT2-010,test/sequence_bittorrent.cpp::files,Equal N and P omit layer while P+1 publishes two records,pass
+BT2-011,test/sequence_bittorrent.cpp::files,Four piece sizes preserve each file root and expected published count,pass
+BT2-012,test/sequence_bittorrent.cpp::files,Zero and small and non-power-of-two configuration fail before deterministic generation,pass
+BT2-013,test/sequence_bittorrent.cpp::files|test/interop/sequence.cpp::file,Successive empty and short inputs compare independently with FileHasher,pass
+BT2-014,test/sequence_bittorrent.cpp::files,Four fragmentation sizes preserve roots and independent layer reconstruction,pass
+BT2-015,test/interop/sequence.cpp::file,All nine sizes against official FileHasher including three other piece lengths,pass
+BT2-016,test/sequence_bittorrent.cpp::requests,Four aligned leaves and one uncovered uncle authenticate the file,pass
+BT2-017,test/sequence_bittorrent.cpp::requests,Leaf and piece bases authenticate the same root,pass
+BT2-018,test/sequence.cpp::intervals,Invalid lengths and unaligned or out-of-bounds indices trigger zero lookups,pass
+BT2-019,test/sequence_bittorrent.cpp::requests,Mismatched response or missing or excess uncles are errors,pass
+BT2-020,test/sequence_bittorrent.cpp::requests,Altered digest of matching length produces false,pass
+GEN-038,test/multiproof.cpp::generation,All 255 nonempty subsets of eight leaves preserve associations and exact hash counts,pass
+GEN-039,test/multiproof.cpp::malformed,Duplicate leaves and conflicting or redundant witnesses fail,pass
+GEN-040,test/multiproof.cpp::transforms,Verified union is extractable and stale merge fails,pass
+GEN-041,test/multiproof.cpp::transforms,Normalization is idempotent and extraction prunes hidden branches. Sparse wire compression is tested separately,pass
+GEN-042,test/multiproof.cpp::update,Both anchors and canonical replacement positions are required for refresh,pass
+GEN-043,test/consistency.cpp::prefixes,All positive prefixes through size 130 match independent recursive MTH,pass
+GEN-044,test/consistency.cpp::prefixes,Empty equal and reversed inputs check documented conventions,pass

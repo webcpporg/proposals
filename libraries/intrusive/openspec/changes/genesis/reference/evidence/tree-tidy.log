@@ -1,0 +1,8 @@
+Targeted operational trait review. Linux x86-64, C++23, clang-tidy 23.1.0-wasi-sdk.
+WebCPP .clang-tidy, warnings as errors. Boost 1.93 via system includes.
+Filter covers tree headers, append and root and both operational test helpers.
+Scope excludes unrelated headers, third-party diagnostics and existing NOLINT sites.
+PASS tree_test.cpp and tree.cpp exceptions=on
+Suppressed 20271 warnings (20252 in non-user code, 19 NOLINT).
+PASS tree_test.cpp and tree.cpp exceptions=off
+Suppressed 20269 warnings (20250 in non-user code, 19 NOLINT).

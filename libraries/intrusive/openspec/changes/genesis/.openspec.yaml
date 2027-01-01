@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-30
+webcpp:
+  library: intrusive
+  title: "intrusive: caller-owned nodes, trees, forests and graph algorithms"
+  kind: own
+  port_of: null
+  status: draft
+  release: null
+  implementation: null
+  decided: null

@@ -1,0 +1,39 @@
+GCC 14.2 -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
+ASAN_OPTIONS=detect_leaks=1
+frontier
+No errors detected.
+sequence
+No errors detected.
+consistency
+No errors detected.
+multiproof
+No errors detected.
+sequence_bitcoin
+No errors detected.
+sequence_bittorrent
+No errors detected.
+interop/sequence
+PASS 10 Bitcoin Core testnet blocks including 2 witness commitments
+PASS 36 BEP 52 FileHasher comparisons (9 lengths x 4 piece sizes)
+PASS 685 transparency-dev fixtures (98 prefixes, 98 inclusion, 489 subtree)
+PASS Bitcoin Core 9001-leaf benchmark root and 13 bitcoinjs mutation reductions
+PASS 11 libtorrent and anacrolix metadata fixtures
+multiproof repeated after cross-partition conflict regression
+No errors detected.
+GCC 14.2 -fno-exceptions -O1 interoperability
+PASS 10 Bitcoin Core testnet blocks including 2 witness commitments
+PASS 36 BEP 52 FileHasher comparisons (9 lengths x 4 piece sizes)
+PASS 685 transparency-dev fixtures (98 prefixes, 98 inclusion, 489 subtree)
+PASS Bitcoin Core 9001-leaf benchmark root and 13 bitcoinjs mutation reductions
+PASS 11 libtorrent and anacrolix metadata fixtures
+WASIp2 focused consistency reruns (debug and release)
+debug/cxxstd-23-iso/link-static/target-os-wasi/consistency.test
+debug/cxxstd-23-iso/exception-handling-off/link-static/target-os-wasi/consistency_no_exceptions.test
+release/cxxstd-23-iso/link-static/target-os-wasi/consistency.test
+release/cxxstd-23-iso/exception-handling-off/link-static/target-os-wasi/consistency_no_exceptions.test
+Clang 24.0.0git (native Linux x86-64) -O1 exceptions on
+PASS 10 Bitcoin Core testnet blocks including 2 witness commitments
+PASS 36 BEP 52 FileHasher comparisons (9 lengths x 4 piece sizes)
+PASS 685 transparency-dev fixtures (98 prefixes, 98 inclusion, 489 subtree)
+PASS Bitcoin Core 9001-leaf benchmark root and 13 bitcoinjs mutation reductions
+PASS 11 libtorrent and anacrolix metadata fixtures

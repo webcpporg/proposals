@@ -81,6 +81,7 @@ tag is placed.
 | hash | [bitcoin-crypto](libraries/hash/openspec/changes/archive/2026-12-15-bitcoin-crypto) | hash: Bitcoin Core digests, MACs, HKDF and MuHash3072 through the bitcoin_crypto backend | wrapper | implemented | 0.1.0 | 2026-12-14 | [code](https://github.com/webcpporg/hash/tree/719948c9bf46577109b818af68e6156d67597b99) |
 | idna | [genesis](libraries/idna/openspec/changes/archive/2026-10-09-genesis) | idna: internationalized domain names for C++20 | own | implemented | 0.1.0 | 2026-10-09 | [code](https://github.com/webcpporg/idna/tree/e2452e5) |
 | idna | [cxx23](libraries/idna/openspec/changes/archive/2026-12-21-cxx23) | idna: C++23, by the organization's decision | own | implemented | 0.1.0 | 2026-12-16 | [code](https://github.com/webcpporg/idna/tree/9526f78a5abc196e10539ef3af427a004e361c56) |
+| intrusive | [genesis](libraries/intrusive/openspec/changes/genesis) | intrusive: caller-owned nodes, trees, forests and graph algorithms | own | draft |  |  |  |
 | json_schema | [genesis](libraries/json_schema/openspec/changes/genesis) | json_schema: a JSON Schema validator for every dialect | own | draft |  |  |  |
 | lexical | [genesis](libraries/lexical/openspec/changes/archive/2026-10-09-genesis) | lexical: the lexical forms of JSON Schema's string formats | own | implemented | 0.1.0 | 2026-10-09 | [code](https://github.com/webcpporg/lexical/tree/e286ca4) |
 | lexical | [strategies](libraries/lexical/openspec/changes/strategies) | lexical: one entry point, strategies and Boost.Regex | own | draft |  |  |  |

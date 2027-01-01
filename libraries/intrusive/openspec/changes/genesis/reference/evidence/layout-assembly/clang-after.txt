@@ -1,0 +1,736 @@
+Disassembly of section .text.read_inorder:
+
+0000000000000000 <read_inorder>:
+   0:	48 8b 4f 10          	mov    rcx,QWORD PTR [rdi+0x10]
+   4:	31 c0                	xor    eax,eax
+   6:	48 85 c9             	test   rcx,rcx
+   9:	74 2c                	je     37 <read_inorder+0x37>
+   b:	48 8d 0c 4d ff ff ff ff 	lea    rcx,[rcx*2-0x1]
+  13:	48 39 f1             	cmp    rcx,rsi
+  16:	76 1f                	jbe    37 <read_inorder+0x37>
+  18:	48 8b 07             	mov    rax,QWORD PTR [rdi]
+  1b:	48 8d 0c 76          	lea    rcx,[rsi+rsi*2]
+  1f:	80 7c 88 08 00       	cmp    BYTE PTR [rax+rcx*4+0x8],0x0
+  24:	74 03                	je     29 <read_inorder+0x29>
+  26:	31 c0                	xor    eax,eax
+  28:	c3                   	ret
+  29:	48 8d 0c 88          	lea    rcx,[rax+rcx*4]
+  2d:	31 c0                	xor    eax,eax
+  2f:	80 79 04 00          	cmp    BYTE PTR [rcx+0x4],0x0
+  33:	48 0f 45 c1          	cmovne rax,rcx
+  37:	c3                   	ret
+
+Disassembly of section .text.read_heap:
+
+0000000000000000 <read_heap>:
+   0:	48 8b 4f 10          	mov    rcx,QWORD PTR [rdi+0x10]
+   4:	31 c0                	xor    eax,eax
+   6:	48 85 c9             	test   rcx,rcx
+   9:	74 63                	je     6e <read_heap+0x6e>
+   b:	48 8d 14 4d ff ff ff ff 	lea    rdx,[rcx*2-0x1]
+  13:	48 39 f2             	cmp    rdx,rsi
+  16:	76 56                	jbe    6e <read_heap+0x6e>
+  18:	f3 48 0f bc c9       	tzcnt  rcx,rcx
+  1d:	48 89 f0             	mov    rax,rsi
+  20:	48 f7 d0             	not    rax
+  23:	ba 40 00 00 00       	mov    edx,0x40
+  28:	f3 48 0f bc d0       	tzcnt  rdx,rax
+  2d:	29 d1                	sub    ecx,edx
+  2f:	48 c7 c2 ff ff ff ff 	mov    rdx,0xffffffffffffffff
+  36:	48 d3 e2             	shl    rdx,cl
+  39:	f3 48 0f bc c8       	tzcnt  rcx,rax
+  3e:	48 d3 ee             	shr    rsi,cl
+  41:	48 d1 ee             	shr    rsi,1
+  44:	48 8d 04 76          	lea    rax,[rsi+rsi*2]
+  48:	48 c1 e0 02          	shl    rax,0x2
+  4c:	48 03 07             	add    rax,QWORD PTR [rdi]
+  4f:	48 f7 d2             	not    rdx
+  52:	48 8d 0c 52          	lea    rcx,[rdx+rdx*2]
+  56:	80 7c 88 08 00       	cmp    BYTE PTR [rax+rcx*4+0x8],0x0
+  5b:	74 03                	je     60 <read_heap+0x60>
+  5d:	31 c0                	xor    eax,eax
+  5f:	c3                   	ret
+  60:	48 8d 0c 88          	lea    rcx,[rax+rcx*4]
+  64:	31 c0                	xor    eax,eax
+  66:	80 79 04 00          	cmp    BYTE PTR [rcx+0x4],0x0
+  6a:	48 0f 45 c1          	cmovne rax,rcx
+  6e:	c3                   	ret
+
+Disassembly of section .text.read_inorder_columns:
+
+0000000000000000 <read_inorder_columns>:
+   0:	48 8b 4f 20          	mov    rcx,QWORD PTR [rdi+0x20]
+   4:	31 c0                	xor    eax,eax
+   6:	48 85 c9             	test   rcx,rcx
+   9:	74 2c                	je     37 <read_inorder_columns+0x37>
+   b:	48 8d 0c 4d ff ff ff ff 	lea    rcx,[rcx*2-0x1]
+  13:	48 39 f1             	cmp    rcx,rsi
+  16:	76 1f                	jbe    37 <read_inorder_columns+0x37>
+  18:	48 8b 47 10          	mov    rax,QWORD PTR [rdi+0x10]
+  1c:	80 3c 30 00          	cmp    BYTE PTR [rax+rsi*1],0x0
+  20:	74 03                	je     25 <read_inorder_columns+0x25>
+  22:	31 c0                	xor    eax,eax
+  24:	c3                   	ret
+  25:	48 8b 0f             	mov    rcx,QWORD PTR [rdi]
+  28:	48 8d 14 f1          	lea    rdx,[rcx+rsi*8]
+  2c:	31 c0                	xor    eax,eax
+  2e:	80 7c f1 04 00       	cmp    BYTE PTR [rcx+rsi*8+0x4],0x0
+  33:	48 0f 45 c2          	cmovne rax,rdx
+  37:	c3                   	ret
+
+Disassembly of section .text.read_heap_columns:
+
+0000000000000000 <read_heap_columns>:
+   0:	48 8b 4f 20          	mov    rcx,QWORD PTR [rdi+0x20]
+   4:	31 c0                	xor    eax,eax
+   6:	48 85 c9             	test   rcx,rcx
+   9:	74 5e                	je     69 <read_heap_columns+0x69>
+   b:	48 8d 14 4d ff ff ff ff 	lea    rdx,[rcx*2-0x1]
+  13:	48 39 f2             	cmp    rdx,rsi
+  16:	76 51                	jbe    69 <read_heap_columns+0x69>
+  18:	f3 48 0f bc c9       	tzcnt  rcx,rcx
+  1d:	48 89 f0             	mov    rax,rsi
+  20:	48 f7 d0             	not    rax
+  23:	ba 40 00 00 00       	mov    edx,0x40
+  28:	f3 48 0f bc d0       	tzcnt  rdx,rax
+  2d:	29 d1                	sub    ecx,edx
+  2f:	48 c7 c2 ff ff ff ff 	mov    rdx,0xffffffffffffffff
+  36:	48 d3 e2             	shl    rdx,cl
+  39:	48 f7 d2             	not    rdx
+  3c:	f3 48 0f bc c8       	tzcnt  rcx,rax
+  41:	48 d3 ee             	shr    rsi,cl
+  44:	48 d1 ee             	shr    rsi,1
+  47:	48 01 d6             	add    rsi,rdx
+  4a:	48 8b 47 10          	mov    rax,QWORD PTR [rdi+0x10]
+  4e:	80 3c 30 00          	cmp    BYTE PTR [rax+rsi*1],0x0
+  52:	74 03                	je     57 <read_heap_columns+0x57>
+  54:	31 c0                	xor    eax,eax
+  56:	c3                   	ret
+  57:	48 8b 0f             	mov    rcx,QWORD PTR [rdi]
+  5a:	48 8d 14 f1          	lea    rdx,[rcx+rsi*8]
+  5e:	31 c0                	xor    eax,eax
+  60:	80 7c f1 04 00       	cmp    BYTE PTR [rcx+rsi*8+0x4],0x0
+  65:	48 0f 45 c2          	cmovne rax,rdx
+  69:	c3                   	ret
+
+Disassembly of section .text.first_peak:
+
+0000000000000000 <first_peak>:
+   0:	48 8b 47 10          	mov    rax,QWORD PTR [rdi+0x10]
+   4:	48 85 c0             	test   rax,rax
+   7:	74 0b                	je     14 <first_peak+0x14>
+   9:	48 0f bd c0          	bsr    rax,rax
+   d:	48 8b 0f             	mov    rcx,QWORD PTR [rdi]
+  10:	8b 04 c1             	mov    eax,DWORD PTR [rcx+rax*8]
+  13:	c3                   	ret
+  14:	31 c0                	xor    eax,eax
+  16:	c3                   	ret
+
+Disassembly of section .text.leaf_at:
+
+0000000000000000 <leaf_at>:
+   0:	31 c0                	xor    eax,eax
+   2:	48 3b 77 18          	cmp    rsi,QWORD PTR [rdi+0x18]
+   6:	73 66                	jae    6e <leaf_at+0x6e>
+   8:	48 8d 04 36          	lea    rax,[rsi+rsi*1]
+   c:	48 89 f1             	mov    rcx,rsi
+   f:	48 d1 e9             	shr    rcx,1
+  12:	48 ba 55 55 55 55 55 55 55 55 	movabs rdx,0x5555555555555555
+  1c:	48 21 ca             	and    rdx,rcx
+  1f:	48 29 d6             	sub    rsi,rdx
+  22:	48 b9 33 33 33 33 33 33 33 33 	movabs rcx,0x3333333333333333
+  2c:	48 89 f2             	mov    rdx,rsi
+  2f:	48 21 ca             	and    rdx,rcx
+  32:	48 c1 ee 02          	shr    rsi,0x2
+  36:	48 21 ce             	and    rsi,rcx
+  39:	48 01 d6             	add    rsi,rdx
+  3c:	48 89 f1             	mov    rcx,rsi
+  3f:	48 c1 e9 04          	shr    rcx,0x4
+  43:	48 01 f1             	add    rcx,rsi
+  46:	48 ba 0f 0f 0f 0f 0f 0f 0f 0f 	movabs rdx,0xf0f0f0f0f0f0f0f
+  50:	48 21 ca             	and    rdx,rcx
+  53:	48 b9 01 01 01 01 01 01 01 01 	movabs rcx,0x101010101010101
+  5d:	48 0f af ca          	imul   rcx,rdx
+  61:	48 c1 e9 38          	shr    rcx,0x38
+  65:	48 29 c8             	sub    rax,rcx
+  68:	48 8b 0f             	mov    rcx,QWORD PTR [rdi]
+  6b:	8b 04 c1             	mov    eax,DWORD PTR [rcx+rax*8]
+  6e:	c3                   	ret
+
+Disassembly of section .text.key_at:
+
+0000000000000000 <key_at>:
+   0:	48 8b 4f 18          	mov    rcx,QWORD PTR [rdi+0x18]
+   4:	f6 c1 01             	test   cl,0x1
+   7:	74 16                	je     1f <key_at+0x1f>
+   9:	31 c0                	xor    eax,eax
+   b:	48 83 f9 01          	cmp    rcx,0x1
+   f:	0f 85 a8 00 00 00    	jne    bd <key_at+0xbd>
+  15:	83 7f 08 00          	cmp    DWORD PTR [rdi+0x8],0x0
+  19:	0f 85 9e 00 00 00    	jne    bd <key_at+0xbd>
+  1f:	48 8b 57 38          	mov    rdx,QWORD PTR [rdi+0x38]
+  23:	31 c0                	xor    eax,eax
+  25:	48 83 fa ff          	cmp    rdx,0xffffffffffffffff
+  29:	0f 84 8e 00 00 00    	je     bd <key_at+0xbd>
+  2f:	48 8b 0f             	mov    rcx,QWORD PTR [rdi]
+  32:	48 8b 49 08          	mov    rcx,QWORD PTR [rcx+0x8]
+  36:	48 8d 14 52          	lea    rdx,[rdx+rdx*2]
+  3a:	48 8d 14 d1          	lea    rdx,[rcx+rdx*8]
+  3e:	89 f7                	mov    edi,esi
+  40:	40 80 e7 01          	and    dil,0x1
+  44:	40 0f b6 ff          	movzx  edi,dil
+  48:	48 8b 54 fa 08       	mov    rdx,QWORD PTR [rdx+rdi*8+0x8]
+  4d:	48 83 fa ff          	cmp    rdx,0xffffffffffffffff
+  51:	74 6a                	je     bd <key_at+0xbd>
+  53:	89 f7                	mov    edi,esi
+  55:	40 d0 ef             	shr    dil,1
+  58:	48 8d 14 52          	lea    rdx,[rdx+rdx*2]
+  5c:	48 8d 14 d1          	lea    rdx,[rcx+rdx*8]
+  60:	40 80 e7 01          	and    dil,0x1
+  64:	40 0f b6 ff          	movzx  edi,dil
+  68:	48 8b 54 fa 08       	mov    rdx,QWORD PTR [rdx+rdi*8+0x8]
+  6d:	48 83 fa ff          	cmp    rdx,0xffffffffffffffff
+  71:	74 4a                	je     bd <key_at+0xbd>
+  73:	40 c0 ee 02          	shr    sil,0x2
+  77:	48 8d 14 52          	lea    rdx,[rdx+rdx*2]
+  7b:	48 8d 14 d1          	lea    rdx,[rcx+rdx*8]
+  7f:	40 80 e6 01          	and    sil,0x1
+  83:	40 0f b6 f6          	movzx  esi,sil
+  87:	48 8b 54 f2 08       	mov    rdx,QWORD PTR [rdx+rsi*8+0x8]
+  8c:	48 83 fa ff          	cmp    rdx,0xffffffffffffffff
+  90:	74 2b                	je     bd <key_at+0xbd>
+  92:	48 8d 14 52          	lea    rdx,[rdx+rdx*2]
+  96:	80 7c d1 04 00       	cmp    BYTE PTR [rcx+rdx*8+0x4],0x0
+  9b:	74 07                	je     a4 <key_at+0xa4>
+  9d:	48 8d 04 d1          	lea    rax,[rcx+rdx*8]
+  a1:	8b 00                	mov    eax,DWORD PTR [rax]
+  a3:	c3                   	ret
+  a4:	48 8b 0d 00 00 00 00 	mov    rcx,QWORD PTR [rip+0x0]        # ab <key_at+0xab>	a7: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE+0x4
+  ab:	48 d1 e9             	shr    rcx,1
+  ae:	48 ba e8 6f bf 12 bd 88 55 59 	movabs rdx,0x595588bd12bf6fe8
+  b8:	48 39 d1             	cmp    rcx,rdx
+  bb:	75 01                	jne    be <key_at+0xbe>
+  bd:	c3                   	ret
+  be:	50                   	push   rax
+  bf:	48 8b 05 00 00 00 00 	mov    rax,QWORD PTR [rip+0x0]        # c6 <key_at+0xc6>	c2: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE-0x4
+  c6:	48 8d 3d 00 00 00 00 	lea    rdi,[rip+0x0]        # cd <key_at+0xcd>	c9: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE-0x4
+  cd:	be 03 00 00 00       	mov    esi,0x3
+  d2:	ff 50 30             	call   QWORD PTR [rax+0x30]
+  d5:	31 c0                	xor    eax,eax
+  d7:	48 83 c4 08          	add    rsp,0x8
+  db:	c3                   	ret
+
+Disassembly of section .text.append_peak:
+
+0000000000000000 <append_peak>:
+   0:	50                   	push   rax
+   1:	48 8b 47 10          	mov    rax,QWORD PTR [rdi+0x10]
+   5:	48 83 f8 ff          	cmp    rax,0xffffffffffffffff
+   9:	0f 84 ec 00 00 00    	je     fb <append_peak+0xfb>
+   f:	48 8b 4f 08          	mov    rcx,QWORD PTR [rdi+0x8]
+  13:	48 c7 c2 ff ff ff ff 	mov    rdx,0xffffffffffffffff
+  1a:	49 c7 c0 ff ff ff ff 	mov    r8,0xffffffffffffffff
+  21:	49 d3 e0             	shl    r8,cl
+  24:	48 83 f9 40          	cmp    rcx,0x40
+  28:	49 f7 d0             	not    r8
+  2b:	4c 0f 43 c2          	cmovae r8,rdx
+  2f:	4c 39 c0             	cmp    rax,r8
+  32:	0f 83 e3 00 00 00    	jae    11b <append_peak+0x11b>
+  38:	48 89 c2             	mov    rdx,rax
+  3b:	48 f7 d2             	not    rdx
+  3e:	f3 4c 0f bc c2       	tzcnt  r8,rdx
+  43:	48 8b 17             	mov    rdx,QWORD PTR [rdi]
+  46:	4d 85 c0             	test   r8,r8
+  49:	0f 84 1c 01 00 00    	je     16b <append_peak+0x16b>
+  4f:	45 31 c9             	xor    r9d,r9d
+  52:	66 66 66 66 66 2e 0f 1f 84 00 00 00 00 00 	data16 data16 data16 data16 cs nop WORD PTR [rax+rax*1+0x0]
+  60:	4c 39 c9             	cmp    rcx,r9
+  63:	0f 84 e5 00 00 00    	je     14e <append_peak+0x14e>
+  69:	42 80 7c ca 04 00    	cmp    BYTE PTR [rdx+r9*8+0x4],0x0
+  6f:	0f 84 d9 00 00 00    	je     14e <append_peak+0x14e>
+  75:	42 03 34 ca          	add    esi,DWORD PTR [rdx+r9*8]
+  79:	49 ff c1             	inc    r9
+  7c:	4d 39 c8             	cmp    r8,r9
+  7f:	75 df                	jne    60 <append_peak+0x60>
+  81:	41 c1 e0 03          	shl    r8d,0x3
+  85:	42 89 34 02          	mov    DWORD PTR [rdx+r8*1],esi
+  89:	42 c6 44 02 04 01    	mov    BYTE PTR [rdx+r8*1+0x4],0x1
+  8f:	49 8d 70 f8          	lea    rsi,[r8-0x8]
+  93:	41 89 f1             	mov    r9d,esi
+  96:	41 c1 e9 03          	shr    r9d,0x3
+  9a:	41 ff c1             	inc    r9d
+  9d:	48 89 d1             	mov    rcx,rdx
+  a0:	41 83 e1 07          	and    r9d,0x7
+  a4:	74 18                	je     be <append_peak+0xbe>
+  a6:	41 c1 e1 03          	shl    r9d,0x3
+  aa:	48 89 d1             	mov    rcx,rdx
+  ad:	0f 1f 00             	nop    DWORD PTR [rax]
+  b0:	c6 41 04 00          	mov    BYTE PTR [rcx+0x4],0x0
+  b4:	48 83 c1 08          	add    rcx,0x8
+  b8:	49 83 c1 f8          	add    r9,0xfffffffffffffff8
+  bc:	75 f2                	jne    b0 <append_peak+0xb0>
+  be:	83 fe 38             	cmp    esi,0x38
+  c1:	0f 82 aa 00 00 00    	jb     171 <append_peak+0x171>
+  c7:	4c 01 c2             	add    rdx,r8
+  ca:	66 0f 1f 44 00 00    	nop    WORD PTR [rax+rax*1+0x0]
+  d0:	c6 41 04 00          	mov    BYTE PTR [rcx+0x4],0x0
+  d4:	c6 41 0c 00          	mov    BYTE PTR [rcx+0xc],0x0
+  d8:	c6 41 14 00          	mov    BYTE PTR [rcx+0x14],0x0
+  dc:	c6 41 1c 00          	mov    BYTE PTR [rcx+0x1c],0x0
+  e0:	c6 41 24 00          	mov    BYTE PTR [rcx+0x24],0x0
+  e4:	c6 41 2c 00          	mov    BYTE PTR [rcx+0x2c],0x0
+  e8:	c6 41 34 00          	mov    BYTE PTR [rcx+0x34],0x0
+  ec:	c6 41 3c 00          	mov    BYTE PTR [rcx+0x3c],0x0
+  f0:	48 83 c1 40          	add    rcx,0x40
+  f4:	48 39 d1             	cmp    rcx,rdx
+  f7:	75 d7                	jne    d0 <append_peak+0xd0>
+  f9:	eb 76                	jmp    171 <append_peak+0x171>
+  fb:	48 8b 05 00 00 00 00 	mov    rax,QWORD PTR [rip+0x0]        # 102 <append_peak+0x102>	fe: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE+0x4
+ 102:	48 d1 e8             	shr    rax,1
+ 105:	be 04 00 00 00       	mov    esi,0x4
+ 10a:	48 b9 e8 6f bf 12 bd 88 55 59 	movabs rcx,0x595588bd12bf6fe8
+ 114:	48 39 c8             	cmp    rax,rcx
+ 117:	75 20                	jne    139 <append_peak+0x139>
+ 119:	eb 4c                	jmp    167 <append_peak+0x167>
+ 11b:	48 8b 05 00 00 00 00 	mov    rax,QWORD PTR [rip+0x0]        # 122 <append_peak+0x122>	11e: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE+0x4
+ 122:	48 d1 e8             	shr    rax,1
+ 125:	be 02 00 00 00       	mov    esi,0x2
+ 12a:	48 b9 e8 6f bf 12 bd 88 55 59 	movabs rcx,0x595588bd12bf6fe8
+ 134:	48 39 c8             	cmp    rax,rcx
+ 137:	74 2e                	je     167 <append_peak+0x167>
+ 139:	48 8b 05 00 00 00 00 	mov    rax,QWORD PTR [rip+0x0]        # 140 <append_peak+0x140>	13c: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE-0x4
+ 140:	48 8d 3d 00 00 00 00 	lea    rdi,[rip+0x0]        # 147 <append_peak+0x147>	143: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE-0x4
+ 147:	ff 50 30             	call   QWORD PTR [rax+0x30]
+ 14a:	31 c0                	xor    eax,eax
+ 14c:	59                   	pop    rcx
+ 14d:	c3                   	ret
+ 14e:	48 8b 05 00 00 00 00 	mov    rax,QWORD PTR [rip+0x0]        # 155 <append_peak+0x155>	151: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE+0x4
+ 155:	48 d1 e8             	shr    rax,1
+ 158:	48 b9 e8 6f bf 12 bd 88 55 59 	movabs rcx,0x595588bd12bf6fe8
+ 162:	48 39 c8             	cmp    rax,rcx
+ 165:	75 15                	jne    17c <append_peak+0x17c>
+ 167:	31 c0                	xor    eax,eax
+ 169:	59                   	pop    rcx
+ 16a:	c3                   	ret
+ 16b:	89 32                	mov    DWORD PTR [rdx],esi
+ 16d:	c6 42 04 01          	mov    BYTE PTR [rdx+0x4],0x1
+ 171:	48 ff c0             	inc    rax
+ 174:	48 89 47 10          	mov    QWORD PTR [rdi+0x10],rax
+ 178:	b0 01                	mov    al,0x1
+ 17a:	59                   	pop    rcx
+ 17b:	c3                   	ret
+ 17c:	48 8b 05 00 00 00 00 	mov    rax,QWORD PTR [rip+0x0]        # 183 <append_peak+0x183>	17f: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE-0x4
+ 183:	48 8d 3d 00 00 00 00 	lea    rdi,[rip+0x0]        # 18a <append_peak+0x18a>	186: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE-0x4
+ 18a:	be 03 00 00 00       	mov    esi,0x3
+ 18f:	ff 50 30             	call   QWORD PTR [rax+0x30]
+ 192:	31 c0                	xor    eax,eax
+ 194:	59                   	pop    rcx
+ 195:	c3                   	ret
+
+Disassembly of section .text.append_history:
+
+0000000000000000 <append_history>:
+   0:	48 83 ec 38          	sub    rsp,0x38
+   4:	89 74 24 14          	mov    DWORD PTR [rsp+0x14],esi
+   8:	48 8b 37             	mov    rsi,QWORD PTR [rdi]
+   b:	48 8b 57 08          	mov    rdx,QWORD PTR [rdi+0x8]
+   f:	48 8d 4f 10          	lea    rcx,[rdi+0x10]
+  13:	4c 8d 47 18          	lea    r8,[rdi+0x18]
+  17:	48 8d 44 24 13       	lea    rax,[rsp+0x13]
+  1c:	48 89 04 24          	mov    QWORD PTR [rsp],rax
+  20:	48 8d 7c 24 18       	lea    rdi,[rsp+0x18]
+  25:	4c 8d 4c 24 14       	lea    r9,[rsp+0x14]
+  2a:	e8 00 00 00 00       	call   2f <append_history+0x2f>	2b: R_X86_64_PLT32	_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_-0x4
+  2f:	80 7c 24 30 01       	cmp    BYTE PTR [rsp+0x30],0x1
+  34:	0f 94 c0             	sete   al
+  37:	48 83 c4 38          	add    rsp,0x38
+  3b:	c3                   	ret
+
+Disassembly of section .text._ZNK5boost6system14error_category23default_error_conditionEi:
+
+0000000000000000 <_ZNK5boost6system14error_category23default_error_conditionEi>:
+   0:	89 f0                	mov    eax,esi
+   2:	48 89 fa             	mov    rdx,rdi
+   5:	c3                   	ret
+
+Disassembly of section .text._ZNK5boost6system14error_category10equivalentEiRKNS0_15error_conditionE:
+
+0000000000000000 <_ZNK5boost6system14error_category10equivalentEiRKNS0_15error_conditionE>:
+   0:	53                   	push   rbx
+   1:	48 89 d3             	mov    rbx,rdx
+   4:	48 8b 07             	mov    rax,QWORD PTR [rdi]
+   7:	ff 50 08             	call   QWORD PTR [rax+0x8]
+   a:	3b 03                	cmp    eax,DWORD PTR [rbx]
+   c:	75 2c                	jne    3a <_ZNK5boost6system14error_category10equivalentEiRKNS0_15error_conditionE+0x3a>
+   e:	48 8b 43 08          	mov    rax,QWORD PTR [rbx+0x8]
+  12:	48 85 d2             	test   rdx,rdx
+  15:	74 27                	je     3e <_ZNK5boost6system14error_category10equivalentEiRKNS0_15error_conditionE+0x3e>
+  17:	48 85 c0             	test   rax,rax
+  1a:	74 3a                	je     56 <_ZNK5boost6system14error_category10equivalentEiRKNS0_15error_conditionE+0x56>
+  1c:	48 8b 48 08          	mov    rcx,QWORD PTR [rax+0x8]
+  20:	31 f6                	xor    esi,esi
+  22:	48 39 c2             	cmp    rdx,rax
+  25:	40 0f 94 c6          	sete   sil
+  29:	31 c0                	xor    eax,eax
+  2b:	48 39 4a 08          	cmp    QWORD PTR [rdx+0x8],rcx
+  2f:	0f 94 c0             	sete   al
+  32:	48 85 c9             	test   rcx,rcx
+  35:	0f 44 c6             	cmove  eax,esi
+  38:	5b                   	pop    rbx
+  39:	c3                   	ret
+  3a:	31 c0                	xor    eax,eax
+  3c:	5b                   	pop    rbx
+  3d:	c3                   	ret
+  3e:	48 85 c0             	test   rax,rax
+  41:	74 26                	je     69 <_ZNK5boost6system14error_category10equivalentEiRKNS0_15error_conditionE+0x69>
+  43:	48 b9 d0 df 7e 25 7a 11 ab b2 	movabs rcx,0xb2ab117a257edfd0
+  4d:	48 39 48 08          	cmp    QWORD PTR [rax+0x8],rcx
+  51:	0f 94 c0             	sete   al
+  54:	5b                   	pop    rbx
+  55:	c3                   	ret
+  56:	48 b8 d0 df 7e 25 7a 11 ab b2 	movabs rax,0xb2ab117a257edfd0
+  60:	48 39 42 08          	cmp    QWORD PTR [rdx+0x8],rax
+  64:	0f 94 c0             	sete   al
+  67:	5b                   	pop    rbx
+  68:	c3                   	ret
+  69:	b0 01                	mov    al,0x1
+  6b:	5b                   	pop    rbx
+  6c:	c3                   	ret
+
+Disassembly of section .text._ZNK5boost6system14error_category10equivalentERKNS0_10error_codeEi:
+
+0000000000000000 <_ZNK5boost6system14error_category10equivalentERKNS0_10error_codeEi>:
+   0:	48 8b 46 10          	mov    rax,QWORD PTR [rsi+0x10]
+   4:	48 83 f8 01          	cmp    rax,0x1
+   8:	74 1e                	je     28 <_ZNK5boost6system14error_category10equivalentERKNS0_10error_codeEi+0x28>
+   a:	48 85 c0             	test   rax,rax
+   d:	75 6a                	jne    79 <_ZNK5boost6system14error_category10equivalentERKNS0_10error_codeEi+0x79>
+   f:	85 d2                	test   edx,edx
+  11:	0f 94 c1             	sete   cl
+  14:	48 b8 d1 df 7e 25 7a 11 ab b2 	movabs rax,0xb2ab117a257edfd1
+  1e:	48 39 47 08          	cmp    QWORD PTR [rdi+0x8],rax
+  22:	0f 94 c0             	sete   al
+  25:	20 c8                	and    al,cl
+  27:	c3                   	ret
+  28:	48 b8 d1 df 7e 25 7a 11 ab b2 	movabs rax,0xb2ab117a257edfd1
+  32:	48 ff c0             	inc    rax
+  35:	48 39 47 08          	cmp    QWORD PTR [rdi+0x8],rax
+  39:	75 62                	jne    9d <_ZNK5boost6system14error_category10equivalentERKNS0_10error_codeEi+0x9d>
+  3b:	48 8b 4e 08          	mov    rcx,QWORD PTR [rsi+0x8]
+  3f:	48 bf b3 05 40 14 00 48 00 00 	movabs rdi,0x4800144005b3
+  49:	48 89 c8             	mov    rax,rcx
+  4c:	41 89 d0             	mov    r8d,edx
+  4f:	48 f7 e7             	mul    rdi
+  52:	48 89 c8             	mov    rax,rcx
+  55:	48 29 d0             	sub    rax,rdx
+  58:	48 d1 e8             	shr    rax,1
+  5b:	48 01 d0             	add    rax,rdx
+  5e:	48 c1 e8 14          	shr    rax,0x14
+  62:	69 c0 f7 ff 1f 00    	imul   eax,eax,0x1ffff7
+  68:	29 c1                	sub    ecx,eax
+  6a:	69 c1 e8 03 00 00    	imul   eax,ecx,0x3e8
+  70:	03 06                	add    eax,DWORD PTR [rsi]
+  72:	41 39 c0             	cmp    r8d,eax
+  75:	0f 94 c0             	sete   al
+  78:	c3                   	ret
+  79:	3b 16                	cmp    edx,DWORD PTR [rsi]
+  7b:	75 20                	jne    9d <_ZNK5boost6system14error_category10equivalentERKNS0_10error_codeEi+0x9d>
+  7d:	48 8b 46 08          	mov    rax,QWORD PTR [rsi+0x8]
+  81:	48 8b 48 08          	mov    rcx,QWORD PTR [rax+0x8]
+  85:	31 d2                	xor    edx,edx
+  87:	48 39 c7             	cmp    rdi,rax
+  8a:	0f 94 c2             	sete   dl
+  8d:	31 c0                	xor    eax,eax
+  8f:	48 39 4f 08          	cmp    QWORD PTR [rdi+0x8],rcx
+  93:	0f 94 c0             	sete   al
+  96:	48 85 c9             	test   rcx,rcx
+  99:	0f 44 c2             	cmove  eax,edx
+  9c:	c3                   	ret
+  9d:	31 c0                	xor    eax,eax
+  9f:	c3                   	ret
+
+Disassembly of section .text._ZNK5boost6system14error_category6failedEi:
+
+0000000000000000 <_ZNK5boost6system14error_category6failedEi>:
+   0:	85 f6                	test   esi,esi
+   2:	0f 95 c0             	setne  al
+   5:	c3                   	ret
+
+Disassembly of section .text._ZNK6webcpp9intrusive6detail19structural_category4nameEv:
+
+0000000000000000 <_ZNK6webcpp9intrusive6detail19structural_category4nameEv>:
+   0:	48 8d 05 00 00 00 00 	lea    rax,[rip+0x0]        # 7 <_ZNK6webcpp9intrusive6detail19structural_category4nameEv+0x7>	3: R_X86_64_PC32	.L.str.22-0x4
+   7:	c3                   	ret
+
+Disassembly of section .text._ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei:
+
+0000000000000000 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei>:
+   0:	41 57                	push   r15
+   2:	41 56                	push   r14
+   4:	41 54                	push   r12
+   6:	53                   	push   rbx
+   7:	50                   	push   rax
+   8:	48 89 fb             	mov    rbx,rdi
+   b:	ff ca                	dec    edx
+   d:	83 fa 0a             	cmp    edx,0xa
+  10:	77 0f                	ja     21 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x21>
+  12:	89 d0                	mov    eax,edx
+  14:	48 8d 0d 00 00 00 00 	lea    rcx,[rip+0x0]        # 1b <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x1b>	17: R_X86_64_PC32	.data.rel.ro-0x4
+  1b:	4c 8b 34 c1          	mov    r14,QWORD PTR [rcx+rax*8]
+  1f:	eb 07                	jmp    28 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x28>
+  21:	4c 8d 35 00 00 00 00 	lea    r14,[rip+0x0]        # 28 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x28>	24: R_X86_64_PC32	.L.str.34-0x4
+  28:	4c 8d 63 10          	lea    r12,[rbx+0x10]
+  2c:	4c 89 23             	mov    QWORD PTR [rbx],r12
+  2f:	4c 89 f7             	mov    rdi,r14
+  32:	e8 00 00 00 00       	call   37 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x37>	33: R_X86_64_PLT32	strlen-0x4
+  37:	49 89 c7             	mov    r15,rax
+  3a:	48 83 f8 10          	cmp    rax,0x10
+  3e:	72 1c                	jb     5c <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x5c>
+  40:	4d 85 ff             	test   r15,r15
+  43:	78 57                	js     9c <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x9c>
+  45:	4c 89 ff             	mov    rdi,r15
+  48:	48 ff c7             	inc    rdi
+  4b:	78 4a                	js     97 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x97>
+  4d:	e8 00 00 00 00       	call   52 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x52>	4e: R_X86_64_PLT32	_Znwm-0x4
+  52:	49 89 c4             	mov    r12,rax
+  55:	48 89 03             	mov    QWORD PTR [rbx],rax
+  58:	4c 89 7b 10          	mov    QWORD PTR [rbx+0x10],r15
+  5c:	4d 85 ff             	test   r15,r15
+  5f:	74 1e                	je     7f <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x7f>
+  61:	49 83 ff 01          	cmp    r15,0x1
+  65:	75 0a                	jne    71 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x71>
+  67:	41 0f b6 06          	movzx  eax,BYTE PTR [r14]
+  6b:	41 88 04 24          	mov    BYTE PTR [r12],al
+  6f:	eb 0e                	jmp    7f <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x7f>
+  71:	4c 89 e7             	mov    rdi,r12
+  74:	4c 89 f6             	mov    rsi,r14
+  77:	4c 89 fa             	mov    rdx,r15
+  7a:	e8 00 00 00 00       	call   7f <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x7f>	7b: R_X86_64_PLT32	memcpy-0x4
+  7f:	4c 89 7b 08          	mov    QWORD PTR [rbx+0x8],r15
+  83:	43 c6 04 3c 00       	mov    BYTE PTR [r12+r15*1],0x0
+  88:	48 89 d8             	mov    rax,rbx
+  8b:	48 83 c4 08          	add    rsp,0x8
+  8f:	5b                   	pop    rbx
+  90:	41 5c                	pop    r12
+  92:	41 5e                	pop    r14
+  94:	41 5f                	pop    r15
+  96:	c3                   	ret
+  97:	e8 00 00 00 00       	call   9c <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0x9c>	98: R_X86_64_PLT32	_ZSt17__throw_bad_allocv-0x4
+  9c:	48 8d 3d 00 00 00 00 	lea    rdi,[rip+0x0]        # a3 <_ZNK6webcpp9intrusive6detail19structural_category7messageB5cxx11Ei+0xa3>	9f: R_X86_64_PC32	.L.str.2-0x4
+  a3:	e8 00 00 00 00       	call   a8 <.L.str.22+0x90>	a4: R_X86_64_PLT32	_ZSt20__throw_length_errorPKc-0x4
+
+Disassembly of section .text._ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm:
+
+0000000000000000 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm>:
+   0:	41 57                	push   r15
+   2:	41 56                	push   r14
+   4:	53                   	push   rbx
+   5:	48 89 cb             	mov    rbx,rcx
+   8:	49 89 d6             	mov    r14,rdx
+   b:	ff ce                	dec    esi
+   d:	83 fe 0a             	cmp    esi,0xa
+  10:	77 0f                	ja     21 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x21>
+  12:	89 f0                	mov    eax,esi
+  14:	48 8d 0d 00 00 00 00 	lea    rcx,[rip+0x0]        # 1b <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x1b>	17: R_X86_64_PC32	.data.rel.ro-0x4
+  1b:	4c 8b 3c c1          	mov    r15,QWORD PTR [rcx+rax*8]
+  1f:	eb 07                	jmp    28 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x28>
+  21:	4c 8d 3d 00 00 00 00 	lea    r15,[rip+0x0]        # 28 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x28>	24: R_X86_64_PC32	.L.str.34-0x4
+  28:	4d 85 f6             	test   r14,r14
+  2b:	0f 94 c0             	sete   al
+  2e:	48 85 db             	test   rbx,rbx
+  31:	0f 94 c1             	sete   cl
+  34:	08 c1                	or     cl,al
+  36:	75 2a                	jne    62 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x62>
+  38:	4c 89 ff             	mov    rdi,r15
+  3b:	e8 00 00 00 00       	call   40 <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x40>	3c: R_X86_64_PLT32	strlen-0x4
+  40:	48 ff cb             	dec    rbx
+  43:	48 39 d8             	cmp    rax,rbx
+  46:	48 0f 42 d8          	cmovb  rbx,rax
+  4a:	48 85 db             	test   rbx,rbx
+  4d:	74 0e                	je     5d <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x5d>
+  4f:	4c 89 f7             	mov    rdi,r14
+  52:	4c 89 fe             	mov    rsi,r15
+  55:	48 89 da             	mov    rdx,rbx
+  58:	e8 00 00 00 00       	call   5d <_ZNK6webcpp9intrusive6detail19structural_category7messageEiPcm+0x5d>	59: R_X86_64_PLT32	memcpy-0x4
+  5d:	41 c6 04 1e 00       	mov    BYTE PTR [r14+rbx*1],0x0
+  62:	4c 89 f8             	mov    rax,r15
+  65:	5b                   	pop    rbx
+  66:	41 5e                	pop    r14
+  68:	41 5f                	pop    r15
+  6a:	c3                   	ret
+
+Disassembly of section .text._ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_:
+
+0000000000000000 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_>:
+   0:	55                   	push   rbp
+   1:	41 57                	push   r15
+   3:	41 56                	push   r14
+   5:	41 55                	push   r13
+   7:	41 54                	push   r12
+   9:	53                   	push   rbx
+   a:	50                   	push   rax
+   b:	48 89 fb             	mov    rbx,rdi
+   e:	4d 8b 18             	mov    r11,QWORD PTR [r8]
+  11:	48 b8 ff ff ff ff ff ff ff 7f 	movabs rax,0x7fffffffffffffff
+  1b:	49 39 c3             	cmp    r11,rax
+  1e:	72 47                	jb     67 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x67>
+  20:	48 8b 0d 00 00 00 00 	mov    rcx,QWORD PTR [rip+0x0]        # 27 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x27>	23: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE+0x4
+  27:	48 d1 e9             	shr    rcx,1
+  2a:	b8 03 00 00 00       	mov    eax,0x3
+  2f:	48 ba e8 6f bf 12 bd 88 55 59 	movabs rdx,0x595588bd12bf6fe8
+  39:	48 39 d1             	cmp    rcx,rdx
+  3c:	74 1d                	je     5b <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x5b>
+  3e:	48 8b 05 00 00 00 00 	mov    rax,QWORD PTR [rip+0x0]        # 45 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x45>	41: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE-0x4
+  45:	48 8d 3d 00 00 00 00 	lea    rdi,[rip+0x0]        # 4c <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x4c>	48: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE-0x4
+  4c:	be 04 00 00 00       	mov    esi,0x4
+  51:	ff 50 30             	call   QWORD PTR [rax+0x30]
+  54:	0f b6 c0             	movzx  eax,al
+  57:	48 83 c8 02          	or     rax,0x2
+  5b:	48 c7 03 04 00 00 00 	mov    QWORD PTR [rbx],0x4
+  62:	e9 38 01 00 00       	jmp    19f <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x19f>
+  67:	4c 89 d8             	mov    rax,r11
+  6a:	48 f7 d0             	not    rax
+  6d:	f3 4c 0f bc f0       	tzcnt  r14,rax
+  72:	4c 8b 11             	mov    r10,QWORD PTR [rcx]
+  75:	4c 29 d2             	sub    rdx,r10
+  78:	4c 39 f2             	cmp    rdx,r14
+  7b:	0f 86 dc 00 00 00    	jbe    15d <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x15d>
+  81:	48 89 0c 24          	mov    QWORD PTR [rsp],rcx
+  85:	41 8b 01             	mov    eax,DWORD PTR [r9]
+  88:	42 89 04 d6          	mov    DWORD PTR [rsi+r10*8],eax
+  8c:	42 c6 44 d6 04 01    	mov    BYTE PTR [rsi+r10*8+0x4],0x1
+  92:	4d 85 f6             	test   r14,r14
+  95:	0f 84 2a 01 00 00    	je     1c5 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x1c5>
+  9b:	4a 8d 14 d6          	lea    rdx,[rsi+r10*8]
+  9f:	b8 01 00 00 00       	mov    eax,0x1
+  a4:	31 c9                	xor    ecx,ecx
+  a6:	49 bf 33 33 33 33 33 33 33 33 	movabs r15,0x3333333333333333
+  b0:	49 bd 01 01 01 01 01 01 01 01 	movabs r13,0x101010101010101
+  ba:	31 ed                	xor    ebp,ebp
+  bc:	0f 1f 40 00          	nop    DWORD PTR [rax+0x0]
+  c0:	4c 89 df             	mov    rdi,r11
+  c3:	48 d3 ef             	shr    rdi,cl
+  c6:	48 d3 e7             	shl    rdi,cl
+  c9:	48 ff cf             	dec    rdi
+  cc:	49 89 f9             	mov    r9,rdi
+  cf:	49 d1 e9             	shr    r9,1
+  d2:	49 bc 55 55 55 55 55 55 55 55 	movabs r12,0x5555555555555555
+  dc:	4d 21 e1             	and    r9,r12
+  df:	49 89 fc             	mov    r12,rdi
+  e2:	4d 29 cc             	sub    r12,r9
+  e5:	4d 89 e1             	mov    r9,r12
+  e8:	4d 21 f9             	and    r9,r15
+  eb:	49 c1 ec 02          	shr    r12,0x2
+  ef:	4d 21 fc             	and    r12,r15
+  f2:	4d 01 cc             	add    r12,r9
+  f5:	4d 89 e1             	mov    r9,r12
+  f8:	49 c1 e9 04          	shr    r9,0x4
+  fc:	4d 01 e1             	add    r9,r12
+  ff:	49 bc 0f 0f 0f 0f 0f 0f 0f 0f 	movabs r12,0xf0f0f0f0f0f0f0f
+ 109:	4d 21 e1             	and    r9,r12
+ 10c:	4d 0f af cd          	imul   r9,r13
+ 110:	49 c1 e9 38          	shr    r9,0x38
+ 114:	49 89 cc             	mov    r12,rcx
+ 117:	4d 29 cc             	sub    r12,r9
+ 11a:	4e 8d 0c e6          	lea    r9,[rsi+r12*8]
+ 11e:	48 c1 e7 04          	shl    rdi,0x4
+ 122:	42 80 7c 0f 04 01    	cmp    BYTE PTR [rdi+r9*1+0x4],0x1
+ 128:	0f 85 ad 00 00 00    	jne    1db <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x1db>
+ 12e:	80 7c ca 04 00       	cmp    BYTE PTR [rdx+rcx*8+0x4],0x0
+ 133:	0f 84 a2 00 00 00    	je     1db <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x1db>
+ 139:	44 8b 24 ca          	mov    r12d,DWORD PTR [rdx+rcx*8]
+ 13d:	45 03 24 39          	add    r12d,DWORD PTR [r9+rdi*1]
+ 141:	44 89 24 c2          	mov    DWORD PTR [rdx+rax*8],r12d
+ 145:	c6 44 c2 04 01       	mov    BYTE PTR [rdx+rax*8+0x4],0x1
+ 14a:	48 ff c0             	inc    rax
+ 14d:	ff c5                	inc    ebp
+ 14f:	48 ff c1             	inc    rcx
+ 152:	44 39 f5             	cmp    ebp,r14d
+ 155:	0f 82 65 ff ff ff    	jb     c0 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0xc0>
+ 15b:	eb 6d                	jmp    1ca <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x1ca>
+ 15d:	48 8b 0d 00 00 00 00 	mov    rcx,QWORD PTR [rip+0x0]        # 164 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x164>	160: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE+0x4
+ 164:	48 d1 e9             	shr    rcx,1
+ 167:	b8 03 00 00 00       	mov    eax,0x3
+ 16c:	48 ba e8 6f bf 12 bd 88 55 59 	movabs rdx,0x595588bd12bf6fe8
+ 176:	48 39 d1             	cmp    rcx,rdx
+ 179:	74 1d                	je     198 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x198>
+ 17b:	48 8b 05 00 00 00 00 	mov    rax,QWORD PTR [rip+0x0]        # 182 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x182>	17e: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE-0x4
+ 182:	48 8d 3d 00 00 00 00 	lea    rdi,[rip+0x0]        # 189 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x189>	185: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE-0x4
+ 189:	be 02 00 00 00       	mov    esi,0x2
+ 18e:	ff 50 30             	call   QWORD PTR [rax+0x30]
+ 191:	0f b6 c0             	movzx  eax,al
+ 194:	48 83 c8 02          	or     rax,0x2
+ 198:	48 c7 03 02 00 00 00 	mov    QWORD PTR [rbx],0x2
+ 19f:	48 8d 0d 00 00 00 00 	lea    rcx,[rip+0x0]        # 1a6 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x1a6>	1a2: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE-0x4
+ 1a6:	48 89 4b 08          	mov    QWORD PTR [rbx+0x8],rcx
+ 1aa:	48 89 43 10          	mov    QWORD PTR [rbx+0x10],rax
+ 1ae:	b0 02                	mov    al,0x2
+ 1b0:	88 43 18             	mov    BYTE PTR [rbx+0x18],al
+ 1b3:	48 89 d8             	mov    rax,rbx
+ 1b6:	48 83 c4 08          	add    rsp,0x8
+ 1ba:	5b                   	pop    rbx
+ 1bb:	41 5c                	pop    r12
+ 1bd:	41 5d                	pop    r13
+ 1bf:	41 5e                	pop    r14
+ 1c1:	41 5f                	pop    r15
+ 1c3:	5d                   	pop    rbp
+ 1c4:	c3                   	ret
+ 1c5:	b8 01 00 00 00       	mov    eax,0x1
+ 1ca:	49 01 c2             	add    r10,rax
+ 1cd:	48 8b 04 24          	mov    rax,QWORD PTR [rsp]
+ 1d1:	4c 89 10             	mov    QWORD PTR [rax],r10
+ 1d4:	49 ff 00             	inc    QWORD PTR [r8]
+ 1d7:	b0 01                	mov    al,0x1
+ 1d9:	eb d5                	jmp    1b0 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x1b0>
+ 1db:	48 8b 3d 00 00 00 00 	mov    rdi,QWORD PTR [rip+0x0]        # 1e2 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x1e2>	1de: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE+0x4
+ 1e2:	48 d1 ef             	shr    rdi,1
+ 1e5:	be 03 00 00 00       	mov    esi,0x3
+ 1ea:	49 b8 e8 6f bf 12 bd 88 55 59 	movabs r8,0x595588bd12bf6fe8
+ 1f4:	4c 39 c7             	cmp    rdi,r8
+ 1f7:	74 30                	je     229 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x229>
+ 1f9:	4c 8b 05 00 00 00 00 	mov    r8,QWORD PTR [rip+0x0]        # 200 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x200>	1fc: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE-0x4
+ 200:	48 8d 3d 00 00 00 00 	lea    rdi,[rip+0x0]        # 207 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x207>	203: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE-0x4
+ 207:	be 03 00 00 00       	mov    esi,0x3
+ 20c:	49 89 cc             	mov    r12,rcx
+ 20f:	49 89 c6             	mov    r14,rax
+ 212:	49 89 d7             	mov    r15,rdx
+ 215:	41 ff 50 30          	call   QWORD PTR [r8+0x30]
+ 219:	4c 89 e1             	mov    rcx,r12
+ 21c:	0f b6 f0             	movzx  esi,al
+ 21f:	4c 89 fa             	mov    rdx,r15
+ 222:	4c 89 f0             	mov    rax,r14
+ 225:	48 83 ce 02          	or     rsi,0x2
+ 229:	48 c7 03 03 00 00 00 	mov    QWORD PTR [rbx],0x3
+ 230:	48 8d 3d 00 00 00 00 	lea    rdi,[rip+0x0]        # 237 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x237>	233: R_X86_64_PC32	_ZN6webcpp9intrusive6detail17structural_errorsE-0x4
+ 237:	48 89 7b 08          	mov    QWORD PTR [rbx+0x8],rdi
+ 23b:	48 89 73 10          	mov    QWORD PTR [rbx+0x10],rsi
+ 23f:	c6 43 18 02          	mov    BYTE PTR [rbx+0x18],0x2
+ 243:	48 85 c0             	test   rax,rax
+ 246:	0f 84 67 ff ff ff    	je     1b3 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x1b3>
+ 24c:	48 89 d6             	mov    rsi,rdx
+ 24f:	a8 07                	test   al,0x7
+ 251:	74 1a                	je     26d <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x26d>
+ 253:	0f b6 f8             	movzx  edi,al
+ 256:	83 e7 07             	and    edi,0x7
+ 259:	48 89 d6             	mov    rsi,rdx
+ 25c:	0f 1f 40 00          	nop    DWORD PTR [rax+0x0]
+ 260:	c6 46 04 00          	mov    BYTE PTR [rsi+0x4],0x0
+ 264:	48 83 c6 08          	add    rsi,0x8
+ 268:	48 ff cf             	dec    rdi
+ 26b:	75 f3                	jne    260 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x260>
+ 26d:	48 83 f9 07          	cmp    rcx,0x7
+ 271:	0f 82 3c ff ff ff    	jb     1b3 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x1b3>
+ 277:	48 8d 04 c2          	lea    rax,[rdx+rax*8]
+ 27b:	0f 1f 44 00 00       	nop    DWORD PTR [rax+rax*1+0x0]
+ 280:	c6 46 04 00          	mov    BYTE PTR [rsi+0x4],0x0
+ 284:	c6 46 0c 00          	mov    BYTE PTR [rsi+0xc],0x0
+ 288:	c6 46 14 00          	mov    BYTE PTR [rsi+0x14],0x0
+ 28c:	c6 46 1c 00          	mov    BYTE PTR [rsi+0x1c],0x0
+ 290:	c6 46 24 00          	mov    BYTE PTR [rsi+0x24],0x0
+ 294:	c6 46 2c 00          	mov    BYTE PTR [rsi+0x2c],0x0
+ 298:	c6 46 34 00          	mov    BYTE PTR [rsi+0x34],0x0
+ 29c:	c6 46 3c 00          	mov    BYTE PTR [rsi+0x3c],0x0
+ 2a0:	48 83 c6 40          	add    rsi,0x40
+ 2a4:	48 39 f0             	cmp    rax,rsi
+ 2a7:	75 d7                	jne    280 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x280>
+ 2a9:	e9 05 ff ff ff       	jmp    1b3 <_ZN6webcpp9intrusive5trees13growth_traitsINS0_11append_onlyENS0_17postorder_storageEE6appendIj7combineQrQRKT0_RKT__XclfL0p_tlmEfL0p0_fL0p0_ERSt7same_asIN5boost6system6resultISB_NSG_10error_codeEEEEEEENSH_IvSI_EESt4spanISt8optionalISB_ELm18446744073709551615EERmSP_OSB_SA_+0x1b3>

@@ -1,0 +1,139 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-algorithms]
+== Use algorithms with your own records
+
+An application may already have a block index. It can supply commitments
+directly from that index. No inheritance, allocation, address translation
+table or conversion to a WebCPP container is required. Include
+`webcpp/intrusive/algorithm.hpp` for the free algorithms or select a single
+header under `webcpp/intrusive/algorithm/`. All names remain in
+`webcpp::intrusive`.
+
+[cols="1,1,2"]
+|===
+|Operation |Header |Minimum access
+|`root` |root.hpp |Read completed levels and the accepted count.
+|`append`, `append_range` |append.hpp |Also check capacity and publish a completed carry.
+|`assign_range` |assign_range.hpp |Clear the table, then accept new leaves.
+|`compute_root` |compute_root.hpp |Assign leaves and finalize a single root.
+|`diff` |diff.hpp |Look up commitments by in-order position in two compatible domains.
+|`fold_hashes` |fold_hashes.hpp |Enumerate children and reduce partial state in caller frames.
+|`for_each_out_edge`, `visit_graph` |for_each_out_edge.hpp, visit_graph.hpp |Use graph descriptors and incidence queries through argument-dependent lookup.
+|Inclusion and aligned range proofs |sequence.hpp |Read nodes by level and index or verify a witness directly.
+|Consistency proofs |consistency.hpp |Read interval roots for the requested log prefixes.
+|Multiple targets and transitions |multiproof.hpp |Use ordered proof records, trusted context and scratch.
+|Sparse verification and compression |sparse.hpp |Supply key bits, canonical empties and a parent operation.
+|Forest and mountain positions |forest.hpp, mmr.hpp |Combine historical peaks or convert positions using the supplied extent.
+|===
+
+The same `append_range` also accepts a postorder writer with a checked
+single-element append. The writer owns the transaction for each new record.
+The algorithm owns iteration, projection and stopping at the first error.
+See <<intrusive-trees,the recorder and auditor>> for both forms.
+
+=== A level table that stores the highest peak first
+
+This application uses a fixed array of already constructed records.
+Its highest peak comes first in memory. Bits in the count decide which
+records are live commitments. Clearing the count costs constant time here.
+Inactive records may contain old public hashes. For values with nontrivial
+lifetimes, the ordinary borrowed frontier uses optional slots instead.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/bitcoin/external_frontier.cpp[tag=external-table,indent=0]
+----
+
+`readable_frontier` requires a value type, an unsigned count and a stable
+pointer to each active peak. A pointer remains valid through the query.
+`appendable_frontier` adds the input limit and a nonthrowing publication
+operation. `resettable_frontier` adds nonthrowing reset. A read-only
+index needs neither write operation. Specialize `frontier_access` when
+a handle must select a subobject. Return the same table by mutable or
+const reference from `access`. The default selects the object itself.
+`frontier_value_t` and `frontier_count_t` name the selected value and counter.
+
+=== Query a prefix and resume
+
+This client receives the same five synthetic Bitcoin txids as the quick
+start. Inspect the first four, append the last one, check the trusted root
+and replay all five from scratch using the same storage.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/bitcoin/external_frontier.cpp[tag=external-reduction,indent=0]
+----
+
+.Output of external_frontier.cpp
+[listing]
+----
+include::{examples}/intrusive/examples/bitcoin/external_frontier.expected[]
+----
+
+The algorithm selects the carry height and computes each parent before
+it calls `publish` once. Storage installs the result there, retires lower
+peaks and increments the count. Insertion failure preserves the prefix.
+A root query may require a copy and a tail callback. It leaves the
+original unpadded peaks available. The parent receives the child height
+and the left and right values in order. Its result must retain the original
+error code on failure. Callbacks must not mutate the table under evaluation.
+
+With constant-time lookup, one query needs at most logarithmic parent
+and tail operations. Carries are amortized constant per input. Input
+ranges are traversed once. A projection is invoked once per attempted
+input, including a rejected one. A successful prefix survives a failing
+range append. The complete reduction also pays the cost of clearing
+storage and requires input disjoint from the table. Internal temporary
+storage is constant in the number of leaves. Application callbacks and
+storage operations have their own costs.
+
+=== What the compiler selects
+
+At the call site, template deduction identifies the table, the iterator
+and sentinel, the projected value and each callable. Constraints reject
+missing operations before the function body is instantiated. For example,
+a table with only read access can answer a root query. It cannot accept an
+append. A writable index that cannot reset can accept input in batches.
+It cannot serve as scratch for a fresh reduction.
+
+The three Bitcoin callbacks are concrete callable types. Passing a named
+function also allows its target to be visible to the optimizer. The access
+trait returns a reference, so selecting the table requires no copy. A
+compiler can inline this selection and the forwarding overloads. A caller
+can still choose dynamic dispatch through a function pointer or an opaque
+reader. Actual instructions depend on the compiler, the target and the
+selected client. The carry order, capacity checks, hash calls and failure
+semantics must survive optimization.
+
+=== When to use a trait
+
+A table with the required operations works directly. If an application
+passes a database handle containing that table, specialize
+`frontier_access` for the unqualified handle. Its two `access` overloads
+return a reference to the same table, preserving constness. This is useful
+when the handle also stores a block height or other unrelated state. Keep
+that handle alive throughout the operation. Returning a temporary table
+cannot satisfy the contract.
+
+An immutable snapshot comparison uses a different interface. Each
+`commitment_view` supplies its extent, domain and lookup by in-order
+position. One view can read a map and the other can read separate value
+and validity columns. A comparison may stop at an equal authenticated
+subtree. A missing commitment, incompatible domain or failed change sink
+stops the walk with an error. Keep the unvisited records stable and stage
+the sink's writes if a partial result would be unsafe.
+
+=== Adding another algorithm
+
+Keep record lifetime, slot layout, link ownership and publication in the
+storage model. Express order, traversal, combination and verification once
+as free algorithms over the narrowest usable contract. Keep representation
+adapters with their types. A new algorithm needs a self-contained header,
+an external client, a failing constraint test and an operation-count or
+resource check. Reuse standard and Boost algorithms when they already
+satisfy the contract.

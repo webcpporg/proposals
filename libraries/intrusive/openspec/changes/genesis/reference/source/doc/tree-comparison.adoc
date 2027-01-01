@@ -1,0 +1,228 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-tree-comparison]
+== From {cpp} to machine code
+
+How often does adding a transaction call the digest provider?
+For the third TXID, the answer is zero. The work moves to the
+query that asks what the block root would be right now.
+
+=== Choose the type once
+
+In the <<intrusive-frontier,Bitcoin example>>, the application names
+one provider for the entire tree. Its declaration also checks that
+the convenient alias selects the same type as explicit configuration.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/bitcoin/bitcoin_frontier.cpp[tag=bitcoin-frontier-types,indent=0]
+----
+
+That example uses Boost.Hash2. To compare with a C program, the Genesis
+experiment selects `webcpp::hash::backends::bearssl` for the provider
+instead. The protocol rules and the order of the children stay the same.
+Applications that make this selection also link `/third_party//bearssl`.
+The generic tree headers remain independent of either digest implementation.
+
+The compiler resolves the topology, growth rule, materialization, layout,
+storage and reduction. The experiment checks four spellings with
+`std::same_as`. It also checks that a caller can append a TXID and ask for
+the root, that iteration is bidirectional and read-only, and that replacing
+an earlier leaf or traversing all earlier leaves is unavailable.
+
+The input still arrives at run time. The count determines which subtrees
+must be combined. The implementation checks capacity, propagates errors
+and writes each successful result into caller storage. The transaction IDs
+are already digests. Inserting a leaf never hashes the identifier alone.
+
+=== Which decisions still cost instructions?
+
+For this example the layout is `level_layout`. A completed subtree of
+height two goes in slot two, whether its value is an integer or a digest
+and a mutation flag. The storage is a borrowed span of optionals. The
+span tells the program how many slots the caller supplied. The optional
+controls the lifetime of the value in each slot. The leaf counter tells
+the program which slots should be live.
+
+Two of the four declarations in this experiment specify the layout and
+the span explicitly, in opposite orders. Both compile to the same type
+as the application alias. Selecting those types requires no runtime
+lookup. A test of whether a required slot actually holds a value is a
+different operation. It can survive optimization when the compiler
+cannot establish that invariant at the point of use.
+
+Here is how to read the path from an input to its output.
+
+[cols="1,2,3",options="header"]
+|===
+|Step |Selected at compile time |Depends on runtime inputs
+|Append |Binary carry and the level table |Check capacity, count trailing one bits and read earlier peaks
+|Leaf |The Bitcoin conversion |Copy the TXID and start with a clear mutation flag
+|Parent |Ordered double SHA-256 through BearSSL |Compare sibling digests, run both hash rounds and check the result
+|Publish |A single destination slot per carry |Retire consumed peaks, store the new peak and advance the count
+|Root |Duplicate an unpaired right child |Read the live heights and close only the gaps they leave
+|Output |Digest and flag fields of the commitment |Copy the answer so the next insertion cannot change it
+|===
+
+The count before an insertion determines the first row. For three TXIDs,
+binary 11 ends in two one bits. The fourth TXID therefore causes two
+parent computations. The same fact can be read in the C control by
+following its loop over the two occupied slots. A compiler may choose
+different instructions for these two ways of finding the same height.
+
+=== Follow the second insertion
+
+The first identifier occupies level zero. The second produces the first
+parent. The table follows the API calls of _each_ program, in order.
+The 32-byte digest from the first round becomes the only input to the second.
+
+[cols="1,3,3",options="header"]
+|===
+|Step |C17 and {cpp}23 backend symbol |Data
+|1 |`br_sha256_init` |Initialize the first round
+|2 |`br_sha224_update` |32 bytes of the left TXID
+|3 |`br_sha224_update` |32 bytes of the right TXID
+|4 |`br_sha256_out` |32 bytes of intermediate digest
+|5 |`br_sha256_init` |Initialize the second round
+|6 |`br_sha224_update` |32 bytes from step 4
+|7 |`br_sha256_out` |32 bytes of parent digest
+|===
+
+BearSSL defines `br_sha256_update` as a macro for `br_sha224_update`.
+Initialization and output select SHA-256. Each round erases its initial
+context after transfer and the active context after producing the digest.
+Both programs keep the configuration check at link time. Instrumented
+builds checked the order, payloads, outputs and all 112 bytes of each
+erased context on this target.
+
+=== Separate insertion from reading the root
+
+The experiment reads the root after each append. Each row describes just
+that insertion and the immediately following query. The last column counts
+the context erasures for both operations. The number of stored roots is
+`size()` and equals the distance between the iterators.
+
+[cols="1,1,2,2,2,2,1",options="header"]
+|===
+|TXIDs |Roots |Parents in append |Parents in query |Calls in append |Calls in query |Wipes
+|1 |1 |0 |0 |0 |0 |0
+|2 |1 |1 |0 |7 |0 |4
+|3 |2 |0 |2 |0 |14 |8
+|4 |1 |2 |0 |14 |0 |8
+|5 |2 |0 |3 |0 |21 |12
+|7 |3 |0 |3 |0 |21 |12
+|8 |1 |3 |0 |21 |0 |12
+|13 |3 |0 |4 |0 |28 |16
+|15 |4 |0 |4 |0 |28 |16
+|===
+
+At three leaves the caller keeps AB and C. Querying the root creates
+CC, then joins AB to CC. The fourth insertion still has the original C
+available to join to D. Both combinations now occur during insertion.
+The resulting single peak answers the next query without hashing.
+
+Both clients reject the sixteenth TXID before calling BearSSL. A failed
+operation returns a status to the driver. The {cpp} client checks the
+result before reading it. Applications can inspect its original error.
+The C17 control covers this bounded case with a status code. It has no
+custom callbacks or general error categories.
+
+=== Inspect generated code and timing separately
+
+Each compiler emitted a byte-identical executable `.text` section across
+the four {cpp} spellings with exceptions enabled. The C and {cpp}
+executables differed in size. The sizes here include the linked digest
+implementation, command-line driver, tree operations and error paths.
+They exclude other sections and shared libraries.
+
+The last columns give process CPU nanoseconds per stream of fifteen
+identifiers, including fifteen root queries and the output copies.
+Each measurement used a warmup and 256 streams. Median and nearest-rank
+95th percentile summarize 21 measurements in rotating order.
+
+[cols="1,3,2,2,2",options="header"]
+|===
+|Compiler |Client |Code bytes |Median ns |p95 ns
+|GCC |C17 |6354 |34746 |42388
+|GCC |{cpp}23 |21042 |34883 |39059
+|GCC |{cpp}23, exceptions off |17938 |35277 |38946
+|Clang |C17 |9554 |34868 |40141
+|Clang |{cpp}23 |15282 |34106 |41433
+|Clang |{cpp}23, exceptions off |14802 |35055 |38744
+|===
+
+This local Linux x86-64 run used an Intel Xeon Platinum 8573C,
+GCC 14.2 and Clang 24 from LLVM revision `f718ebe`, Boost 1.93
+and the same static BearSSL archive at revision `f8a2f3d`.
+The compilers used `-O3`, `-DNDEBUG`, no link-time optimization and
+garbage collection of unused sections. The {cpp} builds use exceptions
+unless marked otherwise. Neither instrumentation nor console I/O was timed.
+
+=== Find the carry in the assembly
+
+Look in the right column of the saved listings. GCC compares the count
+with fifteen at `5f14` in the main evaluation function. Clang compares the
+count with a computed capacity at `3fa5` in the separate carry helper.
+After rejecting a full table, both compilers invert the count and count
+its trailing zero bits. For example, binary 0011 becomes 1100 in four
+bits, which ends in two zeros.
+
+[cols="2,2,2",options="header"]
+|===
+|Operation |GCC |Clang
+|Invert the bits |`5f29: not rax` |`3fae: not rax`
+|Count trailing zeros |`5f34: tzcnt rax,rax` |`3fb1: tzcnt r12,rax`
+|===
+
+The addresses are hexadecimal. The rows pick out just those two
+instructions in each program. The stored values, error checks and
+actual hash calls still take work. GCC also calls a helper to count
+the occupied peaks for the output. Clang retains separate calls for
+insertion and root calculation. Those calls each have a fixed target.
+
+=== Find the storage checks
+
+The count tells us which slot we need. The storage trait still has to
+read that slot. Here each value contains a 32-byte digest and a mutation
+flag. On this build the optional adds an engagement flag at byte 33
+(hexadecimal `0x21`). Its next slot starts 34 bytes later (`0x22`).
+Those offsets describe this executable. The library relies on the
+optional interface and makes no assumption about its representation.
+
+In Clang's carry loop, `3fe0` compares the level with the span length.
+At `3fed` the program checks the engagement byte before using the left
+child. Either failure reaches `4173`. At `4015` it calls the Bitcoin
+parent operation. Only after every parent has succeeded does `4081`
+mark the new slot live. The loop at `4090` retires the consumed slots.
+GCC also checks a live slot at `5fab`. The compiler resolved the storage
+type, yet both programs still guard access to the caller's data.
+
+=== What does equal code mean here?
+
+The type checks establish the identity of the four configured {cpp}
+types. They cannot certify a provider's runtime behavior. The trace
+checks the bytes crossing that boundary. The executable comparison
+checks a third claim, whether the different spellings generated the
+same instructions on these builds. The C control has its own fixed
+error convention and a separate carry loop. Equal digests and matching
+provider calls leave room for different instructions around them.
+
+A call instruction in a loop can execute several times. Count executed
+calls using the instrumented trace and inspect the other executable to
+see which functions were inlined. In the Genesis reference,
+`tree-comparison.md` links the clients, disassembly, traces, raw samples
+and replay commands. The measurements cover this workload and host.
+The choice of compiler, target and digest provider can change the result.
+
+Compare C17 with the default {cpp}23 build. The absolute difference
+between CPU medians per stream is 137 ns for GCC and 762 ns for Clang.
+Across those four clients, the distance from each median to its own
+95th percentile ranges from 4,176 to 7,642 ns.
+
+The elapsed measurements include waiting for other work on this host.
+A repeat on an otherwise idle host is appropriate before attributing
+small differences to the abstraction.

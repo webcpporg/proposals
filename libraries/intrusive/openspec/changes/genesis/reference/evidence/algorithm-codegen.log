@@ -1,0 +1,21 @@
+f1cfd22a689608a66ecb4d5528352489a6aa7dcd164ac3e08e47bd7bd4ff5d55
+a08cbfd573f5d1eb2d49625781bd211e50a99f9f197f44f14b61273afdc8389f
+70597a951c433d270e6341d6a3af5b50fcc0fb4ae28e36b52a4387db789c6501
+g++ (Debian 14.2.0-19) 14.2.0
+gcc before .text bytes 31243 sha256 c53636d69482f15265d394d02dc550d698c704a058f5ab3d02b8004419f71a55
+No direct call or jump to a frontier_traits selector
+gcc separated .text bytes 31243 sha256 5f8a1c6a784e000507f2bdd8bfe8f23b02ad40606c730a7467c417a05a4cfbc4
+No direct call or jump to a frontier_traits selector
+gcc selected .text bytes 31243 sha256 5f8a1c6a784e000507f2bdd8bfe8f23b02ad40606c730a7467c417a05a4cfbc4
+No direct call or jump to a frontier_traits selector
+gcc reversed .text bytes 31371 sha256 703f2d7453a8eedf82ac84fab1a5978e129906e02970ec6a06820ef4d73b2d15
+No direct call or jump to a frontier_traits selector
+clang version 24.0.0git (https:/github.com/llvm/llvm-project f718ebe873411a562ef6e5c27da36d75b7aaec98)
+clang before .text bytes 21675 sha256 a6e2ddbca0c567e91c4c0e65dd0e49e346aeb0e0ff987cfb3480751425b25607
+No direct call or jump to a frontier_traits selector
+clang separated .text bytes 21755 sha256 b8c00623609fe68379606b860ee207968c93918417bad4046ff46e6a27e7b042
+No direct call or jump to a frontier_traits selector
+clang selected .text bytes 21755 sha256 b8c00623609fe68379606b860ee207968c93918417bad4046ff46e6a27e7b042
+No direct call or jump to a frontier_traits selector
+clang reversed .text bytes 22267 sha256 7bc2fae78e8498d87d229b1b2a49d8cd9a4adec788a0c8f18b768c984dd4f7c6
+No direct call or jump to a frontier_traits selector

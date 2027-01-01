@@ -1,0 +1,13 @@
+scenario_id,test,evidence_detail,status
+GEN-002,test/contract_test.cpp::failure_domains,The hash and intrusive umbrellas compile together. All nine fixed hash values and the webcpp.hash category are preserved,pass
+GEN-005,test/contract_test.cpp::stream,Three caller-owned optional slots reduce four non-default commitments to ordered value 1234 and total 26,pass
+GEN-008,test/contract_test.cpp::stream,The single-pass iterator shares its state across copies and traps dereference or advance at the distinct sentinel. Exactly four reads are made,pass
+GEN-009,test/contract_test.cpp::stream|controls/shared_gen.cpp::projection_paths,A proxy projection and member projection yield equal ordered commitments and totals,pass
+GEN-014,test/contract_test.cpp::edits|controls/shared_gen.cpp::logical_levels,Filter and transform on the const view preserve the exact pointers for positions zero and four. The resulting value type points to const,pass
+GEN-015,test/contract_test.cpp::ordered_fold,An irregular ternary fold emits positions 1 4 2 3 0 and uses a noncommutative base-31 recurrence for the root,pass
+GEN-023,test/contract_test.cpp::edits|test/sequence.cpp::inclusion|controls/shared_gen.cpp::guarded_path,Guarded base-layer output of length zero and three stays unchanged. Four writes fill only the requested slots. Inclusion output also has canaries,pass
+GEN-024,test/contract_test.cpp::ordered_fold|controls/shared_gen.cpp::copy_peaks,"Check five emitted positions plus all peaks through seven leaves, exact input and output progress and guards.",pass
+GEN-033,test/contract_test.cpp::edits,Editing ordinals 0 1 0 before recomputing invokes exactly two parent operations for four leaves,pass
+GEN-034,test/contract_test.cpp::edits,Parent capacity runs out after one successful child. The root stays unavailable. Replaying the same batch with capacity two agrees with a separate heap-layout rebuild,pass
+GEN-045,test/contract_test.cpp::main,Dependent compile-time checks reject ordered list input as a sparse absence selector and a deletion-capable forest stump as a log reader. Matching positive controls compile,pass
+GEN-048,test/contract_test.cpp::failure_domains,An injected hasher initialization failure propagates webcpp.hash backend_failure through inclusion verification. A mismatched anchor gives false and a truncated path gives intrusive invalid_parameters in both exception modes,pass

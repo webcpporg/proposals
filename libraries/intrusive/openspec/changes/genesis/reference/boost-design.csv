@@ -1,0 +1,14 @@
+family,Boost_1_93_header,public_precedent,mechanism,reason,cost,client
+sparse,intrusive/pack_options.hpp,pack_options,external access and independent key and branch operations,slot identity has no object address,O(depth),asset commitments
+linked,intrusive/bs_set.hpp,make_bs_set,value traits and hooks,protocol specifies placement without sorting,O(height) membership,public nodes
+incidence,intrusive/list.hpp,list,two member hooks per record,distinct incidence and stable parallel edge identity,O(1) unlink given record,peer graph
+geometry,graph/graph_traits.hpp,graph_traits,implicit position and adjacent descriptors,avoid explicit edges for a perfect layout,O(1) navigation,MLS
+dense,intrusive/unordered_set.hpp,bucket_traits,borrowed table with std::span,position fixes index without hashing keys,O(1) access,public snapshots
+cache,intrusive/options.hpp,key_of_value,context plus location in caller records,do not reorder bound nodes,O(1) indexed lookup,incremental update
+frontier,intrusive/options.hpp,size_type,pack_options and external peaks,no global owner or hook per level,O(log n) slots,Bitcoin
+proof,core/span.hpp,span,typed views on caller ranges,proof order independent of node lifetime,O(witness size) verification,BitTorrent
+fold,graph/depth_first_search.hpp,depth_first_visit,explicit external frames and child lookup,propagate provider and lookup failures,O(depth) frames,MLS
+forest,intrusive/unordered_set.hpp,bucket_traits,caller peaks and transaction workspace,historical extent differs from live population,O(log n) peaks,Utreexo
+algorithm boundary,intrusive/bstree_algorithms.hpp,bstree_algorithms<NodeTraits>,independent algorithms on record access,ordered reductions operate on levels instead of binary search links,constant internal temporary storage,algorithm_frontier.cpp
+external comparison,graph/graph_traits.hpp,graph_traits,read commitments through unrelated const models,skip equal subtrees in compatible domains,one lookup per input per visited position,algorithm_views.cpp
+incidence access,graph/graph_concepts.hpp,IncidenceGraph,ADL out_edges and target,ordered fallible callback with smaller local requirements,linear in emitted edges,algorithm_views.cpp

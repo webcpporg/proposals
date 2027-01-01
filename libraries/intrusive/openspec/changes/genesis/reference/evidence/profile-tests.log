@@ -1,0 +1,14 @@
+test_changed_file (__main__.Profiles.test_changed_file) ... ok
+test_duplicated_source_selection (__main__.Profiles.test_duplicated_source_selection) ... ok
+test_evidence_closure (__main__.Profiles.test_evidence_closure) ... ok
+test_project_dependencies (__main__.Profiles.test_project_dependencies) ... ok
+test_reject_misclassified_or_unexplained_records (__main__.Profiles.test_reject_misclassified_or_unexplained_records) ... ok
+test_reject_partial_and_duplicate (__main__.Profiles.test_reject_partial_and_duplicate) ... ok
+test_reject_partial_or_stale_log (__main__.Profiles.test_reject_partial_or_stale_log) ... ok
+test_scope (__main__.Profiles.test_scope) ... ok
+test_wrong_reason_for_rejection (__main__.Profiles.test_wrong_reason_for_rejection) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.507s
+
+OK

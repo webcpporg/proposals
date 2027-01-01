@@ -1,0 +1,6 @@
+requirement,operation,STL,Boost_1_93_0,symbol,test,decision,cost,link
+MP-1,canonical generation,std::make_heap std::sort_heap std::span,boost/intrusive/set.hpp,make_set,multiproof,Caller-owned evidence uses no node links or comparator because position is fixed by perfect_tree,O(records log records),headers
+MP-2,verification,std::lower_bound,boost/intrusive/bstree_algorithms.hpp,lower_bound,multiproof,Split at known in-order parent instead of key comparisons on linked nodes,O(records log records),headers
+MP-3,merge and extraction,std::merge std::lower_bound,boost/intrusive/set.hpp,merge,multiproof,Need authenticated union and no record transfer or source mutation,O(records log records),headers
+MP-4,normalize,std::make_heap std::sort_heap std::unique,boost/intrusive/list.hpp,unique,multiproof,Use external copy and reject unequal duplicates by identity,O(records log records),headers
+MP-5,updates,std::span,boost/intrusive/bstree_algorithms.hpp,replace_node,multiproof,No ownership change or node writes because transition uses caller supplied anchors and witness union,O(records log records),headers

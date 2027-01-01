@@ -1,0 +1,183 @@
+{
+    "boundaries": [
+        {
+            "headers": [
+                "include/webcpp/intrusive.hpp",
+                "include/webcpp/intrusive/*.hpp",
+                "include/webcpp/intrusive/algorithm/*.hpp",
+                "include/webcpp/intrusive/merkle/*.hpp",
+                "include/webcpp/intrusive/trees/*.hpp",
+                "include/webcpp/intrusive/trees/concepts/*.hpp"
+            ],
+            "must-not-include": [
+                "webcpp/hash",
+                "webcpp/crypto",
+                "webcpp/container",
+                "boost/intrusive/detail/",
+                "openssl/",
+                "botan/",
+                "example/",
+                "intrusive/examples/"
+            ],
+            "why": "structural algorithms depend on public access operations and receive cryptographic work from their callers"
+        },
+        {
+            "headers": [
+                "include/webcpp/intrusive/algorithm/*.hpp",
+                "include/webcpp/intrusive/algorithm.hpp",
+                "include/webcpp/intrusive/frontier_traits.hpp",
+                "include/webcpp/intrusive/frontier_buffer.hpp",
+                "include/webcpp/intrusive/trees/concepts/*.hpp",
+                "include/webcpp/intrusive/trees/operations.hpp",
+                "include/webcpp/intrusive/trees/slots.hpp",
+                "include/webcpp/intrusive/trees/concepts.hpp"
+            ],
+            "must-not-include": [
+                "boost/intrusive/",
+                "webcpp/intrusive.hpp",
+                "webcpp/intrusive/cache.hpp",
+                "webcpp/intrusive/dense.hpp",
+                "webcpp/intrusive/cursor.hpp",
+                "webcpp/intrusive/frontier.hpp",
+                "webcpp/intrusive/graph.hpp",
+                "webcpp/intrusive/graph_walk.hpp",
+                "webcpp/intrusive/linked_tree.hpp",
+                "webcpp/intrusive/mmr.hpp",
+                "webcpp/intrusive/radix.hpp",
+                "webcpp/intrusive/snapshot.hpp",
+                "webcpp/intrusive/sparse.hpp",
+                "webcpp/intrusive/fold.hpp",
+                "webcpp/intrusive/sequence.hpp",
+                "webcpp/intrusive/consistency.hpp",
+                "webcpp/intrusive/multiproof.hpp",
+                "webcpp/intrusive/forest.hpp",
+                "webcpp/intrusive/merkle/",
+                "webcpp/intrusive/frontier_iterator.hpp",
+                "webcpp/intrusive/tree.hpp",
+                "webcpp/intrusive/basic_tree.hpp",
+                "webcpp/intrusive/dense_tree.hpp",
+                "webcpp/intrusive/mmr_tree.hpp",
+                "webcpp/intrusive/incremental_tree.hpp",
+                "webcpp/intrusive/sparse_tree.hpp",
+                "webcpp/intrusive/trees/traits.hpp",
+                "webcpp/intrusive/trees/make_tree.hpp",
+                "webcpp/intrusive/trees/options.hpp",
+                "webcpp/intrusive/trees/iterator.hpp"
+            ],
+            "why": "independent algorithms need only vocabulary, concepts, public access operations and bounded scratch"
+        },
+        {
+            "headers": [
+                "example/intrusive/examples/support/*.hpp"
+            ],
+            "must-not-include": [
+                "intrusive/examples/bitcoin/",
+                "intrusive/examples/ct/",
+                "intrusive/examples/mls/",
+                "intrusive/examples/mssmt/",
+                "intrusive/examples/torrent/",
+                "intrusive/examples/utreexo/",
+                "webcpp/crypto",
+                "webcpp/container",
+                "boost/intrusive/detail/"
+            ],
+            "why": "each example can reuse the shared helpers without importing another application"
+        },
+        {
+            "headers": [
+                "example/intrusive/examples/bitcoin/*.hpp"
+            ],
+            "must-not-include": [
+                "intrusive/examples/ct/",
+                "intrusive/examples/mls/",
+                "intrusive/examples/mssmt/",
+                "intrusive/examples/torrent/",
+                "intrusive/examples/utreexo/",
+                "webcpp/crypto",
+                "webcpp/container",
+                "boost/intrusive/detail/"
+            ],
+            "why": "each example can reuse the shared helpers without importing another application"
+        },
+        {
+            "headers": [
+                "example/intrusive/examples/ct/*.hpp"
+            ],
+            "must-not-include": [
+                "intrusive/examples/bitcoin/",
+                "intrusive/examples/mls/",
+                "intrusive/examples/mssmt/",
+                "intrusive/examples/torrent/",
+                "intrusive/examples/utreexo/",
+                "webcpp/crypto",
+                "webcpp/container",
+                "boost/intrusive/detail/"
+            ],
+            "why": "each example can reuse the shared helpers without importing another application"
+        },
+        {
+            "headers": [
+                "example/intrusive/examples/mls/*.hpp"
+            ],
+            "must-not-include": [
+                "intrusive/examples/bitcoin/",
+                "intrusive/examples/ct/",
+                "intrusive/examples/mssmt/",
+                "intrusive/examples/torrent/",
+                "intrusive/examples/utreexo/",
+                "webcpp/crypto",
+                "webcpp/container",
+                "boost/intrusive/detail/"
+            ],
+            "why": "each example can reuse the shared helpers without importing another application"
+        },
+        {
+            "headers": [
+                "example/intrusive/examples/mssmt/*.hpp"
+            ],
+            "must-not-include": [
+                "intrusive/examples/bitcoin/",
+                "intrusive/examples/ct/",
+                "intrusive/examples/mls/",
+                "intrusive/examples/torrent/",
+                "intrusive/examples/utreexo/",
+                "webcpp/crypto",
+                "webcpp/container",
+                "boost/intrusive/detail/"
+            ],
+            "why": "each example can reuse the shared helpers without importing another application"
+        },
+        {
+            "headers": [
+                "example/intrusive/examples/torrent/*.hpp"
+            ],
+            "must-not-include": [
+                "intrusive/examples/bitcoin/",
+                "intrusive/examples/ct/",
+                "intrusive/examples/mls/",
+                "intrusive/examples/mssmt/",
+                "intrusive/examples/utreexo/",
+                "webcpp/crypto",
+                "webcpp/container",
+                "boost/intrusive/detail/"
+            ],
+            "why": "each example can reuse the shared helpers without importing another application"
+        },
+        {
+            "headers": [
+                "example/intrusive/examples/utreexo/*.hpp"
+            ],
+            "must-not-include": [
+                "intrusive/examples/bitcoin/",
+                "intrusive/examples/ct/",
+                "intrusive/examples/mls/",
+                "intrusive/examples/mssmt/",
+                "intrusive/examples/torrent/",
+                "webcpp/crypto",
+                "webcpp/container",
+                "boost/intrusive/detail/"
+            ],
+            "why": "each example can reuse the shared helpers without importing another application"
+        }
+    ]
+}

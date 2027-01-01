@@ -1,0 +1,42 @@
+PASS frontier.append -> intrusive::append
+PASS frontier.append_range -> intrusive::append_range
+PASS frontier.assign_range -> intrusive::assign_range
+PASS frontier.root -> intrusive::root
+PASS frontier.carry -> intrusive::append
+PASS frontier.finish -> intrusive::root
+g++ (Debian 14.2.0-19) 14.2.0
+PASS independent of hash, secure, crypto and container
+MODE exceptions
+No errors detected.
+PASS SHR-001
+PASS SHR-002
+PASS SHR-003
+PASS SHR-004
+PASS SHR-005
+PASS SHR-006
+PASS SHR-007
+PASS SHR-008
+PASS SHR-009
+MODE no-exceptions
+No errors detected.
+PASS SHR-001
+PASS SHR-002
+PASS SHR-003
+PASS SHR-004
+PASS SHR-005
+PASS SHR-006
+PASS SHR-007
+PASS SHR-008
+PASS SHR-009
+MODE sanitizers
+No errors detected.
+PASS SHR-001
+PASS SHR-002
+PASS SHR-003
+PASS SHR-004
+PASS SHR-005
+PASS SHR-006
+PASS SHR-007
+PASS SHR-008
+PASS SHR-009
+PASS wrong publication detected by guard and peak assertions
