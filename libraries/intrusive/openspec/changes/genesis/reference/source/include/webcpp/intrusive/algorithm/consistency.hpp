@@ -172,7 +172,7 @@ template <class T, std::size_t Extent, class Reader>
                                        ? proof_route.seed
                                        : proof_route.siblings[--proof_route.depth];
         auto node_value = std::invoke(read_subtree, node_interval.offset, node_interval.count);
-        if (!node_value) {
+        if (!node_value.has_value()) {
             return node_value.error();
         }
         proof_output[out_index] = std::move(*node_value);
@@ -231,7 +231,7 @@ template <std::equality_comparable T, class Parent>
         if (on_left && node_interval.offset >= source_range.first) {
             auto merged_prior =
                 std::invoke(combine_nodes, sibling_node, std::as_const(prior_value));
-            if (!merged_prior) {
+            if (!merged_prior.has_value()) {
                 return merged_prior.error();
             }
             prior_value = std::move(*merged_prior);
@@ -239,7 +239,7 @@ template <std::equality_comparable T, class Parent>
         auto merged_later =
             on_left ? std::invoke(combine_nodes, sibling_node, std::as_const(later_value))
                     : std::invoke(combine_nodes, std::as_const(later_value), sibling_node);
-        if (!merged_later) {
+        if (!merged_later.has_value()) {
             return merged_later.error();
         }
         later_value = std::move(*merged_later);

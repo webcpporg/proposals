@@ -1,2 +1,2 @@
-clang-linux-24 Counter({'run': 84, 'compile': 55, 'example': 12}) clang-24.xml aa5a5506a5819920fb4bc20bbd7595cbe7495f235f51dee2aa2aa3070b2911d9
-gcc-14 Counter({'run': 84, 'compile': 55, 'example': 12}) gcc.xml 6e20007dba4b3d8abe780a69d5c0cb60d500939b552555c1281ce5e8b963a026
+clang-linux-24 Counter({'run': 106, 'compile': 63, 'example': 31}) clang-24.xml 82afa1f2ba92a1b693d4a53cf2a0fc04da681114d7ea2af7bdffc31c29e7937e
+gcc-14 Counter({'run': 106, 'compile': 63, 'example': 31}) gcc.xml be4716e2ac32e9c1fc3b06ef1097571aa8c1245264488b30ce7bb5e2a2d26877

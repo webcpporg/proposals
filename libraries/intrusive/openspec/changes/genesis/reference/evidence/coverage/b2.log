@@ -1,0 +1,8 @@
+native gcc-14 {'run': 106, 'compile': 63, 'example': 31} 3df63916733a2ba554a42ebde34d226eeb30cf463d8c988753df1de57d371480
+wasip2 clang-linux-wasip2 {'run': 106, 'compile': 63, 'example': 31} 76745146fa34ae02f5fa449c297952f3fd410bfa7002e8f9ce1d5cc8e0f8ccd6
+wasip3 clang-linux-wasip3 {'run': 106, 'compile': 63, 'example': 31} d2f3021852803ab03f18844c5f744d0a4015ff01209cff9e96d653ac7eefe4e1
+emscripten emscripten-6.0.11 {'run': 106, 'compile': 63, 'example': 31} 1a7bdfb454709c55ef51d8755896c828c3c76209f53e2e68c630c3d87999f530
+report: every test and example built in 1 lane passed; wrote report-native/index.html
+report: every test and example built in 1 lane passed; wrote report-wasip2/index.html
+report: every test and example built in 1 lane passed; wrote report-wasip3/index.html
+report: every test and example built in 1 lane passed; wrote report-emscripten/index.html

@@ -1,0 +1,42 @@
+QLT final review
+decisions 26 prior 23
+98 programs per compiler, GCC 4522 / 4525 Clang 2412 / 2438
+552 written declarations {'executed': 438, 'negative': 106, 'constant': 2, 'construction': 6}
+54 assembly records in asm
+54 assembly records in asm-on
+source/test/algorithm_forest.cpp 141 misc-explicit-constructor
+source/test/algorithm_forest.cpp 149 misc-explicit-constructor
+source/include/webcpp/intrusive/succinct.hpp 1124 readability-redundant-parentheses
+source/include/webcpp/intrusive/succinct.hpp 1207 readability-redundant-parentheses
+396 prior diagnostics absent, 22 clients, 4 open
+Evidence checked. Static analysis still has open findings.
+clang-linux-24 clang-linux-24 {'compile': 63, 'run': 106, 'example': 31}
+gcc-14 gcc-14 {'compile': 63, 'run': 106, 'example': 31}
+emscripten emscripten-6.0.11 {'compile': 63, 'run': 106, 'example': 31}
+native gcc-14 {'compile': 63, 'run': 106, 'example': 31}
+wasip2 clang-linux-wasip2 {'compile': 63, 'run': 106, 'example': 31}
+wasip3 clang-linux-wasip3 {'compile': 63, 'run': 106, 'example': 31}
+Release 200 checks per compiler, Chromium 137 programs
+graph 12 matching configurations and output fields
+sparse 34 matching configurations and output fields
+sequence 18 matching configurations and output fields
+Verified 208 build inputs and 37 experimental scenarios
+PFX=8 CMP=10 BKT=5 DIC=2 BIT=4 SUC=8
+PASS acceptance_test.py Ran 29 tests in 1.519s
+PASS coverage_review_test.py Ran 3 tests in 0.001s
+PASS install_test.py Ran 19 tests in 1.501s
+PASS layout_assembly_test.py Ran 7 tests in 0.078s
+PASS native_coverage_test.py Ran 5 tests in 0.009s
+PASS profile_test.py Ran 9 tests in 0.138s
+PASS quality_test.py Ran 11 tests in 0.004s
+PASS trie_coverage_test.py Ran 1 test in 0.000s
+PASS trie_outcomes_test.py Ran 2 tests in 0.000s
+PASS tries_test.py Ran 8 tests in 0.460s
+PASS check_test.py Ran 6 tests in 0.021s
+sequence 18 matching configurations and output fields
+Supplemental binary comparison 80/124 identical
+Intrusive {'pass': 360, 'not_applicable': 16}
+Combined {'blocked': 39, 'pass': 337}
+Reconciled {'B': 150, 'C': 120} joint checks outstanding 5
+Checked 433 input fingerprints
+Sat Jan  2 01:47:31 UTC 2027

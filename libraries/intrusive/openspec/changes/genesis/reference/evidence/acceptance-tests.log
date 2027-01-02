@@ -29,10 +29,10 @@ test_web_inventory (__main__.AcceptanceTests.test_web_inventory) ... ok
 test_wrong_scope (__main__.AcceptanceTests.test_wrong_scope) ... ok
 
 ----------------------------------------------------------------------
-Ran 29 tests in 1.084s
+Ran 29 tests in 1.449s
 
 OK
-Release 151 checks per compiler, Chromium 96 programs
+Release 200 checks per compiler, Chromium 137 programs
 graph 12 matching configurations and output fields
 sparse 34 matching configurations and output fields
 sequence 18 matching configurations and output fields

@@ -66,6 +66,14 @@ reader recomputes each requested level to keep the example self-contained.
 include::{examples}/intrusive/examples/bitcoin/bitcoin.cpp[tag=bitcoin-path,indent=0]
 ----
 
+A level reader receives a height and an index within that row. Height
+zero denotes the leaf row. For leaf zero among four leaves, the two
+siblings are leaf one and the parent of leaves two and three. The
+reader sees the pairs (0, 1) and (1, 1). Each call receives its own
+coordinates, so even a reader taking mutable references cannot change
+the loop bounds through those arguments. Consume both coordinates
+during the call and keep the underlying snapshot stable for the proof.
+
 An inclusion proof checks one leaf at a position against an external
 commitment. It cannot certify the mutation status of unrelated branches.
 The caller supplies the leaf count independently because two different

@@ -1,0 +1,12 @@
+terminal_paths no_checkpoints
+No errors detected.
+MS-SMT checked 8 cases including 1001 inclusion and 10 exclusion proofs
+terminal_paths checkpoint_interval<16>
+No errors detected.
+MS-SMT checked 8 cases including 1001 inclusion and 10 exclusion proofs
+patricia_paths no_checkpoints
+No errors detected.
+MS-SMT checked 8 cases including 1001 inclusion and 10 exclusion proofs
+patricia_paths checkpoint_interval<16>
+No errors detected.
+MS-SMT checked 8 cases including 1001 inclusion and 10 exclusion proofs

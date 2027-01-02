@@ -4,11 +4,14 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
+#include "support/iterator_laws.hpp"
+
 #include <webcpp/intrusive/frontier.hpp>
 
 #include <boost/core/lightweight_test.hpp>
 #include <boost/intrusive/options.hpp>
 #include <boost/system/result.hpp>
+#include "support/checked_main.hpp"
 
 #include <algorithm>
 #include <array>
@@ -53,12 +56,12 @@ struct tx {
 
 struct ordered {
     result<id> operator()(std::size_t h, id const& l, id const& r) const {
-        return id((l.value * 31U) ^ (r.value * 59U) ^ unsigned(h));
+        return id((l.value * 31U) ^ (r.value * 59U) ^ static_cast<unsigned>(h));
     }
 };
 
-auto duplicate = [](std::size_t h, id const& v) { return ordered{}(h, v, v); };
-auto zero = []() -> result<id> { return id(0); };
+constexpr auto duplicate = [](std::size_t h, id const& v) { return ordered{}(h, v, v); };
+constexpr auto zero = [] -> result<id> { return id(0); };
 using peaks = wi::frontier<id>;
 using roots = decltype(std::declval<peaks const&>().roots());
 static_assert(std::ranges::bidirectional_range<roots>);
@@ -78,34 +81,43 @@ void capacity_and_failure() {
     BOOST_TEST_EQ(f.capacity(), 3u);
     BOOST_TEST_EQ(f.leaf_capacity(), 7u);
     BOOST_TEST(f.empty() && f.roots().empty());
-    for (unsigned i = 1; i <= 3; ++i)
+    for (unsigned i = 1; i <= 3; ++i) {
         BOOST_TEST(wi::append(f, id(i), ordered{}));
+    }
     BOOST_TEST_EQ(f.size(), 2u);
     BOOST_TEST_EQ(f.leaf_count(), 3u);
-    auto old = space;
-    auto fail = [](std::size_t h, id const& l, id const& r) -> result<id> {
-        if (h)
+    auto const old = space;
+    auto const fail = [](std::size_t h, id const& l, id const& r) -> result<id> {
+        if (h != 0) {
             return wi::error::conflict;
+        }
         return ordered{}(h, l, r);
     };
     BOOST_TEST(wi::append(f, id(4), fail).error() == wi::error::conflict);
     BOOST_TEST(old == space && f.leaf_count() == 3);
-    auto top = wi::root(f, fail, duplicate, zero);
+    auto const top = wi::root(f, fail, duplicate, zero);
     BOOST_TEST(top.error() == wi::error::conflict && old == space);
-    for (unsigned i = 4; i <= 7; ++i)
+    for (unsigned i = 4; i <= 7; ++i) {
         BOOST_TEST(wi::append(f, id(i), ordered{}));
+    }
     BOOST_TEST(f.full());
     BOOST_TEST(wi::append(f, id(8), ordered{}).error() == wi::error::insufficient_capacity);
-    BOOST_TEST(std::ranges::equal(f.roots(), std::array{*space[2], *space[1], *space[0]}));
-    BOOST_TEST(std::ranges::equal(f.roots() | std::views::reverse,
-                                  std::array{*space[0], *space[1], *space[2]}));
+    auto const matches_slot = [](id const& value, std::optional<id> const& slot) {
+        return slot == value;
+    };
+    BOOST_TEST(std::ranges::equal(f.roots(), space | std::views::reverse, matches_slot));
+    BOOST_TEST(std::ranges::equal(f.roots() | std::views::reverse, space, matches_slot));
     f.clear();
     BOOST_TEST(f.empty() && std::ranges::none_of(space, [](auto& p) { return p.has_value(); }));
+}
+
+void count_limits() {
     std::array<std::optional<id>, 10> larger{};
     wi::frontier<id, byte_count> small(larger);
     BOOST_TEST(small.capacity() == 8 && small.leaf_capacity() == 255);
-    for (unsigned i = 0; i < 255; ++i)
+    for (unsigned i = 0; i < 255; ++i) {
         BOOST_TEST(wi::append(small, id(i), ordered{}));
+    }
     BOOST_TEST(wi::append(small, id(0), ordered{}).error() == wi::error::overflow);
     BOOST_TEST(small.leaf_count() == 255 && !larger[8]);
     peaks none(std::span<std::optional<id>>{});
@@ -140,6 +152,15 @@ void member_compatibility() {
     BOOST_TEST(f.carry(id(1), combine));
     BOOST_TEST(wi::append(f, id(2), combine));
     BOOST_TEST(f.finish(combine, duplicate, zero) == wi::root(f, combine, duplicate, zero));
+    BOOST_TEST(f.append(id(3), combine));
+    BOOST_TEST(f.append(id(4), combine).error() == wi::error::insufficient_capacity);
+    BOOST_TEST(f.leaf_count() == 3 && f.back() == id(3));
+    webcpp::test::check_iterator_laws(f.roots());
+    f.clear();
+    std::array records{tx{id(1)}, tx{id(2)}, tx{id(3)}};
+    BOOST_TEST(f.append_range(records.begin(), records.begin() + 2, combine, &tx::txid));
+    BOOST_TEST(f.append_range(std::span(records).last<1>(), combine, &tx::txid));
+    BOOST_TEST(f.leaf_count() == 3 && f.front() == id(105) && f.back() == id(3));
 }
 
 void partition_and_projection() {
@@ -147,9 +168,10 @@ void partition_and_projection() {
     std::array<std::optional<id>, 3> space{};
     peaks f(space);
     auto whole = wi::compute_root(rows, f, ordered{}, duplicate, zero, &tx::txid);
-    if (!BOOST_TEST(whole))
+    if (!BOOST_TEST(whole)) {
         return;
-    auto first = std::span(rows).first(2);
+    }
+    auto const first = std::span(rows).first(2);
     f.clear();
     BOOST_TEST(wi::append_range(f, first, ordered{}, &tx::txid));
     tx const* p = rows.data() + 2;
@@ -173,28 +195,31 @@ void properties() {
     auto empty = wi::root(f, ordered{}, duplicate, zero);
     BOOST_TEST(empty && empty->value == 0);
     std::size_t calls = 0;
-    auto count = [&](auto h, auto const& l, auto const& r) {
+    auto const count = [&](auto h, auto const& l, auto const& r) {
         ++calls;
         return ordered{}(h, l, r);
     };
     for (std::size_t n = 1; n <= values.size(); ++n) {
-        seed = seed * 1664525U + 1013904223U;
+        seed = (seed * 1664525U) + 1013904223U;
         values[n - 1] = seed;
-        if (!BOOST_TEST(wi::append(f, id(seed), count)))
+        if (!BOOST_TEST(wi::append(f, id(seed), count))) {
             return;
+        }
         BOOST_TEST_EQ(calls, n - std::popcount(n));
         if (n > 65 && !std::has_single_bit(n - 1) && !std::has_single_bit(n) &&
-            !std::has_single_bit(n + 1))
+            !std::has_single_bit(n + 1)) {
             continue;
+        }
         auto work = values;
         std::size_t width = n;
         for (std::size_t h = 0; width > 1; ++h) {
-            for (std::size_t i = 0; i < width; i += 2)
+            for (std::size_t i = 0; i < width; i += 2) {
                 work[i / 2] =
                     ordered{}(h, id(work[i]), id(work[std::min(i + 1, width - 1)]))->value;
+            }
             width = (width + 1) / 2;
         }
-        auto before = slots;
+        auto const before = slots;
         for (int i = 0; i < 2; ++i) {
             auto r = wi::root(f, ordered{}, duplicate, zero);
             BOOST_TEST(r && r->value == work[0] && slots == before);
@@ -203,12 +228,18 @@ void properties() {
 }
 }  // namespace
 
-int main() {
+namespace {
+void run_tests() {
     capacity_and_failure();
+    count_limits();
     member_compatibility();
     partition_and_projection();
     properties();
-    return boost::report_errors();
+}
+}  // namespace
+
+int main() {
+    return webcpp::test::checked_main(run_tests);
 }
 
-static_assert(wi::required_levels(std::uint64_t{1} << 32) == 33);
+static_assert(wi::required_levels(std::uint64_t{1} << 32U) == 33);

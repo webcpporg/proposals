@@ -36,7 +36,8 @@ namespace webcpp::intrusive {
  The operation `read_node(height, index)` returns `boost::system::result<T>`. Height zero contains
  the leaves. Each row starts at index zero on the left. Repeated reads during proof construction
  must describe the same snapshot. A reader for a padded tree supplies virtual nodes as well as
- stored nodes.
+ stored nodes. Each call receives private coordinates. Changes through reference parameters
+ do not affect the traversal.
 
  @tparam Reader Callable used as an lvalue and allowed to report a lookup error.
  @tparam T Complete commitment returned by a successful read.
@@ -48,6 +49,14 @@ concept level_reader =
             std::invoke(read_node, node_height, node_index)
         } -> std::same_as<boost::system::result<T>>;
     };
+
+namespace detail {
+/// Read through private lvalue coordinates without exposing the loop counters.
+template <class Reader>
+[[nodiscard]] auto read_level(Reader& read_node, std::size_t node_height, std::size_t node_index) {
+    return std::invoke(read_node, node_height, node_index);
+}
+}  // namespace detail
 
 /**
  Counts siblings on a duplicate-last authentication path.
@@ -94,9 +103,9 @@ template <class T, std::size_t Extent, level_reader<T> Reader>
         return error::insufficient_capacity;
     }
     for (std::size_t child_height = 0; child_height < path_size; ++child_height) {
-        auto sibling_index = std::min(leaf_index ^ 1u, leaf_count - 1);
-        auto node_value = std::invoke(read_node, child_height, sibling_index);
-        if (!node_value) {
+        auto const sibling_index = std::min(leaf_index ^ 1u, leaf_count - 1);
+        auto node_value = detail::read_level(read_node, child_height, sibling_index);
+        if (!node_value.has_value()) {
             return node_value.error();
         }
         proof_output[child_height] = std::move(*node_value);
@@ -153,7 +162,7 @@ template <std::equality_comparable T, ordered_parent<T> Parent>
         }
         auto next_value = detail::ordered_step(child_height++, leaf_index, leaf_value, sibling_node,
                                                combine_nodes);
-        if (!next_value) {
+        if (!next_value.has_value()) {
             return next_value.error();
         }
         leaf_value = std::move(*next_value);
@@ -256,11 +265,11 @@ template <class T, std::size_t Extent, level_reader<T> Reader>
     auto relative_height = static_cast<std::size_t>(std::bit_width(node_range.length) - 1);
     for (std::size_t out_index = 0; out_index < *proof_length; ++out_index) {
         bool const base_value = out_index < node_range.length;
-        auto node_height = node_range.base + (base_value ? 0 : relative_height);
-        auto node_index = base_value ? node_range.index + out_index
-                                     : ((node_range.index >> relative_height) ^ 1u);
-        auto next_value = std::invoke(read_node, node_height, node_index);
-        if (!next_value) {
+        auto const node_height = node_range.base + (base_value ? 0 : relative_height);
+        auto const node_index = base_value ? node_range.index + out_index
+                                           : ((node_range.index >> relative_height) ^ 1u);
+        auto next_value = detail::read_level(read_node, node_height, node_index);
+        if (!next_value.has_value()) {
             return next_value.error();
         }
         proof_output[out_index] = std::move(*next_value);
@@ -313,7 +322,7 @@ template <std::equality_comparable T, ordered_parent<T> Parent>
         return std::invoke(combine_nodes, child_height + requested_range.base, left_child,
                            right_child);
     };
-    if (auto read_result =
+    if (auto const read_result =
             append_range(open_roots, proof_path.first(requested_range.length), base_parent);
         !read_result) {
         return read_result.error();
@@ -323,11 +332,15 @@ template <std::equality_comparable T, ordered_parent<T> Parent>
     auto child_index = requested_range.index >> relative_height;
     auto child_height = requested_range.base + relative_height;
     // A complete power-of-two range leaves exactly one occupied slot.
-    auto current_root = std::move(*root_slots[relative_height]);
+    auto& range_root = root_slots[relative_height];
+    if (!range_root.has_value()) {
+        return error::invalid_state;
+    }
+    auto current_root = std::move(*range_root);
     for (auto const& sibling_node : proof_path.subspan(requested_range.length)) {
         auto next_value = detail::ordered_step(child_height++, child_index, current_root,
                                                sibling_node, combine_nodes);
-        if (!next_value) {
+        if (!next_value.has_value()) {
             return next_value.error();
         }
         current_root = std::move(*next_value);

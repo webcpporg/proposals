@@ -1,0 +1,7 @@
+scenario_id,test_file,check,evidence
+ANA-001,controls/conversion_faults.py,constant evaluation and independent mutations,conversions.log
+ANA-002,source/test/mmr_test.cpp,convert and numeric error contracts,hash.csv
+ANA-003,controls/quality_review.py,same LLVM 24 executable for both scans and historical failures recorded,../quality/quality-review.log
+ANA-004,controls/analyzer.py,verify all clients and both exception modes,matrix.csv
+ANA-005,source/test/algorithm_proofs.cpp,reader_coordinates,probes.log
+ANA-006,source/test/support/checked_main.hpp,checked_main,probes.log

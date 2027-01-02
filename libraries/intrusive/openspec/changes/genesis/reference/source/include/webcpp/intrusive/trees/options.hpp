@@ -14,6 +14,31 @@
 #include <webcpp/intrusive/trees/operations.hpp>
 
 namespace webcpp::intrusive {
+namespace detail {
+/// Select the key orientation.
+template <class Bits>
+struct sparse_bits_option {
+    /// Extend the previously resolved options.
+    template <class Base>
+    struct pack : Base {
+        /// Selected key orientation.
+        using path_type = Bits;
+    };
+};
+
+}  // namespace detail
+
+/** Select the key type and root-first decision function.
+
+    Depth zero is the first decision from the root. Use the same operation for editing and
+    for independent verification. A commitment visits low bits first by default. A record index
+   starts at the high bit.
+
+    @tparam Bits Bit reader taking a key and depth. A commitment reader also supplies key_type.
+*/
+template <class Bits>
+using sparse_bits = detail::sparse_bits_option<Bits>;
+
 /**
  Select the interpretation of child positions.
 

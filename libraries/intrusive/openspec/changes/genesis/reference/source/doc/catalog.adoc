@@ -7,66 +7,81 @@
 [#intrusive-containers]
 == Containers and views
 
-Select a name to open its declaration. The last column tells you what the
-application needs to keep alive. The storage costs below count records.
-The cost of one record depends on the value type, index width and alignment.
+Start with the question you need to answer after the next change.
+
+* To read an earlier input or edit a leaf, compare the
+  <<intrusive-dense,three ordered trees>>.
+* To keep an old root, check a witness or reuse a calculation, see
+  <<intrusive-versions,versions and cached values>>.
+* To prove that a key is absent, route a bit prefix or complete a word,
+  choose a <<intrusive-keyed,key index>>.
+* To walk records already linked by the application, see
+  <<intrusive-links,linked objects and traversal>>. If the records
+  already support the required operations, the
+  <<intrusive-operations,free algorithms>> can use them directly.
 
 === Common tree configurations
 
-The <<intrusive-trees,worked example>> stores the same thirteen inputs three ways.
+<<webcpp-intrusive-basic_tree,`basic_tree`>> names the type selected by
+<<webcpp-intrusive-make_tree-0b,`make_tree`>>. With just a value type it
+selects an incremental tree. Family aliases such as `basic_dense_tree`
+fix the kind of tree and accept compatible options. Each alias names
+the selected implementation directly. Inspect
+<<webcpp-intrusive-tree_traits,`tree_traits`>> to find the
+<<intrusive-tree-choice,effective choices>> and available operations.
 
-[cols="2,3",options="header"]
-|===
-|Name |Purpose
-|<<webcpp-intrusive-basic_tree,`basic_tree`>> |Select a tree by named options.
-|<<webcpp-intrusive-make_tree-0b,`make_tree`>> |Resolve defaults, validate the combination and name its implementation.
-|<<webcpp-intrusive-tree_traits,`tree_traits`>> |Inspect effective choices and supported operations.
-|<<webcpp-intrusive-basic_incremental_tree,`basic_incremental_tree`>> |Keep completed roots in a borrowed level table.
-|<<webcpp-intrusive-basic_dense_tree,`basic_dense_tree`>> |Edit fixed positions with separate address and record options.
-|<<webcpp-intrusive-node_layout,`node_layout`>> |Choose the mapping from positions to records.
-|<<webcpp-intrusive-storage,`storage`>> |Choose the record adapter. Two dense and two sparse formats are built in.
-|<<webcpp-intrusive-dense_aos,`dense_aos`>> |Borrow one span of paired optional values and dirty flags.
-|<<webcpp-intrusive-dense_soa,`dense_soa`>> |Borrow equal-length value and dirty columns.
-|<<webcpp-intrusive-basic_mmr,`basic_mmr`>> |Keep each completed node as the forest grows.
-|<<webcpp-intrusive-basic_sparse_tree,`basic_sparse_tree`>> |Bind an arena storing the paths to keys in use.
-|===
+Choose <<webcpp-intrusive-node_layout,`node_layout`>> to map positions to
+slots and <<webcpp-intrusive-storage,`storage`>> to describe the records
+at those slots. For example, <<webcpp-intrusive-dense_aos,`dense_aos`>>
+borrows a span of <<webcpp-intrusive-dense_slot,`dense_slot`>> records.
+<<webcpp-intrusive-dense_soa,`dense_soa`>> borrows separate, equally long
+columns of optional values and dirty flags. Both adapters leave the
+application responsible for keeping the arrays in place.
 
 [#intrusive-dense]
 === Ordered input and binary trees
 
-[cols="2,4,3",options="header"]
+Suppose a reader asks for the second input after thirteen have arrived.
+In the <<intrusive-trees,worked example>> each binding reports thirteen
+leaves. Its `size()` counts what the main range visits. The table gives
+the storage needed to reach that point, in slots. Each input is a leaf
+commitment. Keep the original application data separately if you need it.
+
+[cols="3,3,4",options="header"]
 |===
-|Name |What it does |Storage
-|<<webcpp-intrusive-perfect_tree,`perfect_tree`>>
-|Computes parent, sibling and path positions from a leaf count.
-|One extent. It stores no commitments.
-|<<webcpp-intrusive-frontier,`frontier`>>
-|Accepts an ordered stream and keeps only the completed subtrees needed for the next append.
-|One optional slot per supported height, borrowed from the caller.
-|<<webcpp-intrusive-basic_frontier,`basic_frontier`>>
-|Implements the frontier with its value, reduction rules and counter type specified directly.
-|The same level table. The binding also stores the selected rules by value.
-|<<webcpp-intrusive-dense_tree,`dense_tree`>>
-|Keeps the leaves and all their parents. Refreshes just the paths affected by edits.
-|An exclusive table of <<webcpp-intrusive-dense_slot,`dense_slot`>> records.
-|<<webcpp-intrusive-dense_view,`dense_view`>>
-|Lets a reader navigate a live dense tree and inspect clean commitments.
-|The writer's table. Copying the view does not preserve an earlier version.
+|Task and family alias |What stays after thirteen inputs |Can I read input number two?
+|Report a running result with <<webcpp-intrusive-basic_incremental_tree,`basic_incremental_tree`>>
+|Four levels hold three peaks covering 8, 4 and 1 inputs.
+|The first eight inputs have merged. Supply another source to recover the second. Closing the peaks leaves the stream ready for more input.
+|Replace an input with <<webcpp-intrusive-basic_dense_tree,`basic_dense_tree`>>
+|A shape with 16 leaves reserves 31 slots. The range visits 27 positions covering real inputs.
+|Use `find` at in-order position 2. A missing or dirty value gives a null pointer. To replace the second leaf, pass ordinal 1 to `update_leaf`.
+|Keep append history in a Merkle mountain range (MMR) with <<webcpp-intrusive-basic_mmr,`basic_mmr`>>
+|The range visits 23 commitments in postorder, comprising 13 leaves and 10 completed parents.
+|The second input remains at offset 1 in `nodes()`. The parent of the first two inputs remains at offset 2.
 |===
 
-A <<reading-binary,perfect binary tree>> has two children at every branch
-and all leaves at the same depth. With four leaves it has seven nodes.
-With three inputs, a dense tree reserves space for the same seven nodes.
-The application supplies the fourth leaf's padding value. Use
-<<webcpp-intrusive-dense_storage_size,`dense_storage_size`>> instead of
-rounding the count by hand.
+Both `basic_incremental_tree` and <<webcpp-intrusive-frontier,`frontier`>>
+select the <<webcpp-intrusive-basic_frontier,`basic_frontier`>> implementation.
+Supply one optional slot per supported height. For a
+<<reading-frontier,frontier>>, `capacity()` counts levels and
+`leaf_capacity()` counts inputs. Four levels can hold up to fifteen
+inputs with a sufficiently wide counter. The sixteenth needs a fifth
+level even though it leaves just one peak.
 
-For a stream of 13 inputs the <<reading-frontier,frontier>> holds three
-subtrees covering 8, 4 and 1 inputs. The three roots are called *peaks*.
-An insertion can reduce their number. After 16 inputs only one remains.
-`size()` counts the roots available for iteration, `capacity()` counts usable
-levels, and `leaf_count()` counts accepted inputs. Querying a single root
-uses the closing rules without consuming those peaks.
+Use <<webcpp-intrusive-perfect_tree,`perfect_tree`>> for parent, sibling
+and path calculations alone. It stores only an extent. A
+<<reading-binary,perfect binary tree>> with four leaves has seven
+positions. For three real inputs the <<webcpp-intrusive-dense_tree,`dense_tree`>>
+implementation reserves all seven slots. Supply the fourth leaf's
+padding value. Use <<webcpp-intrusive-dense_storage_size,`dense_storage_size`>>
+to check the reservation before binding.
+
+The dense family alias defaults to in-order addressing. The direct
+`dense_tree` form with just a value type lets the caller select the
+order when binding. A <<webcpp-intrusive-dense_view,`dense_view`>>
+borrows the live table. Copying the view cannot preserve a previous
+value across a replacement.
 
 [#intrusive-versions]
 === Forests, versions and cached values
@@ -75,8 +90,8 @@ uses the closing rules without consuming those peaks.
 |===
 |Name |What it does |Storage
 |<<webcpp-intrusive-mmr,`mmr`>>
-|Appends leaves and newly completed parents to a Merkle mountain range in postorder.
-|A borrowed table of optional commitments. Five inputs occupy eight records.
+|Implements `basic_mmr`. Each append adds a leaf and any parents completed by that leaf.
+|An exclusive table of optional commitments, initially disengaged.
 |<<webcpp-intrusive-forest_stump,`forest_stump`>>
 |Keeps the count and roots needed by `verify_forest_proof` and `update_forest`.
 |The value itself holds the historical count and a fixed array of peak slots.
@@ -88,52 +103,93 @@ uses the closing rules without consuming those peaks.
 |A borrowed table of <<webcpp-intrusive-cache_entry,`cache_entry`>> records indexed by the application.
 |===
 
-A <<reading-forest,forest>> may need several trusted roots. Combining them
-into one digest would change the statement being verified. Choose an MMR
-to retain append history, or a stump when another party can provide the
-missing evidence. A stump alone cannot reconstruct an arbitrary proof.
+An MMR preserves postorder numbers across appends. Reacquire `nodes()`
+after an append and use `mmr_encode` with `mmr_base::zero` for a table
+offset. The count passed to `mmr_encode` bounds the query. For example,
+the parent at offset 2 exists after two leaves, so a query for that
+parent in a one-leaf prefix fails. The `peaks()` range describes the
+current prefix. Keep an earlier leaf count to reconstruct its peak
+positions. After three leaves there were two peaks. Combining them
+for a query adds no entry to the history. Keep the combination rule
+if you need that result again.
 
-A <<reading-persistence,persistent structure>> keeps old versions available.
-For four leaves, replacing C allocates a new leaf, Q and R. The old seven
-nodes and the three new ones now serve two versions. Collect with only the
-new root to release the old C, Q and R. A cache answers a different question.
-Its <<webcpp-intrusive-cache_stamp,`cache_stamp`>> must match the requested
-computation before the cached value can be reused.
+A <<reading-forest,forest>> may need several trusted roots. A stump alone
+cannot reconstruct an arbitrary proof. Its allocation count survives
+deletions. An <<intrusive-forest,update>> returns a `forest_change` whose
+`after` member owns the new stump. Its `cells` trace borrows the workspace
+and expires on reuse.
+
+To keep an earlier version after editing a leaf, use a
+<<reading-persistence,snapshot pool>>. Replacing one of four leaves
+costs three fresh slots for the leaf and its two ancestors. Pass every
+root still needed to `collect`. A copy of a root identifier gives no
+protection against reclamation. For a cache lookup the caller chooses
+the slot and the <<webcpp-intrusive-cache_stamp,`cache_stamp`>>.
+Only a clean entry with a matching stamp can satisfy `find`.
 
 [#intrusive-keyed]
 === Keys and prefixes
 
-[cols="2,4,3",options="header"]
+Use an authenticated tree for a claim about a fixed-depth key. Choose
+a <<intrusive-prefix,prefix index>> to return application records for
+variable-length labels. In a dictionary the key `car` can have a
+descendant `cart`. In both sparse commitment trees every key ends at
+the same logical depth.
+
+[cols="2,3,4",options="header"]
 |===
-|Name |What it does |Storage
-|<<webcpp-intrusive-sparse_tree,`sparse_tree`>>
-|Uses the bits of a key to find a leaf, update it or produce a proof of presence or absence.
-|An exclusive arena plus one scratch frame per decision and one for the leaf during edits.
-|<<webcpp-intrusive-sparse_aos,`sparse_aos`>>
-|Keeps one commitment and two child indices together in each physical record.
-|One array of <<webcpp-intrusive-sparse_slot,`sparse_slot`>> records.
-|<<webcpp-intrusive-sparse_soa,`sparse_soa`>>
-|Separates commitment storage from the links followed during descent.
-|Two disjoint arrays of the same length. Slot numbers correspond across arrays.
-|<<webcpp-intrusive-radix_index,`radix_index`>>
-|Looks up an exact prefix or the longest matching prefix. Skips shared stretches of bits.
-|A table of <<webcpp-intrusive-radix_slot,`radix_slot`>> records and stable application objects.
+|Task |Choose |Storage and lookup
+|Prove presence or absence
+|<<webcpp-intrusive-basic_sparse_tree,`basic_sparse_tree`>> for common tree options or <<webcpp-intrusive-sparse_tree,`sparse_tree`>> for sparse options alone
+|Keep all occupied prefixes in an exclusive arena. Supply canonical empty and parent operations. `at` returns the empty leaf commitment for a missing key.
+|Reduce stored commitments
+|<<intrusive-compressed-paths,`basic_compressed_sparse_tree`>>
+|Use `compressed_sparse_aos` or `compressed_sparse_soa`. Optional checkpoints trade extra records for fewer parent calls when reconstructing skipped positions.
+|Route a prefix ending inside a byte
+|<<intrusive-patricia,`basic_radix_tree`>>
+|The `radix_binding` implementation copies labels into <<intrusive-radix-aos,`radix_aos`>> rows or <<intrusive-radix-soa,`radix_soa`>> columns. Keep the indexed objects at stable addresses.
+|Scan short suffixes or search a sorted bucket
+|<<intrusive-buckets,`basic_burst_trie`>>
+|A `bucket_arena` defaults to `linear_bucket`. Pick `ordered_bucket` for binary search within a bucket. Keep the key bytes, records and arena alive.
+|Probe by suffix hash
+|<<intrusive-buckets,`basic_hat_trie`>>
+|An arena with `hash_bucket` reserves twice the split threshold in association slots per node. Keep the key bytes, records and arena alive.
+|Read an immutable dictionary of external records
+|<<intrusive-succinct,`basic_succinct_trie_view`>>
+|Use `build` to write caller-supplied `succinct_storage`, or `bind` to check existing `succinct_tables`. Keep the arrays and records unchanged. Iterators also borrow the view.
+|Compile a fixed vocabulary
+|<<intrusive-succinct,`static_trie`>> from `make_static_trie`
+|The image owns its arrays. Keep a named image alive while using its `view()`. Lookup yields the original zero-based input ordinal.
+|Count or locate bits in a packed table
+|<<intrusive-succinct,`bit_vector_view`>>
+|Borrow 64-bit words and any optional directories. Rank counts bits before a boundary. Select finds a zero-based occurrence.
 |===
 
-A <<reading-trie,trie>> makes one choice at a time. Consider two paths
-whose decisions, from the root down, are `100` and `101`. A sparse tree
-with depth three stores five nodes for them. It shares the root and the
-prefixes `1` and `10`, then stores two leaves. The missing subtrees have
-defined commitments. A proof for `100` still needs a sibling at each of
-the three heights.
+For full <<intrusive-sparse-members,sparse paths>>, choose
+<<webcpp-intrusive-sparse_aos,`sparse_aos`>> for a table of
+<<webcpp-intrusive-sparse_slot,`sparse_slot`>> records or
+<<webcpp-intrusive-sparse_soa,`sparse_soa`>> for equal-length value and
+link columns. Both full and compressed trees need disjoint scratch
+space for edits, one frame per decision plus one for the leaf.
 
-A compressed radix index can skip from the root to a branching prefix.
-An application could store a default route at the empty prefix and a more
-specific route at `10`. A lookup of `101` then chooses `10`. The index reads
-the most significant bit first. The sparse tree defaults to the low bit
-first within each byte. The paths above describe decisions, independent
-of how a client packs them. See the <<intrusive-member-guide,member guide>>
-before choosing the layout or the key order.
+Consider the <<reading-trie,trie>> paths `100` and `101`, written in
+decision order. The full tree retains the root, `1`, `10` and the
+two leaves. The default `terminal_paths` mode of `compressed_commitments`
+keeps all five here because the paths share every internal prefix.
+With `patricia_paths` only the fork at `10` and the leaves remain.
+All three choices still need three logical siblings for a full proof of
+`100`.
+
+For routing, the <<webcpp-intrusive-radix_index,`radix_index`>> class
+offers native-width row slots and high-bit-first traversal. A default
+route at the empty prefix and a more specific route at `10` give `10`
+as the longest match for `101`. A sparse tree defaults to the low bit
+first within each byte. Choose the bit reader to match the application.
+
+For byte buckets, `bitmap_layout` packs the occupied child links and
+`dense_byte_layout` reserves 256 links per node. Even with ordered
+buckets, traversal follows physical slots. The succinct dictionary
+visits keys in unsigned byte order.
 
 [#intrusive-links]
 === Linked objects and traversal
@@ -142,13 +198,13 @@ before choosing the layout or the key order.
 |===
 |Name |What it does |Storage
 |<<webcpp-intrusive-linked_tree,`linked_tree`>>
-|Links records at explicit left and right positions and walks them in three orders.
+|Selects `linked_tree_impl` through `make_linked_tree`. Links records at explicit left and right positions and walks them in three orders.
 |One compatible tree hook per membership. Records stay in place while linked.
 |<<webcpp-intrusive-linked_graph,`linked_graph`>>
 |Connects vertices with directed edges and exposes incoming and outgoing incidence.
 |Application-owned <<webcpp-intrusive-graph_vertex,vertices>> and <<webcpp-intrusive-graph_edge,edges>>.
 |<<webcpp-intrusive-binary_graph_view,`binary_graph_view`>>
-|Lets a graph algorithm follow the children of a binary tree without building a separate graph.
+|Use `as_graph` on a live `perfect_tree` or `linked_tree` to expose outgoing edges without copying the tree.
 |The source geometry or tree, and any linked records.
 |<<webcpp-intrusive-depth_first_cursor,`depth_first_cursor`>>
 |Suspends a depth-first walk when a child is unavailable and resumes after a matching reply.
@@ -161,6 +217,15 @@ when sharing is part of the model. Use a positional tree when the side of
 a child matters. Linking a right child first leaves the left side vacant.
 There is no key comparison, sorting or automatic balancing.
 
+Choose the traversal independently of the storage. Use
+<<webcpp-intrusive-for_each_out_edge,`for_each_out_edge`>> for immediate
+neighbors. For a deeper walk, <<webcpp-intrusive-visit_graph,`visit_graph`>>
+takes a color map and caller frames. Choose whether to expand a shared
+vertex once or on each occurrence. To combine ordered children supplied
+by a lookup function, <<webcpp-intrusive-fold_hashes,`fold_hashes`>>
+uses a frame per active occurrence and emits children before their
+parent. See the <<intrusive-linked,linked examples>> for graph adapters.
+
 [#intrusive-proof-views]
 === Proofs and borrowed inputs
 
@@ -168,7 +233,7 @@ There is no key comparison, sorting or automatic balancing.
 |===
 |Name |What a verifier still needs
 |<<webcpp-intrusive-merkle-proof_view,`merkle::proof_view`>>
-|A span of siblings carries no trusted root, leaf index or leaf count. Supply all three and the leaf.
+|Supply the leaf, its index, the real leaf count, the trusted root and the matching parent operation. The view holds only the siblings.
 |<<webcpp-intrusive-multiproof_view,`multiproof_view`>>
 |Check that the targets answer your query. Supply a trusted root, the matching parent operation and the expected domain, extent and generation.
 |<<webcpp-intrusive-forest_witness,`forest_witness`>>
@@ -179,6 +244,14 @@ The <<reading-proofs,proof construction>> determines the order and meaning
 of these elements. Constructing a view neither decodes a network message
 nor authenticates it. Keep its backing records unchanged through verification.
 
+The <<intrusive-sequence,inclusion and range algorithms>> read and write
+caller-owned spans. A `range_request` describes the row, starting index,
+block length and proof depth. For a
+<<intrusive-sequence-log,log consistency proof>>, keep both trusted roots
+and the prefix sizes. To check a subtree of a larger log, supply its
+aligned `log_interval`. Proof generators can use a reader over existing
+records without building a second container.
+
 If your application already uses Merkle terminology, the
 <<webcpp-intrusive-merkle,`merkle` namespace>> offers
 <<webcpp-intrusive-merkle-tree,`tree`>>, <<webcpp-intrusive-merkle-tree_view,`tree_view`>>,
@@ -186,4 +259,4 @@ If your application already uses Merkle terminology, the
 <<webcpp-intrusive-merkle-forest,`forest`>> and
 <<webcpp-intrusive-merkle-multiproof_view,`multiproof_view`>>.
 These aliases select existing types. In particular, `merkle::forest` names
-the materialized MMR. It does not name a stump.
+the materialized MMR. Choose `forest_stump` for proof-driven deletions.

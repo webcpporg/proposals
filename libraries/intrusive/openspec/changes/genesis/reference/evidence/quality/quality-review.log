@@ -1,0 +1,5 @@
+98 programs per compiler, GCC 4522 / 4525 Clang 2412 / 2438
+552 written declarations {'executed': 438, 'negative': 106, 'constant': 2, 'construction': 6}
+54 assembly records in asm
+54 assembly records in asm-on
+396 prior diagnostics absent, 22 clients, 0 open

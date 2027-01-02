@@ -1,0 +1,38 @@
+forest-red.log
+source/test/algorithm_forest.cpp(171): test 'first && first->after == pair && pair.peaks[0] == zero' failed in function 'void {anonymous}::zero_commitments()'
+source/test/algorithm_forest.cpp(176): test 'wi::verify_forest_proof(pair, {left, sibling}, scratch, parent) == true' failed in function 'void {anonymous}::zero_commitments()'
+source/test/algorithm_forest.cpp(177): test 'wi::verify_forest_proof(pair, {right, incoming}, scratch, parent) == true' failed in function 'void {anonymous}::zero_commitments()'
+source/test/algorithm_forest.cpp(184): test 'batch && batch->after == expected && expected.peaks[0] == commitment{10}' failed in function 'void {anonymous}::zero_commitments()'
+source/test/algorithm_forest.cpp(191): test 'carry && carry->after == all_zero && all_zero.peaks[0] == zero' failed in function 'void {anonymous}::zero_commitments()'
+source/test/algorithm_forest.cpp(192): test 'wi::verify_forest_proof(all_zero, {left, incoming}, scratch, parent) == true' failed in function 'void {anonymous}::zero_commitments()'
+source/test/algorithm_forest.cpp(223): test 'changed && changed->after.peaks[0] == payload{43}' failed in function 'void {anonymous}::distinct_positions()'
+7 errors detected.
+gcc-exc-algorithm_forest status=7
+multiproof-red.log
+source/test/multiproof.cpp(249): test 'wi::verify_multiproof(payload{0}, singleton, one, sum) == true' failed in function 'void {anonymous}::record_addresses()'
+source/test/multiproof.cpp(255): test 'normalized && normalized->targets.size() == 2 && normalized->targets[0] == repeated[0] && normalized->targets[1] == repeated[2]' failed in function 'void {anonymous}::record_addresses()'
+2 errors detected.
+gcc-exc-multiproof status=2
+algorithm_forest-clang-red.log
+source/test/algorithm_forest.cpp(172): test 'first && first->after == pair && pair.peaks[0] == zero' failed in function 'void (anonymous namespace)::zero_commitments()'
+source/test/algorithm_forest.cpp(177): test 'wi::verify_forest_proof(pair, {left, sibling}, scratch, parent) == true' failed in function 'void (anonymous namespace)::zero_commitments()'
+source/test/algorithm_forest.cpp(178): test 'wi::verify_forest_proof(pair, {right, incoming}, scratch, parent) == true' failed in function 'void (anonymous namespace)::zero_commitments()'
+source/test/algorithm_forest.cpp(185): test 'batch && batch->after == expected && expected.peaks[0] == commitment{10}' failed in function 'void (anonymous namespace)::zero_commitments()'
+source/test/algorithm_forest.cpp(192): test 'carry && carry->after == all_zero && all_zero.peaks[0] == zero' failed in function 'void (anonymous namespace)::zero_commitments()'
+source/test/algorithm_forest.cpp(193): test 'wi::verify_forest_proof(all_zero, {left, incoming}, scratch, parent) == true' failed in function 'void (anonymous namespace)::zero_commitments()'
+source/test/algorithm_forest.cpp(224): test 'changed && changed->after.peaks[0] == payload{43}' failed in function 'void (anonymous namespace)::distinct_positions()'
+7 errors detected.
+baseline clang algorithm_forest exit=7
+multiproof-clang-red.log
+source/test/multiproof.cpp(249): test 'wi::verify_multiproof(payload{0}, singleton, one, sum) == true' failed in function 'void (anonymous namespace)::record_addresses()'
+source/test/multiproof.cpp(256): test 'normalized && normalized->targets.size() == 2 && normalized->targets[0] == repeated[0] && normalized->targets[1] == repeated[2]' failed in function 'void (anonymous namespace)::record_addresses()'
+2 errors detected.
+baseline clang multiproof exit=2
+dense_test-clang-red.log
+No errors detected.
+baseline clang dense_test exit=0
+Intermediate fold, before restoring ordinal priority
+fold_test.cpp(103): test 'candidate && stack.push_node(*candidate, start).error() == wi::error::overflow' failed in function 'void {anonymous}::ordinal_priority()'
+fold_test.cpp(103): test 'candidate && stack.push_node(*candidate, start).error() == wi::error::overflow' failed in function 'void {anonymous}::ordinal_priority()'
+fold_test.cpp(103): test 'candidate && stack.push_node(*candidate, start).error() == wi::error::overflow' failed in function 'void {anonymous}::ordinal_priority()'
+3 errors detected.

@@ -85,7 +85,7 @@ template <std::size_t Depth, detail::sparse_index Index = std::size_t>
             return error::invalid_parameters;
         }
     }
-    constexpr auto limit_value = static_cast<std::size_t>((std::numeric_limits<Index>::max)());
+    constexpr auto limit_value = static_cast<std::size_t>(std::numeric_limits<Index>::max());
     std::size_t prefix_count = 1;
     std::size_t total_count = 0;
     for (std::size_t node_level = 0; node_level <= Depth; ++node_level) {
@@ -143,12 +143,12 @@ template <std::size_t Depth, class T, class Key, class Bits, class Parent>
     std::size_t node_depth = Depth;
     for (auto const& sibling_value : path_nodes) {
         --node_depth;
-        bool const take_right = path_bits(leaf_key, std::size_t{node_depth});
+        bool const take_right = path_bits(leaf_key, auto(node_depth));
         auto const& child_value = std::as_const(current_value);
         auto parent_value =
             node_parent(Depth - node_depth, take_right ? sibling_value : child_value,
                         take_right ? child_value : sibling_value);
-        if (!parent_value) {
+        if (!parent_value.has_value()) {
             return parent_value.error();
         }
         current_value = std::move(*parent_value);
@@ -193,7 +193,7 @@ template <std::size_t Depth, class T, class Key, class Bits, class Empty, class 
         return error::invalid_parameters;
     }
     auto empty_leaf = empty_at(std::size_t{0});
-    if (!empty_leaf) {
+    if (!empty_leaf.has_value()) {
         return empty_leaf.error();
     }
     if (leaf_value == *empty_leaf) {
@@ -239,7 +239,7 @@ template <std::size_t Depth, class T, class Key, class Bits, class Empty, class 
         return error::invalid_parameters;
     }
     auto empty_leaf = empty_at(std::size_t{0});
-    if (!empty_leaf) {
+    if (!empty_leaf.has_value()) {
         return empty_leaf.error();
     }
     return detail::check_path<Depth>(trusted_root, leaf_key, *empty_leaf, path_nodes, path_bits,
@@ -322,8 +322,8 @@ template <std::size_t Depth, class T, class Empty>
     std::ranges::fill(empty_bits, 0);
     std::size_t explicit_count = 0;
     for (std::size_t node_height = 0; node_height < Depth; ++node_height) {
-        auto zero_value = empty_at(std::size_t{node_height});
-        if (!zero_value) {
+        auto zero_value = empty_at(auto(node_height));
+        if (!zero_value.has_value()) {
             return zero_value.error();
         }
         if (path_nodes[node_height] == *zero_value) {
@@ -380,8 +380,8 @@ template <std::size_t Depth, class T, class Empty>
         }
     }
     for (std::size_t node_height = 0; node_height < Depth; ++node_height) {
-        auto zero_value = empty_at(std::size_t{node_height});
-        if (!zero_value) {
+        auto zero_value = empty_at(auto(node_height));
+        if (!zero_value.has_value()) {
             return zero_value.error();
         }
         if ((static_cast<unsigned>(empty_bits[node_height / 8]) >> (node_height % 8)) & 1u) {

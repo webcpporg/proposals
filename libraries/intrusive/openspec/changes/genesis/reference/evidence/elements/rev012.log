@@ -1,0 +1,5 @@
+GCC lines 4476 / 4478
+LLVM source outcomes 2369 / 2392
+Residual review {'assertion': 11, 'constant': 1, 'invariant': 6, 'compiler-generated': 2, 'precondition': 3}
+B2 {'native': 200, 'wasip2': 200, 'wasip3': 200, 'emscripten': 200}
+Profiles per compiler 98 assembly pairs 28

@@ -11,6 +11,8 @@
 #include <webcpp/intrusive/config.hpp>
 
 #include <webcpp/intrusive/frontier_traits.hpp>
+#include <webcpp/intrusive/trees/concepts/key.hpp>
+#include <webcpp/intrusive/trees/concepts/traversal.hpp>
 
 #include <boost/system/result.hpp>
 #include <concepts>
@@ -37,8 +39,8 @@ using parent_function = boost::system::result<T> (*)(std::uint64_t, T const&, T 
 */
 template <class Tree>
 concept appendable = appendable_frontier<Tree> ||
-                     requires(Tree& tree_ref, Tree::value_type next_value,
-                              detail::parent_function<typename Tree::value_type> node_parent) {
+                     requires(Tree& tree_ref, stored_value_t<Tree> next_value,
+                              detail::parent_function<stored_value_t<Tree>> node_parent) {
                          {
                              tree_ref.append(std::move(next_value), node_parent)
                          } -> std::same_as<boost::system::result<void>>;
@@ -53,7 +55,7 @@ concept appendable = appendable_frontier<Tree> ||
  @tparam Tree Mutable binding with position-based replacement.
 */
 template <class Tree>
-concept updatable = requires(Tree& tree_ref, Tree::value_type next_value) {
+concept updatable = requires(Tree& tree_ref, stored_value_t<Tree> next_value) {
     {
         tree_ref.update_leaf(std::size_t{}, std::move(next_value))
     } -> std::same_as<boost::system::result<void>>;
@@ -68,13 +70,7 @@ concept updatable = requires(Tree& tree_ref, Tree::value_type next_value) {
  @tparam Tree Mutable keyed binding with caller-supplied update frames.
 */
 template <class Tree>
-concept keyed = requires(Tree& tree_ref, Tree::key_type const& leaf_key,
-                         std::span<typename Tree::frame_type> work_space) {
-    {
-        std::as_const(tree_ref).at(leaf_key)
-    } -> std::same_as<boost::system::result<typename Tree::value_type>>;
-    { tree_ref.erase(leaf_key, work_space) } -> std::same_as<boost::system::result<void>>;
-};
+concept keyed = detail::checked_lookup<Tree> && detail::framed_erase<Tree>;
 }  // namespace webcpp::intrusive::trees
 
 #endif

@@ -133,7 +133,8 @@ using bitcoin = basic_bitcoin<bitcoin_crypto>;
 using commitment = bitcoin_commitment;
 
 /// Combine raw siblings for inclusion proofs without tracking mutations.
-[[nodiscard]] inline boost::system::result<digest> hash_pair(std::size_t, digest const& left_child,
+[[nodiscard]] inline boost::system::result<digest> hash_pair(std::size_t /*child_height*/,
+                                                             digest const& left_child,
                                                              digest const& right_child) {
     return bitcoin{}.hash_pair(left_child, right_child);
 }
@@ -152,7 +153,7 @@ using commitment = bitcoin_commitment;
 }
 
 /// Complete the reduction of an empty transaction sequence.
-[[nodiscard]] inline constexpr boost::system::result<commitment> empty() {
+[[nodiscard]] constexpr boost::system::result<commitment> empty() {
     return bitcoin{}.empty_root();
 }
 }  // namespace webcpp::intrusive::examples::bitcoin

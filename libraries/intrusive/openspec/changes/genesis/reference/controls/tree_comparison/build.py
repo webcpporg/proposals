@@ -102,10 +102,10 @@ def assembly(work, folder, compiler):
             match = re.match(r"^([0-9a-f]+) <(.+)>:$", line)
             if match:
                 function = match[2]
-                label = next((s for s in ("carry_leaf", "final_root", "combine", "hash_provider")
+                label = next((s for s in ("growth_traits", "carry_leaf", "final_root", "combine", "hash_provider")
                               if s in function), function)
                 active = label in {"evaluate", "join", "append", "root", "digest", "hash_provider",
-                                   "combine", "carry_leaf", "final_root"}
+                                   "combine", "growth_traits", "carry_leaf", "final_root"}
                 if active:
                     listings[-1].append(f"[{label}]")
                 continue

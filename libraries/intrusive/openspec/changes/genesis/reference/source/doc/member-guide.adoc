@@ -140,6 +140,137 @@ For instance, the sparse ranges skip free slots but inspect up to the
 highest slot reached. Obtain a fresh range after mutation. Keep the object
 behind a `roots()` view alive even if its storage has a longer lifetime.
 
+==== Why does WebCPP use Boost for iterators?
+
+Start with the element. A dense tree enumerates logical positions. A sparse
+tree enumerates stored commitments. Both can skip unused slots in both
+directions, but only the latter lends a reference to a stored object.
+A dense index must remain useful after the iterator moves.
+See <<intrusive-tree-elements,What does a loop visit?>>.
+
+Use the iterator a range already supplies if it has the right semantics.
+When a WebCPP structure needs its own cursor, always build it with
+Boost.Iterator or Boost.STLInterfaces. This is the project rule in
+chapter 4 of the coding guidelines. The structure still decides what
+to read, which positions are live, how to move between them and when
+two positions compare equal. Boost supplies the common iterator operations.
+
+[cols="2,2,3",options="header"]
+|===
+|Sequence |Boost interface |Element and traversal
+|Dense, sparse and compressed sparse positions
+|Iterator facade
+|A dense index by value or a stored commitment by const reference. Bidirectional, skipping holes where applicable.
+|Incremental peaks
+|Iterator facade
+|A const reference at an occupied level. Bidirectional across the captured mask.
+|Linked tree
+|Iterator facade
+|A record reference in the selected walk. Forward. The mapping supplies the configured raw or fancy pointer.
+|Graph vertices
+|STLInterfaces v1 with counting and transform iterators
+|An index by value. Random access with the same type for indexing and dereferencing.
+|Incoming and outgoing edges
+|Iterator adaptor
+|A pointer to the linked edge. Bidirectional across the underlying list.
+|Implicit binary edges
+|Iterator facade
+|An ordered vertex pair by value. Forward.
+|Radix nodes and terminals
+|Iterator facade
+|A prefix label or record by const reference. Bidirectional.
+|Matching prefixes
+|Iterator facade
+|A record by const reference. Forward through the query path.
+|Bucket dictionary
+|Iterator facade
+|A record by const reference. Forward through occupied entries.
+|Succinct dictionary
+|STLInterfaces v1
+|A record by const reference. Forward, including during constant evaluation.
+|===
+
+Three classifications answer different questions. The {cpp}23 iterator
+concept controls algorithms such as `std::views::reverse`. The legacy
+category describes what older standard algorithms can assume about
+references. Boost traversal describes the available movement independently.
+For example, a vertex index is a copy. Its legacy category supports input
+iteration while both modern ranges and Boost support random access.
+The graph projects a counter to a value before STLInterfaces derives
+subscripting. This avoids exposing a reference into a temporary counter
+and keeps the result of a negative offset identical in type to dereference.
+
+A projected arrow can own a copy. Keep the arrow result itself alive while
+using a pointer into that copy. Keeping a reference through a temporary
+arrow result can leave it dangling. For an index, simply copy the result
+of dereference. For a linked record, its owner must keep it alive and
+stationary. In either case heed the range's invalidation rules.
+
+==== What does a lost noexcept guarantee mean?
+
+Advancing a dense cursor has two parts. Its private `increment` primitive
+moves one position and skips padding. Boost provides the public prefix
+operator that calls it, and the postfix operator that also preserves the
+old cursor. The compiler checks the exception specification of the public
+operator when a caller asks whether increment is non-throwing. It does
+not infer that specification from the body of the private primitive.
+
+With Boost 1.93 the dense primitive is declared `noexcept`. The generated
+dereference and both public increments lack that declaration. A generic
+algorithm constrained to non-throwing increment can therefore reject this
+cursor. That is observable even with exceptions disabled. It does not
+imply that an increment threw, allocated memory or required an extra
+instruction. Inspect the emitted loop to answer the last question.
+The project accepts the weaker public exception specification and uses
+the Boost interface. Keep safety and lifetime checks in the primitives.
+
+==== How could a test miss a changing index?
+
+Suppose a cursor denotes vertex zero. Copying its index into a variable
+and advancing the cursor gives the expected pair, zero and one, even
+when dereference returns a reference to the cursor's own counter. Keep a
+const reference to the first result as well. After advancing, both the
+copy and the saved result must still denote vertex zero. A reverse cursor
+can dereference a temporary copy of its base, so returning a reference
+into that copy would be unsafe.
+
+Check the operations a client actually uses. A decrement expression can
+compile while a reversed view is rejected by its constraints. For pointers
+test the identity of the linked record. For positions test the value and
+the result type of subscripting. For a sized range count increments from
+the first position to the end. Asking for the distance of the entire
+range can call its own size observer and hide a disagreement.
+
+==== What remains after optimization?
+
+We measured three consumer loops on x86-64 Linux with Boost 1.93.
+One sums the live positions of a dense tree. The others sum vertex
+indices and outgoing edge targets. We compiled each loop before and
+after the change to the Boost interfaces with exceptions enabled and
+again with exceptions disabled. We used `-O3`, disabled assertions and
+RTTI, and did not use link-time optimization.
+
+[cols="3,2,2,2,2",options="header"]
+|===
+|Loop |GCC 14.2 before |GCC after |Clang 24 before |Clang after
+|Dense positions |140 bytes, 45 instructions |140 bytes, 45 |194 bytes, 57 |194 bytes, 57
+|Vertex indices |62 bytes, 21 |62 bytes, 21 |36 bytes, 12 |36 bytes, 12
+|Outgoing targets |64 bytes, 17 |64 bytes, 17 |45 bytes, 14 |45 bytes, 14
+|===
+
+For each compiler and exception setting the corresponding before and
+after listings matched byte for byte. None contained a call. The dense
+loop still advances the index, checks the end and skips padding. The
+compiler inlined the Boost operations. The dense cursor occupied 16 bytes,
+each graph cursor eight. The dense test exercised 128 different extents.
+
+This illustrates why we measure the public contract separately. Three
+dense expressions lost a non-throwing specification while the generated
+loop stayed identical. A different consumer could select another overload
+based on that specification. These results describe the measured clients
+and compiler versions, including a development build of Clang 24.
+The Genesis reference records the commands and listings in `quality.md`.
+
 [#intrusive-sparse-members]
 === Editing a sparse tree
 

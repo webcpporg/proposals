@@ -1,0 +1,301 @@
+g++ (Debian 14.2.0-19) 14.2.0
+-std=c++23 -O3 -DNDEBUG -fno-exceptions executable bytes 23488 compile and link seconds 4.337
+direct_linear                           | wrapped_linear
+push   r15                              | push   r15
+push   r14                              | push   r14
+mov    r14,rcx                          | mov    r14,rcx
+push   r13                              | push   r13
+push   r12                              | push   r12
+mov    r12,r9                           | mov    r12,r9
+push   rbp                              | push   rbp
+push   rbx                              | push   rbx
+sub    rsp,0x18                         | sub    rsp,0x18
+cmp    rcx,r9                           | cmp    rcx,r9
+jb     1144 <direct_linear.cold+0x18>   | jb     1114 <wrapped_linear.cold+0x18>
+mov    r13,rcx                          | mov    r13,rcx
+lea    rax,[r8+r9*1]                    | lea    rax,[r8+r9*1]
+mov    r15,rdx                          | mov    r15,rdx
+mov    QWORD PTR [rsp+0x8],rax          | mov    QWORD PTR [rsp+0x8],rax
+sub    r13,r9                           | sub    r13,r9
+test   rdx,rdx                          | test   rdx,rdx
+je     1b40 <direct_linear+0x90>        | je     1aa0 <wrapped_linear+0x90>
+mov    rbx,rdi                          | mov    rbx,rdi
+xor    ebp,ebp                          | xor    ebp,ebp
+mov    rcx,QWORD PTR [rbx]              | mov    rcx,QWORD PTR [rbx]
+cmp    rcx,r12                          | cmp    rcx,r12
+jb     112c <direct_linear.cold>        | jb     10fc <wrapped_linear.cold>
+cmp    rcx,r14                          | cmp    rcx,r14
+je     1b20 <direct_linear+0x70>        | je     1a80 <wrapped_linear+0x70>
+add    rbp,0x1                          | add    rbp,0x1
+add    rbx,0x18                         | add    rbx,0x18
+cmp    r15,rbp                          | cmp    r15,rbp
+jne    1ae9 <direct_linear+0x39>        | jne    1a49 <wrapped_linear+0x39>
+add    rsp,0x18                         | add    rsp,0x18
+mov    rax,rbp                          | mov    rax,rbp
+pop    rbx                              | pop    rbx
+pop    rbp                              | pop    rbp
+pop    r12                              | pop    r12
+pop    r13                              | pop    r13
+pop    r14                              | pop    r14
+pop    r15                              | pop    r15
+ret                                     | ret
+nop    DWORD PTR [rax+0x0]              | nop    DWORD PTR [rax+0x0]
+test   r13,r13                          | test   r13,r13
+je     1b07 <direct_linear+0x57>        | je     1a67 <wrapped_linear+0x57>
+mov    rdi,QWORD PTR [rbx+0x8]          | mov    rdi,QWORD PTR [rbx+0x8]
+mov    rsi,QWORD PTR [rsp+0x8]          | mov    rsi,QWORD PTR [rsp+0x8]
+mov    rdx,r13                          | mov    rdx,r13
+add    rdi,r12                          | add    rdi,r12
+call   1060 <memcmp@plt>                | call   1060 <memcmp@plt>
+test   eax,eax                          | test   eax,eax
+je     1b07 <direct_linear+0x57>        | je     1a67 <wrapped_linear+0x57>
+jmp    1afa <direct_linear+0x4a>        | jmp    1a5a <wrapped_linear+0x4a>
+nop                                     | nop
+xor    ebp,ebp                          | xor    ebp,ebp
+jmp    1b07 <direct_linear+0x57>        | jmp    1a67 <wrapped_linear+0x57>
+direct_linear instructions 52 branches 9 calls 1 pushes 6 indirect_calls 0 mov_loads 3 mov_stores 1
+wrapped_linear instructions 52 branches 9 calls 1 pushes 6 indirect_calls 0 mov_loads 3 mov_stores 1
+direct_hash                                | wrapped_hash
+push   r15                                 | push   r15
+push   r14                                 | push   r14
+push   r13                                 | push   r13
+push   r12                                 | push   r12
+mov    r12,rcx                             | mov    r12,rcx
+push   rbp                                 | push   rbp
+mov    rbp,r9                              | mov    rbp,r9
+push   rbx                                 | push   rbx
+sub    rsp,0x18                            | sub    rsp,0x18
+cmp    rcx,r9                              | cmp    rcx,r9
+jb     118c <direct_hash.cold>             | jb     115c <wrapped_hash.cold>
+mov    r13,rcx                             | mov    r13,rcx
+lea    rax,[r8+r9*1]                       | lea    rax,[r8+r9*1]
+mov    r14,rdi                             | mov    r14,rdi
+mov    r15,rsi                             | mov    r15,rsi
+sub    r13,r9                              | sub    r13,r9
+mov    edx,0xc70f6907                      | mov    edx,0xc70f6907
+mov    rdi,rax                             | mov    rdi,rax
+mov    QWORD PTR [rsp+0x8],rax             | mov    QWORD PTR [rsp+0x8],rax
+mov    rsi,r13                             | mov    rsi,r13
+call   1030 <_ZSt11_Hash_bytesPKvmm@plt>   | call   1030 <_ZSt11_Hash_bytesPKvmm@plt>
+xor    edx,edx                             | xor    edx,edx
+div    r15                                 | div    r15
+lea    rax,[rdx+rdx*2]                     | lea    rax,[rdx+rdx*2]
+mov    rbx,rdx                             | mov    rbx,rdx
+lea    rax,[r14+rax*8]                     | lea    rax,[r14+rax*8]
+cmp    QWORD PTR [rax+0x10],0x0            | cmp    QWORD PTR [rax+0x10],0x0
+je     1cb2 <direct_hash+0x82>             | je     1bd2 <wrapped_hash+0x82>
+mov    rcx,QWORD PTR [rax]                 | mov    rcx,QWORD PTR [rax]
+cmp    rcx,rbp                             | cmp    rcx,rbp
+jb     11a4 <direct_hash.cold+0x18>        | jb     1174 <wrapped_hash.cold+0x18>
+cmp    rcx,r12                             | cmp    rcx,r12
+je     1cc8 <direct_hash+0x98>             | je     1be8 <wrapped_hash+0x98>
+add    rbx,0x1                             | add    rbx,0x1
+cmp    rbx,r15                             | cmp    r15,rbx
+je     1cf0 <direct_hash+0xc0>             | je     1c10 <wrapped_hash+0xc0>
+lea    rax,[rbx+rbx*2]                     | lea    rax,[rbx+rbx*2]
+lea    rax,[r14+rax*8]                     | lea    rax,[r14+rax*8]
+cmp    QWORD PTR [rax+0x10],0x0            | cmp    QWORD PTR [rax+0x10],0x0
+jne    1c89 <direct_hash+0x59>             | jne    1ba9 <wrapped_hash+0x59>
+add    rsp,0x18                            | add    rsp,0x18
+mov    rax,rbx                             | mov    rax,rbx
+pop    rbx                                 | pop    rbx
+pop    rbp                                 | pop    rbp
+pop    r12                                 | pop    r12
+pop    r13                                 | pop    r13
+pop    r14                                 | pop    r14
+pop    r15                                 | pop    r15
+ret                                        | ret
+nop    DWORD PTR [rax+0x0]                 | nop    DWORD PTR [rax+0x0]
+test   r13,r13                             | test   r13,r13
+je     1cb2 <direct_hash+0x82>             | je     1bd2 <wrapped_hash+0x82>
+mov    rdi,QWORD PTR [rax+0x8]             | mov    rdi,QWORD PTR [rax+0x8]
+mov    rsi,QWORD PTR [rsp+0x8]             | mov    rsi,QWORD PTR [rsp+0x8]
+mov    rdx,r13                             | mov    rdx,r13
+add    rdi,rbp                             | add    rdi,rbp
+call   1060 <memcmp@plt>                   | call   1060 <memcmp@plt>
+test   eax,eax                             | test   eax,eax
+je     1cb2 <direct_hash+0x82>             | je     1bd2 <wrapped_hash+0x82>
+jmp    1c9a <direct_hash+0x6a>             | jmp    1bba <wrapped_hash+0x6a>
+nop    WORD PTR [rax+rax*1+0x0]            | nop    WORD PTR [rax+rax*1+0x0]
+cmp    QWORD PTR [r14+0x10],0x0            | cmp    QWORD PTR [r14+0x10],0x0
+je     1d00 <direct_hash+0xd0>             | je     1c20 <wrapped_hash+0xd0>
+mov    rax,r14                             | mov    rax,r14
+xor    ebx,ebx                             | xor    ebx,ebx
+jmp    1c89 <direct_hash+0x59>             | jmp    1ba9 <wrapped_hash+0x59>
+xchg   ax,ax                               | xchg   ax,ax
+xor    ebx,ebx                             | xor    ebx,ebx
+jmp    1cb2 <direct_hash+0x82>             | jmp    1bd2 <wrapped_hash+0x82>
+direct_hash instructions 69 branches 12 calls 2 pushes 6 indirect_calls 0 mov_loads 3 mov_stores 1
+wrapped_hash instructions 69 branches 12 calls 2 pushes 6 indirect_calls 0 mov_loads 3 mov_stores 1
+clang version 24.0.0git (https:/github.com/llvm/llvm-project f718ebe873411a562ef6e5c27da36d75b7aaec98)
+-std=c++23 -O3 -DNDEBUG -fno-exceptions executable bytes 16504 compile and link seconds 3.819
+direct_linear                                                | wrapped_linear
+push   rbp                                                   | push   rbp
+push   r15                                                   | push   r15
+push   r14                                                   | push   r14
+push   r13                                                   | push   r13
+push   r12                                                   | push   r12
+push   rbx                                                   | push   rbx
+push   rax                                                   | push   rax
+mov    rbx,r9                                                | mov    rbx,r9
+mov    r15,rcx                                               | mov    QWORD PTR [rsp],r8
+cmp    r9,rcx                                                | mov    r12,rcx
+ja     12ff <direct_linear+0xaf>                             | cmp    rcx,r9
+mov    r14,rdx                                               | jb     1231 <wrapped_linear+0xd1>
+test   rdx,rdx                                               | mov    r13,rdx
+je     12c7 <direct_linear+0x77>                             | test   rdx,rdx
+mov    r12,r8                                                | je     11bb <wrapped_linear+0x5b>
+mov    r13,rdi                                               | mov    r15,rdi
+add    r12,rbx                                               | mov    rbp,r12
+add    r13,0x8                                               | sub    rbp,rbx
+xor    ebp,ebp                                               | jne    11bf <wrapped_linear+0x5f>
+jmp    129c <direct_linear+0x4c>                             | xor    r14d,r14d
+data16 data16 data16 cs nop WORD PTR [rax+rax*1+0x0]         | data16 data16 cs nop WORD PTR [rax+rax*1+0x0]
+inc    rbp                                                   | mov    rcx,QWORD PTR [r15]
+add    r13,0x18                                              | cmp    rbx,rcx
+cmp    r14,rbp                                               | ja     1219 <wrapped_linear+0xb9>
+je     12cb <direct_linear+0x7b>                             | je     1200 <wrapped_linear+0xa0>
+mov    rcx,QWORD PTR [r13-0x8]                               | inc    r14
+mov    rdx,rcx                                               | add    r15,0x18
+sub    rdx,rbx                                               | cmp    r13,r14
+jb     12e7 <direct_linear+0x97>                             | jne    11a0 <wrapped_linear+0x40>
+cmp    rcx,r15                                               | mov    r14,r13
+jne    1290 <direct_linear+0x40>                             | jmp    1200 <wrapped_linear+0xa0>
+cmp    r15,rbx                                               | xor    eax,eax
+je     12ce <direct_linear+0x7e>                             | jmp    120a <wrapped_linear+0xaa>
+mov    rdi,QWORD PTR [r13+0x0]                               | add    QWORD PTR [rsp],rbx
+add    rdi,rbx                                               | add    r15,0x8
+mov    rsi,r12                                               | xor    r14d,r14d
+call   1040 <bcmp@plt>                                       | jmp    11dc <wrapped_linear+0x7c>
+test   eax,eax                                               | nop    DWORD PTR [rax+0x0]
+jne    1290 <direct_linear+0x40>                             | inc    r14
+jmp    12ce <direct_linear+0x7e>                             | add    r15,0x18
+xor    eax,eax                                               | cmp    r13,r14
+jmp    12d8 <direct_linear+0x88>                             | je     11b6 <wrapped_linear+0x56>
+mov    rbp,r14                                               | mov    rcx,QWORD PTR [r15-0x8]
+cmp    rbp,r14                                               | cmp    rbx,rcx
+cmovb  r14,rbp                                               | ja     1219 <wrapped_linear+0xb9>
+mov    rax,r14                                               | cmp    rcx,r12
+add    rsp,0x8                                               | jne    11d0 <wrapped_linear+0x70>
+pop    rbx                                                   | mov    rdi,QWORD PTR [r15]
+pop    r12                                                   | add    rdi,rbx
+pop    r13                                                   | mov    rsi,QWORD PTR [rsp]
+pop    r14                                                   | mov    rdx,rbp
+pop    r15                                                   | call   1040 <bcmp@plt>
+pop    rbp                                                   | test   eax,eax
+ret                                                          | jne    11d0 <wrapped_linear+0x70>
+lea    rdi,[rip+0xd41]        # 202f <_IO_stdin_used+0x2f>   | cmp    r14,r13
+lea    rsi,[rip+0xd20]        # 2015 <_IO_stdin_used+0x15>   | cmovb  r13,r14
+mov    rdx,rbx                                               | mov    rax,r13
+xor    eax,eax                                               | add    rsp,0x8
+call   1050 <_ZSt24__throw_out_of_range_fmtPKcz@plt>         | pop    rbx
+lea    rdi,[rip+0xd29]        # 202f <_IO_stdin_used+0x2f>   | pop    r12
+lea    rsi,[rip+0xd08]        # 2015 <_IO_stdin_used+0x15>   | pop    r13
+mov    rdx,rbx                                               | pop    r14
+mov    rcx,r15                                               | pop    r15
+xor    eax,eax                                               | pop    rbp
+call   1050 <_ZSt24__throw_out_of_range_fmtPKcz@plt>         | ret
+                                                             | lea    rdi,[rip+0xe0f]        # 202f <_IO_stdin_used+0x2f>
+                                                             | lea    rsi,[rip+0xdee]        # 2015 <_IO_stdin_used+0x15>
+                                                             | mov    rdx,rbx
+                                                             | xor    eax,eax
+                                                             | call   1050 <_ZSt24__throw_out_of_range_fmtPKcz@plt>
+                                                             | lea    rdi,[rip+0xdf7]        # 202f <_IO_stdin_used+0x2f>
+                                                             | lea    rsi,[rip+0xdd6]        # 2015 <_IO_stdin_used+0x15>
+                                                             | mov    rdx,rbx
+                                                             | mov    rcx,r12
+                                                             | xor    eax,eax
+                                                             | call   1050 <_ZSt24__throw_out_of_range_fmtPKcz@plt>
+direct_linear instructions 65 branches 10 calls 3 pushes 7 indirect_calls 0 mov_loads 2 mov_stores 0
+wrapped_linear instructions 76 branches 13 calls 3 pushes 7 indirect_calls 0 mov_loads 4 mov_stores 1
+direct_hash                                                  | wrapped_hash
+push   rbp                                                   | jmp    17b0 <_ZN6webcpp9intrusive5trees14storage_traitsINS0_12bucket_arenaIjjNS0_11hash_bucketEEEE6locateESt4spanIKNS0_12bucket_entryIjEELm18446744073709551615EEmSt17basic_string_viewIcSt11char_traitsIcEEm>
+push   r15                                                   | push   rbp
+push   r14                                                   | push   r15
+push   r13                                                   | push   r14
+push   r12                                                   | push   r13
+push   rbx                                                   | push   r12
+push   rax                                                   | push   rbx
+mov    rbx,r9                                                | push   rax
+mov    r14,rcx                                               | mov    rbx,r9
+mov    r12,rsi                                               | mov    r14,rcx
+mov    rsi,rcx                                               | mov    r12,rsi
+sub    rsi,r9                                                | mov    rsi,rcx
+jb     143c <direct_hash+0x10c>                              | sub    rsi,r9
+mov    r15,r8                                                | jb     18bc <_ZN6webcpp9intrusive5trees14storage_traitsINS0_12bucket_arenaIjjNS0_11hash_bucketEEEE6locateESt4spanIKNS0_12bucket_entryIjEELm18446744073709551615EEmSt17basic_string_viewIcSt11char_traitsIcEEm+0x10c>
+mov    r13,rdi                                               | mov    r15,r8
+add    r15,rbx                                               | mov    r13,rdi
+mov    edx,0xc70f6907                                        | add    r15,rbx
+mov    rdi,r15                                               | mov    edx,0xc70f6907
+call   1030 <_ZSt11_Hash_bytesPKvmm@plt>                     | mov    rdi,r15
+mov    rcx,rax                                               | call   1030 <_ZSt11_Hash_bytesPKvmm@plt>
+or     rcx,r12                                               | mov    rcx,rax
+shr    rcx,0x20                                              | or     rcx,r12
+je     1392 <direct_hash+0x62>                               | shr    rcx,0x20
+xor    edx,edx                                               | je     1812 <_ZN6webcpp9intrusive5trees14storage_traitsINS0_12bucket_arenaIjjNS0_11hash_bucketEEEE6locateESt4spanIKNS0_12bucket_entryIjEELm18446744073709551615EEmSt17basic_string_viewIcSt11char_traitsIcEEm+0x62>
+div    r12                                                   | xor    edx,edx
+mov    rbp,rdx                                               | div    r12
+lea    rax,[rbp*2+0x0]                                       | mov    rbp,rdx
+add    rax,rbp                                               | lea    rax,[rbp*2+0x0]
+cmp    QWORD PTR [r13+rax*8+0x10],0x0                        | add    rax,rbp
+jne    13ac <direct_hash+0x7c>                               | cmp    QWORD PTR [r13+rax*8+0x10],0x0
+jmp    1412 <direct_hash+0xe2>                               | jne    182c <_ZN6webcpp9intrusive5trees14storage_traitsINS0_12bucket_arenaIjjNS0_11hash_bucketEEEE6locateESt4spanIKNS0_12bucket_entryIjEELm18446744073709551615EEmSt17basic_string_viewIcSt11char_traitsIcEEm+0x7c>
+xor    edx,edx                                               | jmp    1892 <_ZN6webcpp9intrusive5trees14storage_traitsINS0_12bucket_arenaIjjNS0_11hash_bucketEEEE6locateESt4spanIKNS0_12bucket_entryIjEELm18446744073709551615EEmSt17basic_string_viewIcSt11char_traitsIcEEm+0xe2>
+div    r12d                                                  | xor    edx,edx
+mov    ebp,edx                                               | div    r12d
+lea    rax,[rbp*2+0x0]                                       | mov    ebp,edx
+add    rax,rbp                                               | lea    rax,[rbp*2+0x0]
+cmp    QWORD PTR [r13+rax*8+0x10],0x0                        | add    rax,rbp
+je     1412 <direct_hash+0xe2>                               | cmp    QWORD PTR [r13+rax*8+0x10],0x0
+lea    rax,[rax*8+0x0]                                       | je     1892 <_ZN6webcpp9intrusive5trees14storage_traitsINS0_12bucket_arenaIjjNS0_11hash_bucketEEEE6locateESt4spanIKNS0_12bucket_entryIjEELm18446744073709551615EEmSt17basic_string_viewIcSt11char_traitsIcEEm+0xe2>
+add    rax,r13                                               | lea    rax,[rax*8+0x0]
+xor    esi,esi                                               | add    rax,r13
+jmp    13e8 <direct_hash+0xb8>                               | xor    esi,esi
+nop    DWORD PTR [rax+rax*1+0x0]                             | jmp    1868 <_ZN6webcpp9intrusive5trees14storage_traitsINS0_12bucket_arenaIjjNS0_11hash_bucketEEEE6locateESt4spanIKNS0_12bucket_entryIjEELm18446744073709551615EEmSt17basic_string_viewIcSt11char_traitsIcEEm+0xb8>
+inc    rbp                                                   | nop    DWORD PTR [rax+rax*1+0x0]
+cmp    rbp,r12                                               | inc    rbp
+cmove  rbp,rsi                                               | cmp    rbp,r12
+lea    rcx,[rbp*2+0x0]                                       | cmove  rbp,rsi
+add    rcx,rbp                                               | lea    rcx,[rbp*2+0x0]
+lea    rax,[rcx*8+0x0]                                       | add    rcx,rbp
+add    rax,r13                                               | lea    rax,[rcx*8+0x0]
+cmp    QWORD PTR [r13+rcx*8+0x10],0x0                        | add    rax,r13
+je     1412 <direct_hash+0xe2>                               | cmp    QWORD PTR [r13+rcx*8+0x10],0x0
+mov    rcx,QWORD PTR [rax]                                   | je     1892 <_ZN6webcpp9intrusive5trees14storage_traitsINS0_12bucket_arenaIjjNS0_11hash_bucketEEEE6locateESt4spanIKNS0_12bucket_entryIjEELm18446744073709551615EEmSt17basic_string_viewIcSt11char_traitsIcEEm+0xe2>
+mov    rdx,rcx                                               | mov    rcx,QWORD PTR [rax]
+sub    rdx,rbx                                               | mov    rdx,rcx
+jb     1424 <direct_hash+0xf4>                               | sub    rdx,rbx
+cmp    rcx,r14                                               | jb     18a4 <_ZN6webcpp9intrusive5trees14storage_traitsINS0_12bucket_arenaIjjNS0_11hash_bucketEEEE6locateESt4spanIKNS0_12bucket_entryIjEELm18446744073709551615EEmSt17basic_string_viewIcSt11char_traitsIcEEm+0xf4>
+jne    13c0 <direct_hash+0x90>                               | cmp    rcx,r14
+cmp    r14,rbx                                               | jne    1840 <_ZN6webcpp9intrusive5trees14storage_traitsINS0_12bucket_arenaIjjNS0_11hash_bucketEEEE6locateESt4spanIKNS0_12bucket_entryIjEELm18446744073709551615EEmSt17basic_string_viewIcSt11char_traitsIcEEm+0x90>
+je     1412 <direct_hash+0xe2>                               | cmp    r14,rbx
+mov    rdi,QWORD PTR [rax+0x8]                               | je     1892 <_ZN6webcpp9intrusive5trees14storage_traitsINS0_12bucket_arenaIjjNS0_11hash_bucketEEEE6locateESt4spanIKNS0_12bucket_entryIjEELm18446744073709551615EEmSt17basic_string_viewIcSt11char_traitsIcEEm+0xe2>
+add    rdi,rbx                                               | mov    rdi,QWORD PTR [rax+0x8]
+mov    rsi,r15                                               | add    rdi,rbx
+call   1040 <bcmp@plt>                                       | mov    rsi,r15
+xor    esi,esi                                               | call   1040 <bcmp@plt>
+test   eax,eax                                               | xor    esi,esi
+jne    13c0 <direct_hash+0x90>                               | test   eax,eax
+mov    rax,rbp                                               | jne    1840 <_ZN6webcpp9intrusive5trees14storage_traitsINS0_12bucket_arenaIjjNS0_11hash_bucketEEEE6locateESt4spanIKNS0_12bucket_entryIjEELm18446744073709551615EEmSt17basic_string_viewIcSt11char_traitsIcEEm+0x90>
+add    rsp,0x8                                               | mov    rax,rbp
+pop    rbx                                                   | add    rsp,0x8
+pop    r12                                                   | pop    rbx
+pop    r13                                                   | pop    r12
+pop    r14                                                   | pop    r13
+pop    r15                                                   | pop    r14
+pop    rbp                                                   | pop    r15
+ret                                                          | pop    rbp
+lea    rdi,[rip+0xc04]        # 202f <_IO_stdin_used+0x2f>   | ret
+lea    rsi,[rip+0xbe3]        # 2015 <_IO_stdin_used+0x15>   | lea    rdi,[rip+0x784]        # 202f <_IO_stdin_used+0x2f>
+mov    rdx,rbx                                               | lea    rsi,[rip+0x763]        # 2015 <_IO_stdin_used+0x15>
+xor    eax,eax                                               | mov    rdx,rbx
+call   1050 <_ZSt24__throw_out_of_range_fmtPKcz@plt>         | xor    eax,eax
+lea    rdi,[rip+0xbec]        # 202f <_IO_stdin_used+0x2f>   | call   1050 <_ZSt24__throw_out_of_range_fmtPKcz@plt>
+lea    rsi,[rip+0xbcb]        # 2015 <_IO_stdin_used+0x15>   | lea    rdi,[rip+0x76c]        # 202f <_IO_stdin_used+0x2f>
+mov    rdx,rbx                                               | lea    rsi,[rip+0x74b]        # 2015 <_IO_stdin_used+0x15>
+mov    rcx,r14                                               | mov    rdx,rbx
+xor    eax,eax                                               | mov    rcx,r14
+call   1050 <_ZSt24__throw_out_of_range_fmtPKcz@plt>         | xor    eax,eax
+                                                             | call   1050 <_ZSt24__throw_out_of_range_fmtPKcz@plt>
+direct_hash instructions 87 branches 11 calls 4 pushes 7 indirect_calls 0 mov_loads 2 mov_stores 0
+wrapped_hash instructions 88 branches 12 calls 4 pushes 7 indirect_calls 0 mov_loads 2 mov_stores 0

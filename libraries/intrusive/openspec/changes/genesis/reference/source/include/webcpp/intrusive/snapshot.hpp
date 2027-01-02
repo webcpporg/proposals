@@ -11,6 +11,7 @@
 
 #include <webcpp/intrusive/error.hpp>
 
+#include <boost/assert.hpp>
 #include <boost/system/result.hpp>
 
 #include <array>
@@ -43,9 +44,28 @@ class snapshot_slot {
     std::uint64_t generation_ = 0;
     unsigned height_ = 0;
     bool marked_ = false;
+
+    // Only a validated identity or an edge from a live branch can reach this slot.
+    [[nodiscard]] T const& commitment() const noexcept {
+        BOOST_ASSERT(value_.has_value());
+        return *value_;
+    }
 };
 
 namespace detail {
+/// Check physical space and the lifetime supply of distinct slot generations.
+[[nodiscard]] constexpr std::optional<error> reservation_error(std::size_t requested,
+                                                               std::size_t available,
+                                                               std::uint64_t generation) noexcept {
+    if (requested > available) {
+        return error::insufficient_capacity;
+    }
+    if (requested > std::numeric_limits<std::uint64_t>::max() - generation) {
+        return error::overflow;
+    }
+    return {};
+}
+
 /// Ordered operation for a new snapshot branch.
 template <class Parent, class T>
 concept snapshot_combiner = requires(Parent const& node_parent, T const& node_value) {
@@ -70,7 +90,6 @@ class snapshot_pool {
                   "Publishing the staged path requires nonthrowing commitment moves");
     using slot_type = snapshot_slot<T>;
     static constexpr std::size_t end_slot = std::numeric_limits<std::size_t>::max();
-    static constexpr std::uint64_t max_id = std::numeric_limits<std::uint64_t>::max();
     std::span<slot_type> slots_;
     std::size_t free_head_ = end_slot;
     std::size_t live_count_ = 0;
@@ -126,13 +145,17 @@ private:
         if (publishing_) {
             return error::invalid_state;
         }
-        if (slot_count > slots_.size() - live_count_) {
-            return error::insufficient_capacity;
-        }
-        if (slot_count > max_id - version_) {
-            return error::overflow;
+        if (auto const failure =
+                detail::reservation_error(slot_count, slots_.size() - live_count_, version_)) {
+            return *failure;
         }
         return {};
+    }
+
+    // replace constructs every row before reading it or moving it to its final slot.
+    [[nodiscard]] static T& staged(std::optional<T>& staged_slot) noexcept {
+        BOOST_ASSERT(staged_slot.has_value());
+        return *staged_slot;
     }
 
     [[nodiscard]] id_type publish(T&& node_value, unsigned node_height, std::size_t left_slot,
@@ -203,7 +226,7 @@ public:
         if (!valid(node_id)) {
             return error::stale;
         }
-        return std::as_const(*slots_[node_id.index_].value_);
+        return slots_[node_id.index_].commitment();
     }
 
     /// Inspect the two children of a live branch.
@@ -232,10 +255,10 @@ public:
     /// @param leaf_value The leaf value.
     /// @return A new identity, or a reservation error.
     [[nodiscard]] boost::system::result<id_type> leaf(T leaf_value) {
-        if (auto checked_slots = reserve_slots(1); !checked_slots) {
+        if (auto const checked_slots = reserve_slots(1); !checked_slots) {
             return checked_slots.error();
         }
-        publication_guard publish_scope(publishing_);
+        publication_guard const publish_scope(publishing_);
         return publish(std::move(leaf_value), 0, end_slot, end_slot);
     }
 
@@ -268,12 +291,12 @@ public:
         if (left_node.height_ >= 63) {
             return error::depth_exceeded;
         }
-        if (auto checked_slots = reserve_slots(1); !checked_slots) {
+        if (auto const checked_slots = reserve_slots(1); !checked_slots) {
             return checked_slots.error();
         }
-        publication_guard publish_scope(publishing_);
-        auto parent_value = node_parent(*left_node.value_, *right_node.value_);
-        if (!parent_value) {
+        publication_guard const publish_scope(publishing_);
+        auto parent_value = node_parent(left_node.commitment(), right_node.commitment());
+        if (!parent_value.has_value()) {
             return parent_value.error();
         }
         return publish(std::move(*parent_value), left_node.height_ + 1, left_id.index_,
@@ -312,10 +335,10 @@ public:
         if (work_space.size() <= tree_height) {
             return error::insufficient_capacity;
         }
-        if (auto checked_slots = reserve_slots(tree_height + 1); !checked_slots) {
+        if (auto const checked_slots = reserve_slots(tree_height + 1); !checked_slots) {
             return checked_slots.error();
         }
-        publication_guard publish_scope(publishing_);
+        publication_guard const publish_scope(publishing_);
         std::array<std::size_t, 63> sibling_slots{};
         auto path_slot = root_id.index_;
         for (auto row_index = tree_height; row_index != 0;) {
@@ -327,21 +350,22 @@ public:
         }
         work_space.front().emplace(std::move(new_value));
         for (unsigned row_index = 0; row_index < tree_height; ++row_index) {
-            auto const& path_value = *work_space[row_index];
-            auto const& other_value = *slots_[sibling_slots[row_index]].value_;
+            auto const& path_value = staged(work_space[row_index]);
+            auto const& other_value = slots_[sibling_slots[row_index]].commitment();
             bool const take_right = ((leaf_index >> row_index) & 1u) != 0;
             auto parent_value = node_parent(take_right ? other_value : path_value,
                                             take_right ? path_value : other_value);
-            if (!parent_value) {
+            if (!parent_value.has_value()) {
                 return parent_value.error();
             }
             work_space[row_index + 1].emplace(std::move(*parent_value));
         }
-        auto fresh_id = publish(std::move(*work_space[0]), 0, end_slot, end_slot);
+        // Each row was staged above. No fallible work remains after the first publish.
+        auto fresh_id = publish(std::move(staged(work_space.front())), 0, end_slot, end_slot);
         for (unsigned row_index = 0; row_index < tree_height; ++row_index) {
             auto const other_slot = sibling_slots[row_index];
             bool const take_right = ((leaf_index >> row_index) & 1u) != 0;
-            fresh_id = publish(std::move(*work_space[row_index + 1]), row_index + 1,
+            fresh_id = publish(std::move(staged(work_space[row_index + 1])), row_index + 1,
                                take_right ? other_slot : fresh_id.index_,
                                take_right ? fresh_id.index_ : other_slot);
         }
@@ -396,9 +420,10 @@ public:
             auto const& first_node = slots_[next_pair.first_slot];
             auto const& second_node = slots_[next_pair.second_slot];
             if (first_node.height_ == 0) {
-                if (*first_node.value_ != *second_node.value_) {
-                    auto emit_result = emit_change(std::uint64_t{next_pair.offset},
-                                                   *first_node.value_, *second_node.value_);
+                if (first_node.commitment() != second_node.commitment()) {
+                    auto const emit_result =
+                        emit_change(std::uint64_t{next_pair.offset}, first_node.commitment(),
+                                    second_node.commitment());
                     if (!emit_result) {
                         return emit_result.error();
                     }
@@ -434,14 +459,14 @@ public:
         if (publishing_) {
             return error::invalid_state;
         }
-        publication_guard publish_scope(publishing_);
-        for (auto root_id : live_roots) {
+        publication_guard const publish_scope(publishing_);
+        for (auto const root_id : live_roots) {
             if (!valid(root_id)) {
                 return error::stale;
             }
         }
         auto next_slot = end_slot;
-        auto mark_slot = [&](std::size_t slot_index) {
+        auto const mark_slot = [&](std::size_t slot_index) {
             auto& node_slot = slots_[slot_index];
             if (node_slot.marked_) {
                 return;
@@ -450,7 +475,7 @@ public:
             node_slot.next_ = next_slot;
             next_slot = slot_index;
         };
-        for (auto root_id : live_roots) {
+        for (auto const root_id : live_roots) {
             mark_slot(root_id.index_);
         }
         while (next_slot != end_slot) {
@@ -464,7 +489,7 @@ public:
         auto const prior_count = live_count_;
         for (std::size_t slot_index = 0; slot_index < slots_.size(); ++slot_index) {
             auto& node_slot = slots_[slot_index];
-            if (!node_slot.value_) {
+            if (!node_slot.value_.has_value()) {
                 continue;
             }
             if (std::exchange(node_slot.marked_, false)) {

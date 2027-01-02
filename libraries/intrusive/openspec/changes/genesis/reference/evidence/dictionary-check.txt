@@ -1,0 +1,17 @@
+dictionary-legacy-gcc.csv 33 verified operation rows
+dictionary-legacy-clang.csv 33 verified operation rows
+dictionary-radix-gcc.csv 52 verified operation rows
+dictionary-radix-clang.csv 52 verified operation rows
+dictionary-sizes-gcc.csv 356 verified operation rows
+dictionary-sizes-clang.csv 356 verified operation rows
+dictionary-extra-gcc.csv 416 verified operation rows
+dictionary-extra-clang.csv 416 verified operation rows
+dictionary-large-gcc.csv 40 verified operation rows
+dictionary-large-clang.csv 40 verified operation rows
+dictionary-thresholds-gcc.csv 248 verified operation rows
+dictionary-thresholds-clang.csv 248 verified operation rows
+dictionary-trie-gcc.csv 368 verified operation rows
+dictionary-trie-clang.csv 368 verified operation rows
+dictionary-split-gcc.csv 40 verified split and reuse rows
+dictionary-split-clang.csv 40 verified split and reuse rows
+dictionary-node-emscripten.csv 56 verified operation rows

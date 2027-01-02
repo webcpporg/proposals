@@ -1,0 +1,16 @@
+header,line,owner,member
+intrusive/bucket_tree.hpp,683,detail::bucket_dictionary::const_iterator,operator->
+intrusive/compressed_sparse.hpp,1133,detail::compact_impl,crbegin
+intrusive/compressed_sparse.hpp,1136,detail::compact_impl,crend
+intrusive/dense.hpp,585,dense_view,cbegin
+intrusive/dense.hpp,594,dense_view,cend
+intrusive/mmr.hpp,357,mmr,cbegin
+intrusive/mmr.hpp,366,mmr,cend
+intrusive/mmr.hpp,448,mmr,capacity
+intrusive/snapshot.hpp,203,snapshot_pool,capacity
+intrusive/sparse.hpp,762,detail::sparse_impl,cbegin
+intrusive/sparse.hpp,771,detail::sparse_impl,cend
+intrusive/succinct.hpp,707,detail::succinct_cursor,operator->
+intrusive/succinct.hpp,937,basic_succinct_trie_view,leaf_count
+intrusive/succinct.hpp,1186,static_trie,view
+intrusive/trees/iterator.hpp,95,detail::tree_iterator,operator--

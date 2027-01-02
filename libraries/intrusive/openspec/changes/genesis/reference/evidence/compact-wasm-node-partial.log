@@ -1,0 +1,8 @@
+forward measurement wall budget 300 seconds
+timeout command status 124
+stderr bytes 0
+report partial
+checked rows 46 of 153
+completed layouts 4 of 13 aos_native terminal16 patricia16 aos32
+last observed row aos32 construct_per_key
+exact parent calls, populations, arena bytes and checksums matched for every observed row

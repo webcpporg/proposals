@@ -1,0 +1,370 @@
+source,line,column,check,diagnostic,translation_units
+source/bench/compact.cpp,38,13,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp
+source/bench/compact.cpp,70,5,readability-qualified-auto,'auto ptr' can be declared as 'const auto *ptr',source/bench/compact.cpp
+source/bench/compact.cpp,89,5,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/bench/compact.cpp
+source/bench/compact.cpp,90,11,modernize-avoid-c-style-cast,C-style casts are discouraged; use static_cast/const_cast/reinterpret_cast,source/bench/compact.cpp
+source/bench/compact.cpp,95,15,modernize-avoid-c-style-cast,C-style casts are discouraged; use static_cast/const_cast/reinterpret_cast,source/bench/compact.cpp
+source/bench/compact.cpp,97,28,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp
+source/bench/compact.cpp,107,15,modernize-avoid-c-style-cast,C-style casts are discouraged; use static_cast/const_cast/reinterpret_cast,source/bench/compact.cpp
+source/bench/compact.cpp,115,19,modernize-avoid-c-style-cast,C-style casts are discouraged; use static_cast/const_cast/reinterpret_cast,source/bench/compact.cpp
+source/bench/compact.cpp,116,14,readability-implicit-bool-conversion,implicit conversion 'std::size_t' (aka 'unsigned long') -> 'bool',source/bench/compact.cpp
+source/bench/compact.cpp,141,6,readability-function-cognitive-complexity,function 'exercise' has cognitive complexity of 47 (threshold 25),source/bench/compact.cpp
+source/bench/compact.cpp,145,5,misc-const-correctness,variable 'build' of type '(lambda at source/bench/compact.cpp:145:18)' can be declared 'const',source/bench/compact.cpp
+source/bench/compact.cpp,146,59,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp
+source/bench/compact.cpp,151,31,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp
+source/bench/compact.cpp,158,30,readability-math-missing-parentheses,'*' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/bench/compact.cpp
+source/bench/compact.cpp,158,51,readability-math-missing-parentheses,'*' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/bench/compact.cpp
+source/bench/compact.cpp,169,13,misc-const-correctness,"variable 'start' of type 'time_point' (aka 'chrono::time_point<steady_clock, duration<long, ratio<1, 1000000000>>>') can be declared 'const'",source/bench/compact.cpp
+source/bench/compact.cpp,171,13,misc-const-correctness,variable 'duration' of type 'double' can be declared 'const',source/bench/compact.cpp
+source/bench/compact.cpp,188,55,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp
+source/bench/compact.cpp,190,5,misc-const-correctness,variable 'group' of type '(lambda at source/bench/compact.cpp:190:18)' can be declared 'const',source/bench/compact.cpp
+source/bench/compact.cpp,197,35,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp
+source/bench/compact.cpp,199,35,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp
+source/bench/compact.cpp,204,13,misc-const-correctness,variable 'order' of type 'wi::lsb_path<256>' can be declared 'const',source/bench/compact.cpp
+source/bench/compact.cpp,205,13,misc-const-correctness,variable 'parent' of type 'branch' can be declared 'const',source/bench/compact.cpp
+source/bench/compact.cpp,205,26,modernize-use-designated-initializers,use designated initializer list to initialize 'branch',source/bench/compact.cpp
+source/bench/compact.cpp,206,13,misc-const-correctness,variable 'zeros' of type 'zero_table' can be declared 'const',source/bench/compact.cpp
+source/bench/compact.cpp,210,76,readability-simplify-boolean-expr,redundant boolean literal supplied to boolean operator,source/bench/compact.cpp
+source/bench/compact.cpp,246,48,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp
+source/bench/compact.cpp,249,61,modernize-use-designated-initializers,use designated initializer list to initialize 'counted_branch',source/bench/compact.cpp
+source/bench/compact.cpp,249,62,modernize-use-designated-initializers,use designated initializer list to initialize 'branch',source/bench/compact.cpp
+source/bench/compact.cpp,277,75,readability-trailing-comma,initializer list should have a trailing comma,source/bench/compact.cpp
+source/bench/compact.cpp,289,5,cert-err33-c,the value returned by this function should not be disregarded; neglecting it may lead to errors,source/bench/compact.cpp
+source/bench/compact.cpp,299,5,misc-const-correctness,variable 'run' of type '(lambda at source/bench/compact.cpp:299:16)' can be declared 'const',source/bench/compact.cpp
+source/bench/compact.cpp,301,67,modernize-use-designated-initializers,use designated initializer list to initialize 'counted_branch',source/bench/compact.cpp
+source/bench/compact.cpp,301,68,modernize-use-designated-initializers,use designated initializer list to initialize 'branch',source/bench/compact.cpp
+source/bench/compact.cpp,328,33,readability-avoid-nested-conditional-operator,"conditional operator is used as sub-expression of parent conditional operator, refrain from using nested conditional operators",source/bench/compact.cpp
+source/bench/compact.cpp,332,5,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/bench/compact.cpp
+source/bench/compact.cpp,333,5,misc-const-correctness,variable 'run' of type '(lambda at source/bench/compact.cpp:333:16)' can be declared 'const',source/bench/compact.cpp
+source/bench/compact.cpp,335,67,modernize-use-designated-initializers,use designated initializer list to initialize 'counted_branch',source/bench/compact.cpp
+source/bench/compact.cpp,335,68,modernize-use-designated-initializers,use designated initializer list to initialize 'branch',source/bench/compact.cpp
+source/bench/compact.cpp,337,9,misc-const-correctness,variable 'spec' of type 'report' can be declared 'const',source/bench/compact.cpp
+source/bench/compact.cpp,338,52,readability-math-missing-parentheses,'*' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/bench/compact.cpp
+source/bench/compact.cpp,338,69,readability-math-missing-parentheses,'*' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/bench/compact.cpp
+source/bench/compact.cpp,339,29,readability-trailing-comma,initializer list should have a trailing comma,source/bench/compact.cpp
+source/bench/compact.cpp,344,28,readability-redundant-typename,redundant 'typename',source/bench/compact.cpp
+source/bench/compact.cpp,345,9,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/bench/compact.cpp
+source/bench/compact.cpp,347,9,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/bench/compact.cpp
+source/bench/compact.cpp,348,9,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/bench/compact.cpp
+source/bench/compact.cpp,350,28,readability-math-missing-parentheses,'*' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/bench/compact.cpp
+source/bench/compact.cpp,352,22,readability-redundant-typename,redundant 'typename',source/bench/compact.cpp
+source/bench/compact.cpp,353,9,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/bench/compact.cpp
+source/bench/compact.cpp,354,9,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/bench/compact.cpp
+source/bench/compact.cpp,367,5,bugprone-exception-escape,an exception may be thrown in function 'main' which should not throw exceptions,source/bench/compact.cpp
+source/bench/compact.cpp,367,20,misc-const-correctness,pointee of variable 'argv' of type 'char **' can be declared 'const',source/bench/compact.cpp
+source/bench/compact.cpp,368,5,misc-const-correctness,variable 'timed' of type 'bool' can be declared 'const',source/bench/compact.cpp
+source/bench/compact.cpp,371,5,misc-const-correctness,variable 'data' of type 'fixture' can be declared 'const',source/bench/compact.cpp
+source/bench/compact.cpp,372,15,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp
+source/bench/compact.cpp,389,19,modernize-use-designated-initializers,use designated initializer list to initialize 'experiment',source/bench/compact.cpp
+source/bench/compact.cpp,390,19,modernize-use-designated-initializers,use designated initializer list to initialize 'experiment',source/bench/compact.cpp
+source/bench/compact.cpp,391,19,modernize-use-designated-initializers,use designated initializer list to initialize 'experiment',source/bench/compact.cpp
+source/bench/compact.cpp,392,19,modernize-use-designated-initializers,use designated initializer list to initialize 'experiment',source/bench/compact.cpp
+source/bench/compact.cpp,393,19,modernize-use-designated-initializers,use designated initializer list to initialize 'experiment',source/bench/compact.cpp
+source/bench/compact.cpp,394,19,modernize-use-designated-initializers,use designated initializer list to initialize 'experiment',source/bench/compact.cpp
+source/bench/compact.cpp,395,19,modernize-use-designated-initializers,use designated initializer list to initialize 'experiment',source/bench/compact.cpp
+source/bench/compact.cpp,396,19,modernize-use-designated-initializers,use designated initializer list to initialize 'experiment',source/bench/compact.cpp
+source/bench/compact.cpp,397,19,modernize-use-designated-initializers,use designated initializer list to initialize 'experiment',source/bench/compact.cpp
+source/bench/compact.cpp,398,19,modernize-use-designated-initializers,use designated initializer list to initialize 'experiment',source/bench/compact.cpp
+source/bench/compact.cpp,399,19,modernize-use-designated-initializers,use designated initializer list to initialize 'experiment',source/bench/compact.cpp
+source/bench/compact.cpp,400,19,modernize-use-designated-initializers,use designated initializer list to initialize 'experiment',source/bench/compact.cpp
+source/bench/compact.cpp,401,19,modernize-use-designated-initializers,use designated initializer list to initialize 'experiment',source/bench/compact.cpp
+source/bench/compact.cpp,401,51,readability-trailing-comma,initializer list should have a trailing comma,source/bench/compact.cpp
+source/bench/compact.cpp,402,62,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp
+source/bench/compact.cpp,404,37,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp
+source/bench/dictionary.cpp,27,2,readability-use-concise-preprocessor-directives,preprocessor condition can be written more concisely using '#ifdef',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,32,2,readability-use-concise-preprocessor-directives,preprocessor condition can be written more concisely using '#ifdef',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,39,2,readability-use-concise-preprocessor-directives,preprocessor condition can be written more concisely using '#ifdef',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,49,9,cert-err33-c,the value returned by this function should not be disregarded; neglecting it may lead to errors,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,61,9,modernize-use-ranges,use a ranges version of this algorithm,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,90,2,readability-use-concise-preprocessor-directives,preprocessor condition can be written more concisely using '#ifdef',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,106,9,misc-const-correctness,variable 'n' of type 'size_type' (aka 'unsigned long') can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,107,9,misc-const-correctness,variable 'rounds' of type 'size_type' (aka 'unsigned long') can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,107,27,readability-math-missing-parentheses,'/' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,109,9,misc-const-correctness,"variable 'from' of type 'time_point' (aka 'chrono::time_point<steady_clock, duration<long, ratio<1, 1000000000>>>') can be declared 'const'",source/bench/dictionary.cpp
+source/bench/dictionary.cpp,110,61,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,111,48,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,113,9,misc-const-correctness,variable 'ns' of type 'long long' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,114,9,misc-const-correctness,variable 'expected' of type 'unsigned long' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,121,9,misc-const-correctness,variable 'ns' of type 'long long' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,123,2,readability-use-concise-preprocessor-directives,preprocessor condition can be written more concisely using '#ifdef',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,137,9,misc-const-correctness,variable 'n' of type 'size_type' (aka 'unsigned long') can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,138,9,misc-const-correctness,variable 'rounds' of type 'size_type' (aka 'unsigned long') can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,138,27,readability-math-missing-parentheses,'/' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,142,18,misc-const-correctness,variable 'value' of type 'unsigned long' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,142,36,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,149,9,misc-const-correctness,variable 'count' of type 'unsigned long' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,150,9,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,152,13,misc-const-correctness,variable 'query' of type 'std::string_view' (aka 'basic_string_view<char>') can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,154,17,misc-const-correctness,variable 'key' of type 'std::string_view' (aka 'basic_string_view<char>') can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,155,44,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,157,57,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,164,13,misc-const-correctness,variable 'query' of type 'std::basic_string_view<char>' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,165,18,misc-const-correctness,variable 'value' of type 'unsigned long' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,165,59,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,174,13,misc-const-correctness,variable 'query' of type 'std::basic_string_view<char>' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,175,18,misc-const-correctness,variable 'value' of type 'unsigned long' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,175,56,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,185,9,misc-const-correctness,variable 'count' of type 'unsigned long' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,186,9,misc-const-correctness,"variable 'from' of type 'time_point' (aka 'chrono::time_point<steady_clock, duration<long, ratio<1, 1000000000>>>') can be declared 'const'",source/bench/dictionary.cpp
+source/bench/dictionary.cpp,187,48,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,194,12,readability-implicit-bool-conversion,implicit conversion 'const std::size_t *' (aka 'const unsigned long *') -> 'bool',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,202,10,misc-const-correctness,variable 'i' of type 'unsigned long' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,202,29,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,205,9,misc-const-correctness,"variable 'it' of type 'iterator' (aka '_Rb_tree_iterator<std::pair<const std::basic_string_view<char, std::char_traits<char>>, unsigned long>>') can be declared 'const'",source/bench/dictionary.cpp
+source/bench/dictionary.cpp,218,10,misc-const-correctness,variable 'i' of type 'unsigned long' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,218,29,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,220,5,modernize-use-ranges,use a ranges version of this algorithm,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,222,9,misc-const-correctness,variable 'query' of type 'std::string_view' (aka 'basic_string_view<char>') can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,223,9,misc-const-correctness,"variable 'it' of type '__gnu_cxx::__normal_iterator<std::pair<std::basic_string_view<char>, unsigned long> *, std::vector<std::pair<std::basic_string_view<char>, unsigned long>>>' can be declared 'const'",source/bench/dictionary.cpp
+source/bench/dictionary.cpp,233,5,misc-const-correctness,variable 'encode' of type '(lambda at source/bench/dictionary.cpp:233:19)' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,243,5,misc-const-correctness,variable 'run' of type '(lambda at source/bench/dictionary.cpp:243:16)' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,244,14,misc-const-correctness,variable 'i' of type 'unsigned long' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,244,33,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,261,5,misc-const-correctness,variable 'slots' of type 'size_type' (aka 'unsigned long') can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,261,18,readability-math-missing-parentheses,'*' has higher precedence than '-'; add parentheses to explicitly specify the order of operations,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,285,2,readability-use-concise-preprocessor-directives,preprocessor condition can be written more concisely using '#ifdef',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,360,5,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,363,10,misc-const-correctness,variable 'i' of type 'unsigned long' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,363,29,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,377,42,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,379,44,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,381,40,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,384,46,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,392,5,readability-qualified-auto,'auto end' can be declared as 'const auto *end',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,393,5,misc-const-correctness,variable 'status' of type 'from_chars_result' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,393,41,bugprone-suspicious-stringview-data-usage,"result of a `data()` call may not be null terminated, provide size information to the callee to prevent potential issues",source/bench/dictionary.cpp
+source/bench/dictionary.cpp,398,2,readability-use-concise-preprocessor-directives,preprocessor condition can be written more concisely using '#ifdef',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,427,5,misc-const-correctness,variable 'name' of type 'std::string_view' (aka 'basic_string_view<char>') can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,428,2,readability-use-concise-preprocessor-directives,preprocessor condition can be written more concisely using '#ifdef',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,432,5,misc-const-correctness,variable 'first_digit' of type 'size_type' (aka 'unsigned long') can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,434,9,readability-trivial-switch,switch could be better written as an if-else statement,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,435,23,readability-avoid-return-with-void-value,return statement within a void function should not have a specified return value,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,436,2,readability-use-concise-preprocessor-directives,preprocessor condition can be written more concisely using '#ifdef',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,450,23,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,451,9,readability-avoid-return-with-void-value,return statement within a void function should not have a specified return value,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,452,29,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,453,9,readability-avoid-return-with-void-value,return statement within a void function should not have a specified return value,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,454,28,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,455,9,readability-avoid-return-with-void-value,return statement within a void function should not have a specified return value,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,456,26,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,457,9,readability-avoid-return-with-void-value,return statement within a void function should not have a specified return value,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,459,35,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,460,13,readability-avoid-return-with-void-value,return statement within a void function should not have a specified return value,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,462,9,readability-avoid-return-with-void-value,return statement within a void function should not have a specified return value,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,464,2,readability-use-concise-preprocessor-directives,preprocessor condition can be written more concisely using '#ifdef',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,482,9,misc-const-correctness,variable 'size' of type 'unsigned char' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,492,5,bugprone-exception-escape,an exception may be thrown in function 'main' which should not throw exceptions,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,492,20,misc-const-correctness,pointee of variable 'argv' of type 'char **' can be declared 'const',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,495,69,readability-trailing-comma,initializer list should have a trailing comma,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,496,14,readability-qualified-auto,'auto name' can be declared as 'const auto *name',source/bench/dictionary.cpp
+source/bench/dictionary.cpp,497,86,readability-trailing-comma,initializer list should have a trailing comma,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,505,19,readability-braces-around-statements,statement should be inside braces,source/bench/dictionary.cpp
+source/bench/dictionary.cpp,507,10,misc-const-correctness,variable 'timed' of type 'bool' can be declared 'const',source/bench/dictionary.cpp
+source/bench/succinct.cpp,35,22,cppcoreguidelines-avoid-non-const-global-variables,"variable 'sink' is non-const and globally accessible, consider making it const",source/bench/succinct.cpp
+source/bench/succinct.cpp,42,9,misc-const-correctness,"variable 'start' of type 'time_point' (aka 'chrono::time_point<steady_clock, duration<long, ratio<1, 1000000000>>>') can be declared 'const'",source/bench/succinct.cpp
+source/bench/succinct.cpp,43,9,misc-const-correctness,variable 'answer' of type 'std::size_t' (aka 'unsigned long') can be declared 'const',source/bench/succinct.cpp
+source/bench/succinct.cpp,45,9,misc-const-correctness,"variable 'stop' of type 'time_point' (aka 'chrono::time_point<steady_clock, duration<long, ratio<1, 1000000000>>>') can be declared 'const'",source/bench/succinct.cpp
+source/bench/succinct.cpp,48,82,bugprone-narrowing-conversions,narrowing conversion from 'std::size_t' (aka 'unsigned long') to 'rep' (aka 'double'),source/bench/succinct.cpp
+source/bench/succinct.cpp,60,6,readability-function-cognitive-complexity,function 'bit_queries' has cognitive complexity of 33 (threshold 25),source/bench/succinct.cpp
+source/bench/succinct.cpp,65,17,readability-math-missing-parentheses,'*' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/bench/succinct.cpp
+source/bench/succinct.cpp,77,5,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/bench/succinct.cpp
+source/bench/succinct.cpp,80,13,readability-implicit-bool-conversion,implicit conversion 'value_type' (aka 'unsigned long') -> 'bool',source/bench/succinct.cpp
+source/bench/succinct.cpp,96,5,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/bench/succinct.cpp
+source/bench/succinct.cpp,96,32,readability-trailing-comma,initializer list should not have a trailing comma,source/bench/succinct.cpp
+source/bench/succinct.cpp,96,42,readability-trailing-comma,initializer list should not have a trailing comma,source/bench/succinct.cpp
+source/bench/succinct.cpp,100,17,readability-implicit-bool-conversion,implicit conversion 'std::size_t' (aka 'unsigned long') -> 'bool',source/bench/succinct.cpp
+source/bench/succinct.cpp,110,22,misc-const-correctness,variable 'end' of type 'value_type' (aka 'unsigned long') can be declared 'const',source/bench/succinct.cpp
+source/bench/succinct.cpp,117,22,misc-const-correctness,variable 'ordinal' of type 'value_type' (aka 'unsigned long') can be declared 'const',source/bench/succinct.cpp
+source/bench/succinct.cpp,125,9,misc-const-correctness,variable 'bytes' of type 'unsigned long' can be declared 'const',source/bench/succinct.cpp
+source/bench/succinct.cpp,125,38,readability-implicit-bool-conversion,implicit conversion 'std::size_t' (aka 'unsigned long') -> 'bool',source/bench/succinct.cpp
+source/bench/succinct.cpp,127,9,readability-qualified-auto,'auto name' can be declared as 'const auto *name',source/bench/succinct.cpp
+source/bench/succinct.cpp,130,13,readability-implicit-bool-conversion,implicit conversion 'std::size_t' (aka 'unsigned long') -> 'bool',source/bench/succinct.cpp
+source/bench/succinct.cpp,143,16,modernize-use-designated-initializers,use designated initializer list to initialize 'wi::succinct_storage' (aka 'basic_succinct_tables<false>'),source/bench/succinct.cpp
+source/bench/succinct.cpp,160,17,readability-math-missing-parentheses,'*' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/bench/succinct.cpp
+source/bench/succinct.cpp,162,17,readability-math-missing-parentheses,'*' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/bench/succinct.cpp
+source/bench/succinct.cpp,167,6,readability-function-cognitive-complexity,function 'dictionaries' has cognitive complexity of 34 (threshold 25),source/bench/succinct.cpp
+source/bench/succinct.cpp,172,34,readability-math-missing-parentheses,'%' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/bench/succinct.cpp
+source/bench/succinct.cpp,190,5,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/bench/succinct.cpp
+source/bench/succinct.cpp,190,33,readability-trailing-comma,initializer list should not have a trailing comma,source/bench/succinct.cpp
+source/bench/succinct.cpp,190,41,readability-trailing-comma,initializer list should not have a trailing comma,source/bench/succinct.cpp
+source/bench/succinct.cpp,190,49,readability-trailing-comma,initializer list should not have a trailing comma,source/bench/succinct.cpp
+source/bench/succinct.cpp,190,60,readability-trailing-comma,initializer list should not have a trailing comma,source/bench/succinct.cpp
+source/bench/succinct.cpp,193,13,misc-const-correctness,variable 'k' of type 'std::size_t' (aka 'unsigned long') can be declared 'const',source/bench/succinct.cpp
+source/bench/succinct.cpp,204,22,misc-const-correctness,variable 'key' of type 'std::basic_string_view<char>' can be declared 'const',source/bench/succinct.cpp
+source/bench/succinct.cpp,211,22,misc-const-correctness,variable 'key' of type 'std::basic_string_view<char>' can be declared 'const',source/bench/succinct.cpp
+source/bench/succinct.cpp,218,22,misc-const-correctness,variable 'id' of type 'unsigned long' can be declared 'const',source/bench/succinct.cpp
+source/bench/succinct.cpp,226,22,misc-const-correctness,variable 'id' of type 'unsigned long' can be declared 'const',source/bench/succinct.cpp
+source/bench/succinct.cpp,236,9,readability-qualified-auto,'auto name' can be declared as 'const auto *name',source/bench/succinct.cpp
+source/bench/succinct.cpp,237,28,readability-avoid-nested-conditional-operator,"conditional operator is used as sub-expression of parent conditional operator, refrain from using nested conditional operators",source/bench/succinct.cpp
+source/bench/succinct.cpp,237,28,readability-implicit-bool-conversion,implicit conversion 'std::size_t' (aka 'unsigned long') -> 'bool',source/bench/succinct.cpp
+source/bench/succinct.cpp,237,63,readability-implicit-bool-conversion,implicit conversion 'std::size_t' (aka 'unsigned long') -> 'bool',source/bench/succinct.cpp
+source/bench/succinct.cpp,238,9,misc-const-correctness,variable 'store' of type 'value_type &' (aka '(anonymous namespace)::dictionary &') can be declared 'const',source/bench/succinct.cpp
+source/bench/succinct.cpp,239,9,misc-const-correctness,variable 'nodes' of type 'size_type' (aka 'unsigned long') can be declared 'const',source/bench/succinct.cpp
+source/bench/succinct.cpp,250,5,bugprone-exception-escape,an exception may be thrown in function 'main' which should not throw exceptions,source/bench/succinct.cpp
+source/bench/succinct.cpp,250,26,readability-named-parameter,all parameters should be named in a function,source/bench/succinct.cpp
+source/bench/succinct.cpp,255,14,misc-const-correctness,variable 'tails' of type 'bool' can be declared 'const',source/bench/succinct.cpp
+source/bench/succinct.cpp,258,63,readability-implicit-bool-conversion,implicit conversion 'const unsigned long *' -> 'bool',source/bench/succinct.cpp
+source/example/intrusive/examples/buckets/burst.cpp,24,19,modernize-use-designated-initializers,use designated initializer list to initialize 'webcpp::intrusive::bucket_arena<int>',source/example/intrusive/examples/buckets/burst.cpp
+source/example/intrusive/examples/buckets/burst.cpp,27,47,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/buckets/burst.cpp
+source/example/intrusive/examples/buckets/burst.cpp,29,62,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/buckets/burst.cpp
+source/example/intrusive/examples/buckets/burst.cpp,31,10,misc-const-correctness,variable 'id' of type 'int' can be declared 'const',source/example/intrusive/examples/buckets/burst.cpp
+source/example/intrusive/examples/buckets/burst.cpp,31,58,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/buckets/burst.cpp
+source/example/intrusive/examples/buckets/capacity.cpp,20,5,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/example/intrusive/examples/buckets/capacity.cpp
+source/example/intrusive/examples/buckets/capacity.cpp,20,49,readability-trailing-comma,initializer list should not have a trailing comma,source/example/intrusive/examples/buckets/capacity.cpp
+source/example/intrusive/examples/buckets/capacity.cpp,21,5,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/example/intrusive/examples/buckets/capacity.cpp
+source/example/intrusive/examples/buckets/capacity.cpp,22,16,modernize-use-designated-initializers,use designated initializer list to initialize 'webcpp::intrusive::bucket_arena<int>',source/example/intrusive/examples/buckets/capacity.cpp
+source/example/intrusive/examples/buckets/capacity.cpp,24,37,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/buckets/capacity.cpp
+source/example/intrusive/examples/buckets/capacity.cpp,26,5,misc-const-correctness,variable 'changed' of type 'boost::system::result<void>' can be declared 'const',source/example/intrusive/examples/buckets/capacity.cpp
+source/example/intrusive/examples/buckets/capacity.cpp,27,72,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/buckets/capacity.cpp
+source/example/intrusive/examples/buckets/capacity.cpp,29,40,readability-implicit-bool-conversion,implicit conversion 'const int *' -> 'bool',source/example/intrusive/examples/buckets/capacity.cpp
+source/example/intrusive/examples/buckets/capacity.cpp,29,60,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/buckets/capacity.cpp
+source/example/intrusive/examples/buckets/external.cpp,16,5,bugprone-exception-escape,an exception may be thrown in function 'main' which should not throw exceptions,source/example/intrusive/examples/buckets/external.cpp
+source/example/intrusive/examples/buckets/external.cpp,20,17,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/buckets/external.cpp
+source/example/intrusive/examples/buckets/external.cpp,24,5,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/example/intrusive/examples/buckets/external.cpp
+source/example/intrusive/examples/buckets/external.cpp,27,21,modernize-use-designated-initializers,"use designated initializer list to initialize 'arena' (aka 'wi::bucket_arena<int, unsigned short, wi::ordered_bucket>')",source/example/intrusive/examples/buckets/external.cpp
+source/example/intrusive/examples/buckets/external.cpp,28,64,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/buckets/external.cpp
+source/example/intrusive/examples/buckets/hat.cpp,24,16,modernize-use-designated-initializers,"use designated initializer list to initialize 'webcpp::intrusive::bucket_arena<int, unsigned int, webcpp::intrusive::hash_bucket>'",source/example/intrusive/examples/buckets/hat.cpp
+source/example/intrusive/examples/buckets/hat.cpp,28,41,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/buckets/hat.cpp
+source/example/intrusive/examples/buckets/hat.cpp,30,68,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/buckets/hat.cpp
+source/example/intrusive/examples/buckets/hat.cpp,34,10,misc-const-correctness,variable 'item' of type 'int' can be declared 'const',source/example/intrusive/examples/buckets/hat.cpp
+source/example/intrusive/examples/buckets/hat.cpp,34,45,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/buckets/hat.cpp
+source/example/intrusive/examples/compact/checkpoints.cpp,34,19,readability-redundant-typename,redundant 'typename',source/example/intrusive/examples/compact/checkpoints.cpp
+source/example/intrusive/examples/compact/compact.cpp,37,5,misc-const-correctness,variable 'empty_at' of type 'ms::zero_table' can be declared 'const',source/example/intrusive/examples/compact/compact.cpp
+source/example/intrusive/examples/compact/compact.cpp,38,5,misc-const-correctness,variable 'combine' of type 'ms::branch' can be declared 'const',source/example/intrusive/examples/compact/compact.cpp
+source/example/intrusive/examples/compact/compact.cpp,54,5,misc-const-correctness,"variable 'missing' of type 'ms::key' (aka 'std::array<unsigned char, 32>') can be declared 'const'",source/example/intrusive/examples/compact/compact.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,51,14,readability-implicit-bool-conversion,"implicit conversion 'const empty_chain *' (aka 'const std::array<sum, 257> *') -> 'bool'",source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,51,54,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,66,22,bugprone-signed-bitwise,use of a signed integer operand with a binary bitwise operator,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,76,22,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,78,15,modernize-use-designated-initializers,use designated initializer list to initialize 'sum',source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,100,55,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,102,33,readability-redundant-parentheses,redundant parentheses around expression,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,102,96,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,106,18,readability-implicit-bool-conversion,"implicit conversion 'const empty_chain *' (aka 'const std::array<sum, 257> *') -> 'bool'",source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,106,25,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,109,90,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,115,85,readability-trailing-comma,initializer list should have a trailing comma,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,117,26,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,119,19,modernize-use-designated-initializers,use designated initializer list to initialize 'sum',source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,129,21,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,132,5,misc-const-correctness,variable 'version_zero' of type 'branch' can be declared 'const',source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,132,24,modernize-use-designated-initializers,use designated initializer list to initialize 'branch',source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,136,25,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,152,10,misc-const-correctness,variable 'input_byte' of type 'value_type' (aka 'unsigned char') can be declared 'const',source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,153,49,bugprone-signed-bitwise,use of a signed integer operand with a binary bitwise operator,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,154,48,bugprone-signed-bitwise,use of a signed integer operand with a binary bitwise operator,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,161,34,readability-math-missing-parentheses,'*' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,171,5,modernize-use-nodiscard,function 'bytes' should be marked [[nodiscard]],source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,180,21,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,183,69,bugprone-signed-bitwise,use of a signed integer operand with a binary bitwise operator,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,185,5,readability-qualified-auto,'auto output_it' can be declared as 'auto *output_it',source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,191,31,readability-math-missing-parentheses,'*' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,199,33,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,201,36,readability-math-missing-parentheses,'*' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,202,56,readability-math-missing-parentheses,'*' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,202,72,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,209,14,misc-const-correctness,variable 'input_byte' of type 'unsigned char' can be declared 'const',source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,209,60,readability-braces-around-statements,statement should be inside braces,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/mssmt/tree.hpp,210,53,bugprone-signed-bitwise,use of a signed integer operand with a binary bitwise operator,source/bench/compact.cpp source/example/intrusive/examples/compact/compact.cpp source/test/compressed_sparse.cpp
+source/example/intrusive/examples/radix/ipv4.cpp,24,34,readability-trailing-comma,initializer list should not have a trailing comma,source/example/intrusive/examples/radix/ipv4.cpp
+source/example/intrusive/examples/radix/ipv4.cpp,25,32,modernize-use-designated-initializers,use designated initializer list to initialize 'key' (aka 'wi::radix_key<4>'),source/example/intrusive/examples/radix/ipv4.cpp
+source/example/intrusive/examples/radix/ipv4.cpp,26,32,modernize-use-designated-initializers,use designated initializer list to initialize 'key' (aka 'wi::radix_key<4>'),source/example/intrusive/examples/radix/ipv4.cpp
+source/example/intrusive/examples/radix/ipv4.cpp,26,66,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/radix/ipv4.cpp
+source/example/intrusive/examples/radix/ipv4.cpp,28,5,misc-const-correctness,variable 'address_key' of type 'key' (aka 'wi::radix_key<4>') can be declared 'const',source/example/intrusive/examples/radix/ipv4.cpp
+source/example/intrusive/examples/radix/ipv4.cpp,28,20,modernize-use-designated-initializers,use designated initializer list to initialize 'key' (aka 'wi::radix_key<4>'),source/example/intrusive/examples/radix/ipv4.cpp
+source/example/intrusive/examples/radix/ipv4.cpp,30,10,readability-implicit-bool-conversion,implicit conversion 'int const *' -> 'bool',source/example/intrusive/examples/radix/ipv4.cpp
+source/example/intrusive/examples/radix/ipv4.cpp,30,20,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/radix/ipv4.cpp
+source/example/intrusive/examples/radix/ipv6.cpp,24,34,readability-trailing-comma,initializer list should not have a trailing comma,source/example/intrusive/examples/radix/ipv6.cpp
+source/example/intrusive/examples/radix/ipv6.cpp,25,32,modernize-use-designated-initializers,use designated initializer list to initialize 'key' (aka 'wi::radix_key<16>'),source/example/intrusive/examples/radix/ipv6.cpp
+source/example/intrusive/examples/radix/ipv6.cpp,26,32,modernize-use-designated-initializers,use designated initializer list to initialize 'key' (aka 'wi::radix_key<16>'),source/example/intrusive/examples/radix/ipv6.cpp
+source/example/intrusive/examples/radix/ipv6.cpp,26,92,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/radix/ipv6.cpp
+source/example/intrusive/examples/radix/ipv6.cpp,28,5,misc-const-correctness,variable 'address_key' of type 'key' (aka 'wi::radix_key<16>') can be declared 'const',source/example/intrusive/examples/radix/ipv6.cpp
+source/example/intrusive/examples/radix/ipv6.cpp,28,20,modernize-use-designated-initializers,use designated initializer list to initialize 'key' (aka 'wi::radix_key<16>'),source/example/intrusive/examples/radix/ipv6.cpp
+source/example/intrusive/examples/radix/ipv6.cpp,30,10,readability-implicit-bool-conversion,implicit conversion 'int const *' -> 'bool',source/example/intrusive/examples/radix/ipv6.cpp
+source/example/intrusive/examples/radix/ipv6.cpp,30,20,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/radix/ipv6.cpp
+source/example/intrusive/examples/radix/prefix_search.cpp,19,5,bugprone-exception-escape,an exception may be thrown in function 'main' which should not throw exceptions,source/example/intrusive/examples/radix/prefix_search.cpp
+source/example/intrusive/examples/radix/prefix_search.cpp,26,68,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/radix/prefix_search.cpp
+source/example/intrusive/examples/radix/prefix_search.cpp,31,33,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/radix/prefix_search.cpp
+source/example/intrusive/examples/radix/prefix_search.cpp,33,10,misc-const-correctness,variable 'text_value' of type 'word' (aka 'basic_string_view<char>') can be declared 'const',source/example/intrusive/examples/radix/prefix_search.cpp
+source/example/intrusive/examples/radix/prefix_search.cpp,33,69,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/radix/prefix_search.cpp
+source/example/intrusive/examples/radix/prefix_search.cpp,36,10,misc-const-correctness,variable 'text_value' of type 'word' (aka 'basic_string_view<char>') can be declared 'const',source/example/intrusive/examples/radix/prefix_search.cpp
+source/example/intrusive/examples/radix/prefix_search.cpp,36,71,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/radix/prefix_search.cpp
+source/example/intrusive/examples/radix/radix_aos.cpp,23,5,misc-const-correctness,"variable 'node_store' of type 'store' (aka 'wi::radix_aos<int, 4, unsigned short>') can be declared 'const'",source/example/intrusive/examples/radix/radix_aos.cpp
+source/example/intrusive/examples/radix/radix_aos.cpp,26,52,modernize-use-designated-initializers,use designated initializer list to initialize 'const key_type' (aka 'const radix_key<label_bytes>'),source/example/intrusive/examples/radix/radix_aos.cpp
+source/example/intrusive/examples/radix/radix_aos.cpp,27,28,modernize-use-designated-initializers,use designated initializer list to initialize 'const key_type' (aka 'const radix_key<label_bytes>'),source/example/intrusive/examples/radix/radix_aos.cpp
+source/example/intrusive/examples/radix/radix_aos.cpp,27,59,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/radix/radix_aos.cpp
+source/example/intrusive/examples/radix/radix_quick.cpp,19,5,bugprone-exception-escape,an exception may be thrown in function 'main' which should not throw exceptions,source/example/intrusive/examples/radix/radix_quick.cpp
+source/example/intrusive/examples/radix/radix_quick.cpp,26,50,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/radix/radix_quick.cpp
+source/example/intrusive/examples/radix/radix_quick.cpp,29,22,readability-container-data-pointer,'data' should be used for accessing the data pointer instead of taking the address of the 0-th element,source/example/intrusive/examples/radix/radix_quick.cpp
+source/example/intrusive/examples/radix/radix_quick.cpp,29,33,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/radix/radix_quick.cpp
+source/example/intrusive/examples/radix/radix_soa.cpp,25,5,misc-const-correctness,"variable 'node_store' of type 'store' (aka 'wi::radix_soa<int, 4, unsigned short>') can be declared 'const'",source/example/intrusive/examples/radix/radix_soa.cpp
+source/example/intrusive/examples/radix/radix_soa.cpp,25,21,modernize-use-designated-initializers,"use designated initializer list to initialize 'store' (aka 'wi::radix_soa<int, 4, unsigned short>')",source/example/intrusive/examples/radix/radix_soa.cpp
+source/example/intrusive/examples/radix/radix_soa.cpp,28,52,modernize-use-designated-initializers,use designated initializer list to initialize 'const key_type' (aka 'const radix_key<label_bytes>'),source/example/intrusive/examples/radix/radix_soa.cpp
+source/example/intrusive/examples/radix/radix_soa.cpp,29,28,modernize-use-designated-initializers,use designated initializer list to initialize 'const key_type' (aka 'const radix_key<label_bytes>'),source/example/intrusive/examples/radix/radix_soa.cpp
+source/example/intrusive/examples/radix/radix_soa.cpp,29,59,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/radix/radix_soa.cpp
+source/example/intrusive/examples/radix/radix_wasm.cpp,19,5,bugprone-exception-escape,an exception may be thrown in function 'main' which should not throw exceptions,source/example/intrusive/examples/radix/radix_wasm.cpp
+source/example/intrusive/examples/radix/radix_wasm.cpp,24,5,misc-const-correctness,variable 'next_key' of type 'wi::radix_key<1>' can be declared 'const',source/example/intrusive/examples/radix/radix_wasm.cpp
+source/example/intrusive/examples/radix/radix_wasm.cpp,24,30,modernize-use-designated-initializers,use designated initializer list to initialize 'wi::radix_key<1>',source/example/intrusive/examples/radix/radix_wasm.cpp
+source/example/intrusive/examples/radix/radix_wasm.cpp,25,28,modernize-use-designated-initializers,use designated initializer list to initialize 'const key_type' (aka 'const radix_key<label_bytes>'),source/example/intrusive/examples/radix/radix_wasm.cpp
+source/example/intrusive/examples/radix/radix_wasm.cpp,25,49,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/radix/radix_wasm.cpp
+source/example/intrusive/examples/radix/radix_wasm.cpp,28,22,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/radix/radix_wasm.cpp
+source/example/intrusive/examples/radix/radix_wasm.cpp,30,5,misc-const-correctness,variable 'edit_result' of type 'boost::system::result<void>' can be declared 'const',source/example/intrusive/examples/radix/radix_wasm.cpp
+source/example/intrusive/examples/radix/radix_wasm.cpp,31,80,readability-braces-around-statements,statement should be inside braces,source/example/intrusive/examples/radix/radix_wasm.cpp
+source/example/intrusive/examples/succinct/autocomplete.cpp,15,83,readability-trailing-comma,initializer list should have a trailing comma,source/example/intrusive/examples/succinct/autocomplete.cpp
+source/example/intrusive/examples/succinct/autocomplete.cpp,21,39,bugprone-suspicious-stringview-data-usage,"result of a `data()` call may not be null terminated, provide size information to the callee to prevent potential issues",source/example/intrusive/examples/succinct/autocomplete.cpp
+source/example/intrusive/examples/succinct/louds.cpp,16,5,misc-use-internal-linkage,function 'run_example' can be made static or moved into an anonymous namespace to enforce internal linkage,source/example/intrusive/examples/succinct/louds.cpp
+source/example/intrusive/examples/succinct/louds.cpp,31,5,misc-const-correctness,variable 'tables' of type 'wi::succinct_storage' (aka 'basic_succinct_tables<false>') can be declared 'const',source/example/intrusive/examples/succinct/louds.cpp
+source/example/intrusive/examples/succinct/louds.cpp,32,82,readability-trailing-comma,initializer list should have a trailing comma,source/example/intrusive/examples/succinct/louds.cpp
+source/example/intrusive/examples/succinct/louds.cpp,38,10,readability-implicit-bool-conversion,implicit conversion 'int const *' -> 'bool',source/example/intrusive/examples/succinct/louds.cpp
+source/example/intrusive/examples/succinct/static_dictionary.cpp,19,5,misc-use-internal-linkage,function 'run_example' can be made static or moved into an anonymous namespace to enforce internal linkage,source/example/intrusive/examples/succinct/static_dictionary.cpp
+source/example/intrusive/examples/succinct/static_dictionary.cpp,22,10,readability-implicit-bool-conversion,implicit conversion 'unsigned long const *' -> 'bool',source/example/intrusive/examples/succinct/static_dictionary.cpp
+source/include/webcpp/intrusive/algorithm/sparse.hpp,88,59,readability-redundant-parentheses,redundant parentheses around expression,source/bench/compact.cpp
+source/include/webcpp/intrusive/algorithm/sparse.hpp,146,53,readability-redundant-casting,"redundant explicit casting to the same type 'std::size_t' (aka 'unsigned long') as the sub-expression, remove this casting",combined.cpp source/bench/compact.cpp source/example/intrusive/examples/compact/checkpoints.cpp source/example/intrusive/examples/compact/compact.cpp source/example/intrusive/examples/compact/terminal.cpp source/test/bucket_tree.cpp source/test/compressed_sparse.cpp source/test/prefix.cpp source/test/radix_tree.cpp source/test/succinct.cpp
+source/include/webcpp/intrusive/algorithm/sparse.hpp,325,36,readability-redundant-casting,"redundant explicit casting to the same type 'std::size_t' (aka 'unsigned long') as the sub-expression, remove this casting",combined.cpp source/bench/compact.cpp source/example/intrusive/examples/compact/checkpoints.cpp source/example/intrusive/examples/compact/compact.cpp source/example/intrusive/examples/compact/terminal.cpp source/test/bucket_tree.cpp source/test/compressed_sparse.cpp source/test/prefix.cpp source/test/radix_tree.cpp source/test/succinct.cpp
+source/include/webcpp/intrusive/algorithm/sparse.hpp,383,36,readability-redundant-casting,"redundant explicit casting to the same type 'std::size_t' (aka 'unsigned long') as the sub-expression, remove this casting",combined.cpp source/bench/compact.cpp source/example/intrusive/examples/compact/checkpoints.cpp source/example/intrusive/examples/compact/compact.cpp source/example/intrusive/examples/compact/terminal.cpp source/test/bucket_tree.cpp source/test/compressed_sparse.cpp source/test/prefix.cpp source/test/radix_tree.cpp source/test/succinct.cpp
+source/include/webcpp/intrusive/compressed_sparse.hpp,680,11,readability-identifier-naming,invalid case style for constant 'empty_at_',source/example/intrusive/examples/compact/checkpoints.cpp source/test/compressed_sparse.cpp
+source/include/webcpp/intrusive/compressed_sparse.hpp,681,12,readability-identifier-naming,invalid case style for constant 'combine_',source/example/intrusive/examples/compact/checkpoints.cpp source/test/compressed_sparse.cpp
+source/include/webcpp/intrusive/compressed_sparse.hpp,700,30,readability-redundant-casting,"redundant explicit casting to the same type 'std::size_t' (aka 'unsigned long') as the sub-expression, remove this casting",combined.cpp source/bench/compact.cpp source/example/intrusive/examples/compact/checkpoints.cpp source/example/intrusive/examples/compact/compact.cpp source/example/intrusive/examples/compact/terminal.cpp source/test/bucket_tree.cpp source/test/compressed_sparse.cpp source/test/prefix.cpp source/test/radix_tree.cpp source/test/succinct.cpp
+source/include/webcpp/intrusive/compressed_sparse.hpp,902,9,misc-const-correctness,variable 'cache_id' of type 'unsigned long' can be declared 'const',source/bench/compact.cpp source/example/intrusive/examples/compact/checkpoints.cpp source/example/intrusive/examples/compact/compact.cpp source/example/intrusive/examples/compact/terminal.cpp source/test/compressed_sparse.cpp
+source/include/webcpp/intrusive/sparse.hpp,42,8,cppcoreguidelines-pro-type-member-init,"constructor does not initialize these fields: previous, right, occupied",source/bench/compact.cpp
+source/test/bucket_allocation.cpp,69,6,misc-use-internal-linkage,function 'test_allocation' can be made static or moved into an anonymous namespace to enforce internal linkage,source/test/bucket_allocation.cpp
+source/test/bucket_allocation.cpp,75,5,misc-const-correctness,variable 'allocations' of type '__int_type' (aka 'unsigned long') can be declared 'const',source/test/bucket_allocation.cpp
+source/test/bucket_allocation.cpp,76,5,misc-const-correctness,variable 'releases' of type '__int_type' (aka 'unsigned long') can be declared 'const',source/test/bucket_allocation.cpp
+source/test/bucket_allocation.cpp,78,10,cppcoreguidelines-init-variables,variable 'okay' is not initialized,source/test/bucket_allocation.cpp
+source/test/bucket_allocation.cpp,83,68,readability-container-data-pointer,'data' should be used for accessing the data pointer instead of taking the address of the 0-th element,source/test/bucket_allocation.cpp
+source/test/bucket_allocation.cpp,84,14,misc-const-correctness,variable 'item' of type 'int' can be declared 'const',source/test/bucket_allocation.cpp
+source/test/bucket_allocation.cpp,84,49,readability-braces-around-statements,statement should be inside braces,source/test/bucket_allocation.cpp
+source/test/bucket_allocation.cpp,88,5,misc-const-correctness,variable 'allocated' of type '__int_type' (aka 'unsigned long') can be declared 'const',source/test/bucket_allocation.cpp
+source/test/bucket_allocation.cpp,89,5,misc-const-correctness,variable 'released' of type '__int_type' (aka 'unsigned long') can be declared 'const',source/test/bucket_allocation.cpp
+source/test/compressed_sparse.cpp,123,42,readability-math-missing-parentheses,'*' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/test/compressed_sparse.cpp
+source/test/compressed_sparse.cpp,125,51,readability-math-missing-parentheses,'*' has higher precedence than '+'; add parentheses to explicitly specify the order of operations,source/test/compressed_sparse.cpp
+source/test/compressed_sparse.cpp,209,6,readability-function-cognitive-complexity,function 'exhaustive' has cognitive complexity of 27 (threshold 25),source/test/compressed_sparse.cpp
+source/test/compressed_sparse.cpp,334,79,readability-trailing-comma,initializer list should have a trailing comma,source/test/compressed_sparse.cpp
+source/test/compressed_sparse.cpp,520,5,misc-use-internal-linkage,function 'run_tests' can be made static or moved into an anonymous namespace to enforce internal linkage,source/test/compressed_sparse.cpp
+source/test/radix_tree.cpp,238,15,modernize-use-equals-default,use '= default' to define a trivial default constructor,source/test/radix_tree.cpp
+source/test/succinct_allocation.cpp,18,13,cppcoreguidelines-avoid-non-const-global-variables,"variable 'allocations' is non-const and globally accessible, consider making it const",source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,19,13,cppcoreguidelines-avoid-non-const-global-variables,"variable 'releases' is non-const and globally accessible, consider making it const",source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,25,31,readability-implicit-bool-conversion,implicit conversion 'std::size_t' (aka 'unsigned long') -> 'bool',source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,26,10,readability-implicit-bool-conversion,implicit conversion 'void *' -> 'bool',source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,34,9,readability-implicit-bool-conversion,implicit conversion 'void *' -> 'bool',source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,40,46,readability-named-parameter,all parameters should be named in a function,source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,52,48,readability-named-parameter,all parameters should be named in a function,source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,61,87,readability-trailing-comma,initializer list should have a trailing comma,source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,63,5,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,64,5,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,65,5,readability-isolate-declaration,multiple declarations in a single statement reduces readability,source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,69,5,misc-const-correctness,variable 'storage' of type 'wi::succinct_storage' (aka 'basic_succinct_tables<false>') can be declared 'const',source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,69,33,modernize-use-designated-initializers,use designated initializer list to initialize 'wi::succinct_storage' (aka 'basic_succinct_tables<false>'),source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,76,20,readability-implicit-bool-conversion,implicit conversion 'const std::basic_string_view<char> *' -> 'bool',source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,76,42,readability-implicit-bool-conversion,implicit conversion 'const std::basic_string_view<char> *' -> 'bool',source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,76,65,readability-implicit-bool-conversion,implicit conversion 'const std::basic_string_view<char> *' -> 'bool',source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,80,10,misc-const-correctness,variable 'word' of type 'std::basic_string_view<char>' can be declared 'const',source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,81,18,readability-implicit-bool-conversion,implicit conversion 'bool' -> 'std::size_t' (aka 'unsigned long'),source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,83,10,misc-const-correctness,variable 'word' of type 'std::basic_string_view<char>' can be declared 'const',source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,84,18,readability-implicit-bool-conversion,implicit conversion 'bool' -> 'std::size_t' (aka 'unsigned long'),source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,92,5,misc-const-correctness,variable 'map' of type 'wi::bit_vector_view' can be declared 'const',source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,92,45,readability-math-missing-parentheses,'*' has higher precedence than '-'; add parentheses to explicitly specify the order of operations,source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,97,5,misc-const-correctness,variable 'before' of type 'std::size_t' (aka 'unsigned long') can be declared 'const',source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,98,5,misc-const-correctness,variable 'released' of type 'std::size_t' (aka 'unsigned long') can be declared 'const',source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,99,5,misc-const-correctness,variable 'valid' of type 'bool' can be declared 'const',source/test/succinct_allocation.cpp
+source/test/succinct_allocation.cpp,100,5,misc-const-correctness,variable 'unchanged' of type 'bool' can be declared 'const',source/test/succinct_allocation.cpp

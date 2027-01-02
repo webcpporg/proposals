@@ -63,7 +63,8 @@ static_assert(std::same_as<wi::tree_traits<wi::basic_tree<unsigned>>::reduction_
 template <class Tree>
 void write_row(char const* name) {
     using traits = wi::tree_traits<Tree>;
-    static_assert(std::same_as<typename traits::value_type, unsigned>);
+    static_assert(std::same_as<typename traits::value_type, std::ranges::range_value_t<Tree>>);
+    static_assert(std::same_as<typename traits::stored_type, unsigned>);
     static_assert(traits::supports_traversal && std::ranges::bidirectional_range<Tree const>);
     static_assert(requires(Tree& tree) {
         tree.clear();

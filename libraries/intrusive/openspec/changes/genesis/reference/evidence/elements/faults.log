@@ -1,0 +1,4 @@
+linked control passed, detected tree.begin() != tree.walk(inorder).begin() exit 2
+graph control passed, detected cursor[-1] == 2 exit 1
+cursor control passed, detected walk.resume(3, 7, 0) exit 2
+geometry control passed, detected !invalid.distance(0, 0) exit 3

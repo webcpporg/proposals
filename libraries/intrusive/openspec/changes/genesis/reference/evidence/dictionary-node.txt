@@ -1,0 +1,10 @@
+emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.11 (a0014542110d6078c3a1a7941fa1ddb3a2281f16)
+-std=c++23 -O3 -DNDEBUG -Wall -Wextra -Werror -fno-exceptions -sENVIRONMENT=node -sNODERAWFS=1 -sINITIAL_MEMORY=33554432 -sEXIT_RUNTIME=1
+Compile and link seconds 56.191
+Module bytes 230232
+JavaScript bytes 69754
+Node v24.19.0
+No-argument dictionary smoke passed
+Node v24.19.0
+No-argument dictionary smoke passed
+binary 10000 160000 16 66f028189328e80c6b7ec0746d7e36ab48b9783532b279881d62577b7902ab65

@@ -30,6 +30,10 @@ chapter belong to `webcpp::intrusive`. You supply the storage.
 |`basic_mmr` |`mmr_tree.hpp`
 |Insert, replace or erase by a key
 |`basic_sparse_tree` with empty and parent operations |`sparse_tree.hpp`
+|Index variable-bit records |`basic_radix_tree` |`radix_tree.hpp`
+|Compress unary authenticated paths |`basic_compressed_sparse_tree` |`compressed_sparse_tree.hpp`
+|Group suffixes by byte |`basic_burst_trie` or `basic_hat_trie` |`bucket_tree.hpp`
+|Read immutable byte tables |`basic_succinct_trie_view` |`succinct.hpp`
 |===
 
 The following three declarations select the recorder, editor and auditor.
@@ -48,6 +52,39 @@ preserves the type. Repeating a setting uses its last value.
 A family alias also checks that the final selection belongs to that family.
 For example, requesting a heap layout for a reduced stream fails during
 substitution. No runtime branch can turn that request into a different tree.
+
+[#intrusive-tree-elements]
+=== What does a loop visit?
+
+Ask what a single dereference produces before choosing a buffer for a copy.
+`value_type` names the element of the primary sequence. `reference` and
+`const_reference` describe the expressions obtained by dereferencing its
+iterators. A computed position can be a value even though the alias is
+called a reference. `stored_type` names the application payload.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/trees/tree.cpp[tag=tree-elements,indent=0]
+----
+
+[cols="2,3,3",options="header"]
+|===
+|Binding |One element |What `size()` counts
+|Incremental |A read-only subtree result, largest subtree first |Occupied levels
+|Dense |A logical position by value, in in-order numbering |Positions covering at least one real leaf
+|MMR |A read-only result in postorder |All retained leaves and parents
+|Sparse |A read-only commitment in slot order |Occupied records, including internal nodes
+|Compressed sparse |A read-only commitment at a retained node |Physical nodes, excluding omitted path steps
+|Radix, burst, HAT and succinct |A borrowed terminal record |Keys, including keys that are prefixes of others
+|===
+
+The distance from `begin()` to `end()` agrees with `size()`. A separate
+view can select a different sequence. For example, MMR `roots()` visits
+just the peaks. A dense position remains enumerable while its value is
+missing or dirty. Read it with `find(position)` and check the pointer before
+using it. Clearing values preserves the bound shape. A generic buffer
+for dense iteration holds positions. Code that previously used dense
+`value_type` for the payload should use `stored_type` instead.
 
 === Follow thirteen values
 
@@ -257,8 +294,8 @@ are present, `basic_tree<T>` is `basic_incremental_tree<T>`. Choosing
 |===
 
 Use `tree_traits<Tree>` or the `traits_type` member of `make_tree` to
-inspect these types. `value_type` names the commitment, even when iteration
-returns a position. The traits describe the selected implementation. Its
+inspect these types. The traits report both the <<intrusive-tree-elements,element>>
+and its stored payload. The selected implementation's
 members are compiled directly, with no common virtual base. An external
 container can satisfy <<intrusive-tree-concepts,the capability contracts>>
 without registering any of these option types.
@@ -292,7 +329,7 @@ preserve a transaction, particularly for keyed storage.
 |<<webcpp-intrusive-trees-materialization_traits-0d,`materialization_traits`>> |Retention and layout
 |A carry publishes one peak and retires lower peaks. History counts all completed nodes. Dense reads hide stale values. A keyed publication commits the checked frames from leaf to root.
 |<<webcpp-intrusive-trees-growth_traits-04,`growth_traits`>> |Growth and layout
-|`next_level` checks whether a stream can grow. History appends into a provisional suffix. `assign` implements a real or padding edit. A trie acquires a free prefix slot only after validation.
+|Both append-only layouts supply a complete `append`. Levels compute the carry before publishing it. History rolls back a provisional suffix on error. `assign` implements a real or padding edit. A trie acquires a free prefix slot only after validation.
 |<<webcpp-intrusive-trees-traversal_traits-000,`traversal_traits`>> |Retention and layout
 |`first`, `next` and `previous` walk set bits. Dense `contains`, `size` and `levels` exclude padding-only subtrees. `leaves` and `peaks` project history. A sparse `live` test skips holes.
 |<<webcpp-intrusive-trees-reduction_traits-06,`reduction_traits`>> |Layout, with a caller operation
@@ -413,8 +450,92 @@ including after deletions. A step to the next element may skip holes.
 For a failed append the published prefix is unchanged. A range can have
 a successful prefix before an error. A dense edit makes the old root
 unavailable until affected parents are clean. Inspect the return from
-`recompute_dirty` before dereferencing the root. A sparse edit checks and
-computes its new path in scratch space before publishing it.
+`recompute_dirty` before dereferencing the root. The iterative walk
+returns immediately on a clean root. Otherwise it keeps a frame for
+each open dirty parent, including two indices and three pointers to
+stable storage. Its fixed bound is the number of value bits in
+`size_t` minus one. A failed parent leaves completed children usable
+for retry. A sparse edit checks and computes its new path in scratch
+space before publishing it.
+
+[#intrusive-tree-checks]
+=== Check the shape, the slot and the value
+
+Return to the <<intrusive-tree-columns,four-leaf diagram>>. Give the
+leaves values 1, 1, 2 and 3. Combine each pair with bitwise XOR.
+Position 1 holds zero, position 5 holds one and the root holds one.
+Validating this table takes three parent calls. If a reader treats zero
+as an empty slot, it loses the left subtree before it can check the root.
+
+[cols="2,3,4",options="header"]
+|===
+|Question |Where to look |What the answer means
+|Does position 3 have children?
+|<<webcpp-intrusive-perfect_tree,`perfect_tree`>> supplies `children`.
+|One check gives the ordered pair 1 and 5. A leaf or a position outside the shape gives no pair. Use `contains` to distinguish those cases.
+|Can I read position 1?
+|The dense layout locates its slot. The storage adapter exposes the optional and dirty flag.
+|The slot must contain a value and be clean. After a leaf edit a dirty parent can still hold its previous value.
+|Is the stored parent correct?
+|The caller's parent operation combines the two readable children in order.
+|Compare the computed commitment with the stored one. A callback error prevents the comparison. See <<intrusive-errors,results and errors>>.
+|===
+
+The paired query also simplifies a <<intrusive-multiproof,multiproof>>
+walk. Once the walk reaches an internal position it can descend into
+both subtrees. A boundary record can still be missing. When joining
+two ordered sibling tables, use a required record from either table.
+If both supply it, the values must agree. Disagreement gives `conflict`.
+Absence from both gives `missing_node`.
+
+==== Decide when the caller can customize an operation
+
+Argument-dependent lookup (ADL) lets a generic graph traversal find
+`out_edges` and `target` in the graph's namespace. The
+<<webcpp-intrusive-linked_graph,linked graph>> exposes those functions
+as friends. An unqualified call lets another graph supply its own
+incidence operations.
+
+ADL also applies to operators. An optional whose template argument is
+an application type brings that type's namespace into the search for
+`operator!`. In `test/structural_state.cpp` the client defines an
+overload that can treat an occupied zero as absent. The library asks
+the optional directly with `has_value()`. It also checks whether a
+callback result has a value before examining the answer. The client
+still decides how to combine two commitments and compare their values.
+
+==== Choose a check that can catch the mistake
+
+A `constexpr` query can run during translation or with runtime inputs.
+In `test/geometry_test.cpp`, a `static_assert` checks that each child
+leads back to its parent and across to its sibling on small perfect
+trees. The runtime loop compares the pair with `left` and `right` on
+larger shapes. An assertion inside a storage observer documents an
+invariant for its caller. Test a deliberate violation separately from
+ordinary reads, including a successful read of zero.
+
+For a <<intrusive-succinct,plain LOUDS dictionary>> containing `b` and
+`bee`, recording the terminal `b` leaves one key under that prefix.
+The sizing pass can count the remaining two edges, one terminal and
+one leaf in a single step. The writer still emits both labels. For
+each edge the topology needs two bits, plus one bit for the root.
+The length must stay below the reserved value `bit_vector_view::npos`.
+When binding an image, a length that reaches this limit gives
+`overflow` even if the scratch area is also too short.
+
+Use the two test programs to follow a call across the interface.
+
+* `test/individual_traits.cpp` checks the selected types and capabilities,
+  then calls the public <<intrusive-tree-methods,trait operations>>
+  directly. If a parent rejects a history append, the tree must discard
+  the provisional leaf and preserve both counts. Tests exercise private
+  free-list edits through the owning tree.
+* `test/individual_algorithms.cpp` separates the
+  <<intrusive-operations,free algorithms>> by overload, including range
+  and iterator inputs. Its multiproof case starts from fixed records.
+  Multiply the left value by ten and add the right. Leaves 1 through
+  4 give parents 12 and 34, then root 154. Checking against 153 gives
+  a successful `false`. Changing the expected generation gives `stale`.
 
 [#intrusive-tree-generated]
 === Read a lookup in the disassembler
@@ -459,14 +580,14 @@ compare the previous candidate to this one. Both builds used {cpp}23,
 |First retained peak |26 to 26 |23 to 23
 |Append to the reduced tree |219 to 211 |555 to 406
 |Read a retained MMR leaf |51 to 51 |111 to 111
-|Append to the MMR |460 to 360 |733 to 746
+|Append to the MMR |460 to 392 |733 to 682
 |Look up a three-bit sparse key |128 to 128 |220 to 220
 |===
 
 A smaller entry point can hide a larger function. Clang used to emit
 47 bytes for the stream append and a 508-byte helper. In this build the
 406-byte entry contains the operation. For the MMR, Clang keeps a
-separate append function and the total grows by 13 bytes. GCC emits an
+separate append function and the total shrinks by 51 bytes. GCC emits an
 external population count helper for the MMR. Error handling can still
 call a category function indirectly. None of those calls selects a layout.
 

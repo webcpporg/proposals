@@ -1,0 +1,4 @@
+target,compiler,runtime,compile_link_whole_s,wasm_bytes,js_bytes,smoke_wall_s,smoke_exit,smoke_configurations,trusted_root_sum
+node,emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.11 (a0014542110d6078c3a1a7941fa1ddb3a2281f16),v24.22.3,65,368852,57143,0.336,0,13,8
+wasip2,clang version 23.1.0-wasi-sdk (https://github.com/llvm/llvm-project 895aa2c896ada719451be2e3673c83da8ddf1141),wasmtime 50.0.1 (c307ec81d 2026-10-29),81,4218717,0,0.189,0,13,8
+wasip3,clang version 23.1.0-wasi-sdk (https://github.com/llvm/llvm-project 895aa2c896ada719451be2e3673c83da8ddf1141),wasmtime 50.0.1 (c307ec81d 2026-10-29),85,4321407,0,0.161,0,13,8

@@ -118,7 +118,8 @@ def targets():
     wrapper = required_text(base / "intrusive.hpp")
     algorithms = required_text(base / "intrusive/algorithm.hpp")
     tree = required_text(base / "intrusive/tree.hpp")
-    aliases = {"basic_tree", "incremental_tree", "dense_tree", "sparse_tree", "mmr_tree"}
+    aliases = {"basic_tree", "incremental_tree", "dense_tree", "sparse_tree", "mmr_tree",
+               "radix_tree", "compressed_sparse_tree", "bucket_tree", "succinct"}
     umbrella(base, headers)
     install_check.check_targets(required_text(SRC / "build.jam"))
     example_headers = {

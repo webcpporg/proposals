@@ -33,6 +33,12 @@ struct path_step {
     constexpr bool operator==(path_step const&) const = default;
 };
 
+/** Ordered children of one internal position in a perfect binary tree. */
+struct child_pair {
+    std::size_t left;   ///< Root of the left subtree.
+    std::size_t right;  ///< Root of the right subtree.
+};
+
 /**
     Locate positions in a perfect binary tree using in-order numbering.
 
@@ -50,6 +56,12 @@ class perfect_tree {
 
     static constexpr std::size_t scale(std::size_t node_id) noexcept {
         return std::size_t{1} << static_cast<unsigned>(std::countr_one(node_id));
+    }
+
+    // For a valid nonroot the scale is at most half the leaf count.
+    static constexpr std::size_t parent_of_nonroot(std::size_t node_id) noexcept {
+        auto const node_scale = scale(node_id);
+        return ((node_id & (node_scale * 2)) != 0u) ? node_id - node_scale : node_id + node_scale;
     }
 
 public:
@@ -130,16 +142,29 @@ public:
     }
 
     /**
+        Resolve both children in constant time with one check of the parent.
+
+        @param node_id In-order position to inspect.
+        @return Both indices in left-to-right order, or an empty optional at a leaf or outside
+            the shape. Payload occupancy does not affect this query.
+    */
+    [[nodiscard]] constexpr std::optional<child_pair> children(std::size_t node_id) const noexcept {
+        if (!contains(node_id) || (node_id & 1u) == 0u) {
+            return {};
+        }
+        auto const half_width = scale(node_id) / 2;
+        return child_pair{.left = node_id - half_width, .right = node_id + half_width};
+    }
+
+    /**
         Locate the root of the left subtree.
 
         @param node_id In-order parent position.
         @return The left child index, or an empty optional at a leaf or outside the shape.
     */
     [[nodiscard]] constexpr index_result left(std::size_t node_id) const noexcept {
-        if (!contains(node_id) || ((node_id & 1u) == 0u)) {
-            return {};
-        }
-        return node_id - (scale(node_id) / 2);
+        auto const child_ids = children(node_id);
+        return child_ids ? index_result{child_ids->left} : std::nullopt;
     }
 
     /**
@@ -149,10 +174,8 @@ public:
         @return The right child index, or an empty optional at a leaf or outside the shape.
     */
     [[nodiscard]] constexpr index_result right(std::size_t node_id) const noexcept {
-        if (!contains(node_id) || ((node_id & 1u) == 0u)) {
-            return {};
-        }
-        return node_id + (scale(node_id) / 2);
+        auto const child_ids = children(node_id);
+        return child_ids ? index_result{child_ids->right} : std::nullopt;
     }
 
     /**
@@ -165,8 +188,7 @@ public:
         if (!contains(node_id) || node_id == root()) {
             return {};
         }
-        auto const node_scale = scale(node_id);
-        return ((node_id & (node_scale * 2)) != 0u) ? node_id - node_scale : node_id + node_scale;
+        return parent_of_nonroot(node_id);
     }
 
     /**
@@ -238,11 +260,8 @@ public:
         }
         while (left_id != right_id) {
             auto& lower_id = scale(left_id) <= scale(right_id) ? left_id : right_id;
-            auto const parent_id = parent(lower_id);
-            if (!parent_id) {
-                return {};
-            }
-            lower_id = *parent_id;
+            // The root alone has maximal scale, so the lower endpoint is never the root.
+            lower_id = parent_of_nonroot(lower_id);
         }
         return left_id;
     }

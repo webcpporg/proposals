@@ -20,8 +20,10 @@ static_assert(!stream_choice<boost::intrusive::key_of_value<void>>);
 
 #include "support/dense_operations.hpp"
 #include "support/level_operations.hpp"
+#include "support/sequence_contract.hpp"
 
 #include <boost/core/lightweight_test.hpp>
+#include <boost/iterator/iterator_categories.hpp>
 #include <boost/system/result.hpp>
 
 #include <algorithm>
@@ -219,6 +221,22 @@ static_assert(std::same_as<std::ranges::range_reference_t<trie>, unsigned const&
 static_assert(std::same_as<std::ranges::range_reference_t<history>, unsigned const&>);
 static_assert(std::same_as<std::ranges::range_value_t<fixed>, std::size_t>);
 
+// ELM-006. Bidirectional traversal is independent of how a cursor reads.
+// Legacy readers can rely only on an input category for a position by value.
+template <class Iter>
+concept bidirectional_cursor =
+    std::bidirectional_iterator<Iter> && !std::random_access_iterator<Iter> &&
+    std::derived_from<typename boost::iterators::iterator_traversal<Iter>::type,
+                      boost::bidirectional_traversal_tag>;
+static_assert(bidirectional_cursor<fixed::iterator>);
+static_assert(bidirectional_cursor<stream::iterator>);
+static_assert(bidirectional_cursor<trie::iterator>);
+static_assert(std::same_as<std::iter_reference_t<fixed::iterator>, std::size_t>);
+static_assert(std::same_as<std::iter_reference_t<stream::iterator>, unsigned const&>);
+using position_category = std::iterator_traits<fixed::iterator>::iterator_category;
+static_assert(std::derived_from<position_category, std::input_iterator_tag>);
+static_assert(!std::derived_from<position_category, std::forward_iterator_tag>);
+
 template <trees::traversable Tree>
 void check_range(Tree const& tree) {
     auto left = tree.begin();
@@ -234,6 +252,179 @@ void check_range(Tree const& tree) {
         BOOST_TEST(std::ranges::equal(tree | std::views::reverse,
                                       std::ranges::subrange(tree.rbegin(), tree.rend())));
     }
+}
+
+// ELM-001. The payload cannot be converted from a position. Using unsigned
+// alone would hide a type error on targets where size_t is unsigned.
+struct payload {
+    unsigned data;
+
+    explicit payload(unsigned value) : data(value) {}
+
+    bool operator==(payload const&) const = default;
+};
+
+using table = wi::basic_dense_tree<payload>;
+using reader = decltype(std::declval<table const&>().view());
+static_assert(std::same_as<table::value_type, std::size_t>);
+static_assert(std::same_as<table::stored_type, payload>);
+static_assert(std::same_as<table::reference, std::size_t>);
+static_assert(std::same_as<wi::tree_traits<table>::stored_type, payload>);
+static_assert(std::same_as<wi::tree_traits<table>::value_type, std::size_t>);
+static_assert(webcpp::test::sequence_contract<table> && webcpp::test::sequence_contract<reader>);
+static_assert(webcpp::test::reverse_contract<table> && webcpp::test::reverse_contract<reader>);
+static_assert(trees::updatable<table> && !trees::updatable<reader>);
+static_assert(trees::single_root<reader> && trees::single_root<table>);
+static_assert(wi::commitment_view<table> && wi::commitment_view<reader>);
+static_assert(std::same_as<decltype(std::declval<reader const&>().root()), payload const*>);
+static_assert(std::same_as<std::ranges::range_value_t<decltype(std::declval<reader>().roots())>,
+                           std::size_t>);
+static_assert(webcpp::test::sequence_contract<wi::frontier<payload const>>);
+static_assert(webcpp::test::sequence_contract<wi::mmr<payload const>>);
+static_assert(std::same_as<wi::frontier<payload const>::slot_type, std::optional<payload const>>);
+static_assert(std::same_as<wi::frontier<payload const>::reference, payload const&>);
+
+// An external model can omit associated names. If present they must agree.
+struct external_range {
+    unsigned const* first{};
+    unsigned const* last{};
+
+    [[nodiscard]] unsigned const* begin() const { return first; }
+
+    [[nodiscard]] unsigned const* end() const { return last; }
+
+    [[nodiscard]] unsigned leaf_count() const;
+    [[nodiscard]] unsigned capacity() const;
+    [[nodiscard]] unsigned size() const;
+    [[nodiscard]] bool empty() const;
+};
+
+struct wrong_element : external_range {
+    using value_type = payload;
+};
+
+struct wrong_reference : external_range {
+    using value_type = unsigned;
+    using const_reference = unsigned&;
+};
+
+static_assert(trees::traversable<external_range>);
+static_assert(!trees::traversable<wrong_element> && !trees::traversable<wrong_reference>);
+
+struct adapter {
+    using value_type = unsigned;
+    [[nodiscard]] std::size_t leaf_count() const;
+    [[nodiscard]] unsigned domain() const;
+    [[nodiscard]] unsigned const* find(std::size_t) const;
+};
+
+struct wrong_lookup : adapter {
+    using stored_type = payload;
+};
+
+static_assert(wi::commitment_view<adapter> && !wi::commitment_view<wrong_lookup>);
+static_assert(!wi::commitment_view<int> && !trees::updatable<int>);
+
+// ELM-002. Keep the same positions even when there is no current root.
+template <class Tree, class View>
+void check_positions(Tree& tree, View const& snapshot) {
+    constexpr std::array<std::size_t, 6> expected{0, 1, 2, 3, 4, 5};
+    std::array<typename Tree::value_type, 7> output{};
+    output.back() = 77;
+    auto const copied = std::ranges::copy(tree, output.begin());
+    BOOST_TEST(copied.in == tree.end() && copied.out == output.begin() + 6);
+    BOOST_TEST(output.back() == 77 && std::ranges::equal(expected, std::span(output).first(6)));
+    BOOST_TEST(std::ranges::equal(snapshot, expected) &&
+               std::ranges::equal(tree.nodes(), expected));
+    BOOST_TEST(std::ranges::equal(snapshot.roots(), std::array<std::size_t, 1>{3}));
+    BOOST_TEST(std::ranges::equal(tree.leaves(), std::array<std::size_t, 3>{0, 2, 4}));
+    BOOST_TEST(tree.size() == 6 && tree.leaf_count() == 3 && tree.capacity() == 7);
+    check_range(snapshot);
+}
+
+template <class Order, class Store>
+void positions(Store slots) {
+    using model = wi::basic_dense_tree<payload, wi::node_layout<Order>, wi::storage<Store>>;
+    auto tree = model::bind(3, slots);
+    if (!BOOST_TEST(tree.has_value())) {
+        return;
+    }
+    auto const snapshot = tree->view();
+    check_positions(*tree, snapshot);
+    for (unsigned i = 0; i < 3; ++i) {
+        BOOST_TEST(tree->update_leaf(i, payload{i + 1}));
+    }
+    BOOST_TEST(tree->set_padding(3, payload{0}));
+    auto sum = [](std::size_t, payload const& left, payload const& right) -> result<payload> {
+        return payload{left.data + right.data};
+    };
+    BOOST_TEST(tree->recompute_dirty(sum));
+    BOOST_TEST(snapshot.root() && snapshot.root()->data == 6);
+    BOOST_TEST(snapshot.find(6) && !snapshot.contains(6));
+    check_positions(*tree, snapshot);
+    auto const copy_leaf = [](std::size_t, payload const&) -> result<void> {
+        BOOST_ERROR("equal snapshots must not emit edits");
+        return {};
+    };
+    BOOST_TEST(wi::diff(snapshot, *tree, copy_leaf) == result<std::size_t>(1));
+    BOOST_TEST(tree->update_leaf(2, payload{8}));
+    BOOST_TEST(!snapshot.root() && !std::ranges::empty(snapshot.dirty_nodes()));
+    check_positions(*tree, snapshot);
+    tree->clear();
+    check_positions(*tree, snapshot);
+    BOOST_TEST(!snapshot.root() && !snapshot.find(0));
+}
+
+// A directly bound history can hold const commitments in optional slots.
+void qualified_history() {
+    std::array<std::optional<payload const>, 3> slots{};
+    wi::mmr<payload const> history_tree(slots);
+    auto const combine = [](std::uint64_t, payload const& left,
+                            payload const& right) -> result<payload const> {
+        return payload{left.data + right.data};
+    };
+    if (!BOOST_TEST(history_tree.append(payload{1}, combine) &&
+                    history_tree.append(payload{2}, combine))) {
+        return;
+    }
+    auto roots = history_tree.roots();
+    static_assert(std::same_as<std::ranges::range_reference_t<decltype(roots)>, payload const&>);
+    if (!BOOST_TEST(std::ranges::equal(roots, std::array{payload{3}}))) {
+        return;
+    }
+    auto const& last_slot = slots.back();
+    if (!last_slot.has_value()) {
+        BOOST_ERROR("The completed pair must occupy the final postorder slot");
+        return;
+    }
+    BOOST_TEST(&*roots.begin() == &*last_slot);
+}
+
+struct read_empty {
+    result<unsigned volatile> operator()(std::size_t) const;
+};
+
+struct read_parent {
+    result<unsigned volatile> operator()(std::size_t, unsigned const volatile&,
+                                         unsigned const volatile&) const;
+};
+
+using qualified_sparse = wi::sparse_tree<unsigned volatile, wi::sparse_empty<read_empty>,
+                                         wi::sparse_parent<read_parent>>;
+static_assert(webcpp::test::sequence_contract<qualified_sparse>);
+static_assert(std::same_as<qualified_sparse::stored_type, unsigned volatile>);
+
+void elements() {
+    qualified_history();
+    std::array<wi::dense_slot<payload>, 7> rows{};
+    std::array<std::optional<payload>, 7> values{};
+    std::array<bool, 7> dirty{};
+    wi::dense_aos<payload> const records{rows};
+    wi::dense_soa<payload> const columns{.values = values, .dirty_flags = dirty};
+    positions<wi::inorder_layout>(records);
+    positions<wi::heap_layout>(records);
+    positions<wi::inorder_layout>(columns);
+    positions<wi::heap_layout>(columns);
 }
 
 // TRE-004. A failed final carry must keep both the prefix and its iterators.
@@ -592,6 +783,7 @@ void keyed_operations() {
 }
 
 void run_tests() {
+    elements();
     selection();
     test_dense_operations();
     test_level_operations();

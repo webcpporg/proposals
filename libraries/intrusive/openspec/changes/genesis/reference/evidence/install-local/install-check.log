@@ -3,16 +3,35 @@ CUT-010 linux-x86_64 boost=109300
 gcc-14 g++ (Debian 14.2.0-19) 14.2.0
 gcc-14 standalone core compiled
 gcc-14 visible=digest-only headers=0
+gcc-14 visible=autocomplete headers=0
 gcc-14 visible=bitcoin headers=5
 gcc-14 visible=bitcoin_frontier headers=4
 gcc-14 visible=bittorrent headers=5
+gcc-14 visible=burst headers=0
+gcc-14 visible=capacity headers=0
+gcc-14 visible=checkpoints headers=0
+gcc-14 visible=compact headers=2
 gcc-14 visible=consistency headers=4
+gcc-14 visible=constexpr headers=0
+gcc-14 visible=external headers=0
 gcc-14 visible=external_frontier headers=5
+gcc-14 visible=hat headers=0
+gcc-14 visible=ipv4 headers=0
+gcc-14 visible=ipv6 headers=0
 gcc-14 visible=linked_mls headers=0
+gcc-14 visible=louds headers=0
 gcc-14 visible=merkle_profiles headers=6
 gcc-14 visible=mls headers=3
 gcc-14 visible=mssmt headers=2
+gcc-14 visible=prefix_search headers=0
+gcc-14 visible=radix_aos headers=0
+gcc-14 visible=radix_quick headers=0
+gcc-14 visible=radix_soa headers=0
+gcc-14 visible=radix_wasm headers=0
+gcc-14 visible=rank_select headers=0
+gcc-14 visible=static_dictionary headers=0
 gcc-14 visible=taproot headers=3
+gcc-14 visible=terminal headers=0
 gcc-14 visible=tree headers=0
 gcc-14 visible=utreexo headers=4
 gcc-14 prefix=1 webcpp/intrusive/frontier.hpp found
@@ -29,16 +48,35 @@ gcc-14 exceptions=off verified
 clang-24 clang version 24.0.0git (https:/github.com/llvm/llvm-project f718ebe873411a562ef6e5c27da36d75b7aaec98)
 clang-24 standalone core compiled
 clang-24 visible=digest-only headers=0
+clang-24 visible=autocomplete headers=0
 clang-24 visible=bitcoin headers=5
 clang-24 visible=bitcoin_frontier headers=4
 clang-24 visible=bittorrent headers=5
+clang-24 visible=burst headers=0
+clang-24 visible=capacity headers=0
+clang-24 visible=checkpoints headers=0
+clang-24 visible=compact headers=2
 clang-24 visible=consistency headers=4
+clang-24 visible=constexpr headers=0
+clang-24 visible=external headers=0
 clang-24 visible=external_frontier headers=5
+clang-24 visible=hat headers=0
+clang-24 visible=ipv4 headers=0
+clang-24 visible=ipv6 headers=0
 clang-24 visible=linked_mls headers=0
+clang-24 visible=louds headers=0
 clang-24 visible=merkle_profiles headers=6
 clang-24 visible=mls headers=3
 clang-24 visible=mssmt headers=2
+clang-24 visible=prefix_search headers=0
+clang-24 visible=radix_aos headers=0
+clang-24 visible=radix_quick headers=0
+clang-24 visible=radix_soa headers=0
+clang-24 visible=radix_wasm headers=0
+clang-24 visible=rank_select headers=0
+clang-24 visible=static_dictionary headers=0
 clang-24 visible=taproot headers=3
+clang-24 visible=terminal headers=0
 clang-24 visible=tree headers=0
 clang-24 visible=utreexo headers=4
 clang-24 prefix=1 webcpp/intrusive/frontier.hpp found
@@ -52,6 +90,6 @@ clang-24 prefix=0 webcpp/intrusive/trees/slots.hpp missing
 clang-24 prefix=1 webcpp/hash.hpp missing
 clang-24 exceptions=on verified
 clang-24 exceptions=off verified
-45c8f203254bffd8b25bc4f922cbed137b60cb15b8835f7c2a02f3e86961c5da  install-manifest.csv
-3039557ce9d51a25007f5b2b043235c8d4995572abfcce7d26025083830b86af  install-deps.csv
-96a34cfa7e2dadb253583c06db9fa5169c8e7268160846c53ee02b06825bbe18  install-results.csv
+da7e08adad59e37cc938aa68d945ae97f6e301e487f5f365a96232c46f457c86  install-manifest.csv
+5b36e663c156768d3c14ba23ff01bee64a223caebac27159826ddf40ff9082d0  install-deps.csv
+f7bfc041dbe11bc02904d15e83fabadd3baa73c0302b0cc44aca495c93418d8e  install-results.csv

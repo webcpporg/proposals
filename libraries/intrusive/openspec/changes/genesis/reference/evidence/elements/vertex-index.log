@@ -1,0 +1,9 @@
+Graph projection check, local throwaway include tree, GCC 14.2 and Clang 24
+Baseline graph_test.cpp passed on both compilers.
+Importing the base operator with a using-declaration alongside the derived
+operator still produced the shadowing diagnostic with clang-tidy 23.
+The modified graph test executable passed on both compilers.
+Removing the derived operator failed the GCC concept checks at these points.
+source/test/graph_test.cpp:56:20: error: static assertion failed
+  707 |         {  __j[__n]  } -> same_as<iter_reference_t<_Iter>>;
+source/test/graph_test.cpp:60:20: error: static assertion failed

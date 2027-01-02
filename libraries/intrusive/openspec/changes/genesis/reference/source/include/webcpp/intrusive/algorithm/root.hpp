@@ -70,7 +70,7 @@ template <readable_frontier State, ordered_parent<frontier_value_t<State>> Paren
         while (child_level < next_level) {
             auto padded_node =
                 std::invoke(close_right, std::as_const(child_level), std::as_const(*right_child));
-            if (!padded_node) {
+            if (!padded_node.has_value()) {
                 return padded_node.error();
             }
             right_child.emplace(std::move(*padded_node));
@@ -78,7 +78,7 @@ template <readable_frontier State, ordered_parent<frontier_value_t<State>> Paren
         }
         auto next_parent = std::invoke(combine_nodes, std::as_const(child_level), *left_child,
                                        std::as_const(*right_child));
-        if (!next_parent) {
+        if (!next_parent.has_value()) {
             return next_parent.error();
         }
         right_child.emplace(std::move(*next_parent));

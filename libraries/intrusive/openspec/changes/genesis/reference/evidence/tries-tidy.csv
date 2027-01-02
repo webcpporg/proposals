@@ -1,0 +1,32 @@
+translation_unit,exit_code,diagnostics,checks
+source/bench/compact.cpp,1,113,bugprone-exception-escape=1 bugprone-signed-bitwise=5 cert-err33-c=1 cppcoreguidelines-pro-type-member-init=1 misc-const-correctness=17 modernize-avoid-c-style-cast=4 modernize-use-designated-initializers=23 modernize-use-nodiscard=1 readability-avoid-nested-conditional-operator=1 readability-braces-around-statements=24 readability-function-cognitive-complexity=1 readability-implicit-bool-conversion=3 readability-isolate-declaration=7 readability-math-missing-parentheses=9 readability-qualified-auto=2 readability-redundant-casting=4 readability-redundant-parentheses=2 readability-redundant-typename=2 readability-simplify-boolean-expr=1 readability-trailing-comma=4
+source/bench/dictionary.cpp,1,89,bugprone-exception-escape=1 bugprone-suspicious-stringview-data-usage=1 cert-err33-c=1 misc-const-correctness=34 modernize-use-ranges=2 readability-avoid-return-with-void-value=7 readability-braces-around-statements=22 readability-implicit-bool-conversion=1 readability-isolate-declaration=2 readability-math-missing-parentheses=3 readability-qualified-auto=2 readability-trailing-comma=2 readability-trivial-switch=1 readability-use-concise-preprocessor-directives=10
+source/bench/succinct.cpp,1,44,bugprone-exception-escape=1 bugprone-narrowing-conversions=1 cppcoreguidelines-avoid-non-const-global-variables=1 misc-const-correctness=14 modernize-use-designated-initializers=1 readability-avoid-nested-conditional-operator=1 readability-function-cognitive-complexity=2 readability-implicit-bool-conversion=7 readability-isolate-declaration=3 readability-math-missing-parentheses=4 readability-named-parameter=1 readability-qualified-auto=2 readability-trailing-comma=6
+source/example/intrusive/examples/buckets/burst.cpp,1,5,misc-const-correctness=1 modernize-use-designated-initializers=1 readability-braces-around-statements=3
+source/example/intrusive/examples/buckets/capacity.cpp,1,9,misc-const-correctness=1 modernize-use-designated-initializers=1 readability-braces-around-statements=3 readability-implicit-bool-conversion=1 readability-isolate-declaration=2 readability-trailing-comma=1
+source/example/intrusive/examples/buckets/external.cpp,1,5,bugprone-exception-escape=1 modernize-use-designated-initializers=1 readability-braces-around-statements=2 readability-isolate-declaration=1
+source/example/intrusive/examples/buckets/hat.cpp,1,5,misc-const-correctness=1 modernize-use-designated-initializers=1 readability-braces-around-statements=3
+source/example/intrusive/examples/compact/checkpoints.cpp,1,8,misc-const-correctness=1 readability-identifier-naming=2 readability-redundant-casting=4 readability-redundant-typename=1
+source/example/intrusive/examples/compact/compact.cpp,1,42,bugprone-signed-bitwise=5 misc-const-correctness=7 modernize-use-designated-initializers=3 modernize-use-nodiscard=1 readability-braces-around-statements=13 readability-implicit-bool-conversion=2 readability-math-missing-parentheses=4 readability-qualified-auto=1 readability-redundant-casting=4 readability-redundant-parentheses=1 readability-trailing-comma=1
+source/example/intrusive/examples/compact/terminal.cpp,1,5,misc-const-correctness=1 readability-redundant-casting=4
+source/example/intrusive/examples/radix/ipv4.cpp,1,8,misc-const-correctness=1 modernize-use-designated-initializers=3 readability-braces-around-statements=2 readability-implicit-bool-conversion=1 readability-trailing-comma=1
+source/example/intrusive/examples/radix/ipv6.cpp,1,8,misc-const-correctness=1 modernize-use-designated-initializers=3 readability-braces-around-statements=2 readability-implicit-bool-conversion=1 readability-trailing-comma=1
+source/example/intrusive/examples/radix/prefix_search.cpp,1,7,bugprone-exception-escape=1 misc-const-correctness=2 readability-braces-around-statements=4
+source/example/intrusive/examples/radix/radix_aos.cpp,1,4,misc-const-correctness=1 modernize-use-designated-initializers=2 readability-braces-around-statements=1
+source/example/intrusive/examples/radix/radix_quick.cpp,1,4,bugprone-exception-escape=1 readability-braces-around-statements=2 readability-container-data-pointer=1
+source/example/intrusive/examples/radix/radix_soa.cpp,1,5,misc-const-correctness=1 modernize-use-designated-initializers=3 readability-braces-around-statements=1
+source/example/intrusive/examples/radix/radix_wasm.cpp,1,8,bugprone-exception-escape=1 misc-const-correctness=2 modernize-use-designated-initializers=2 readability-braces-around-statements=3
+source/example/intrusive/examples/succinct/autocomplete.cpp,1,2,bugprone-suspicious-stringview-data-usage=1 readability-trailing-comma=1
+source/example/intrusive/examples/succinct/constexpr.cpp,0,0,
+source/example/intrusive/examples/succinct/louds.cpp,1,4,misc-const-correctness=1 misc-use-internal-linkage=1 readability-implicit-bool-conversion=1 readability-trailing-comma=1
+source/example/intrusive/examples/succinct/rank_select.cpp,0,0,
+source/example/intrusive/examples/succinct/static_dictionary.cpp,1,2,misc-use-internal-linkage=1 readability-implicit-bool-conversion=1
+source/test/bit_vector.cpp,0,0,
+source/test/bucket_allocation.cpp,1,9,cppcoreguidelines-init-variables=1 misc-const-correctness=5 misc-use-internal-linkage=1 readability-braces-around-statements=1 readability-container-data-pointer=1
+source/test/bucket_tree.cpp,1,4,readability-redundant-casting=4
+source/test/compressed_sparse.cpp,1,46,bugprone-signed-bitwise=5 misc-const-correctness=4 misc-use-internal-linkage=1 modernize-use-designated-initializers=3 modernize-use-nodiscard=1 readability-braces-around-statements=13 readability-function-cognitive-complexity=1 readability-identifier-naming=2 readability-implicit-bool-conversion=2 readability-math-missing-parentheses=6 readability-qualified-auto=1 readability-redundant-casting=4 readability-redundant-parentheses=1 readability-trailing-comma=2
+source/test/prefix.cpp,1,4,readability-redundant-casting=4
+source/test/radix_tree.cpp,1,5,modernize-use-equals-default=1 readability-redundant-casting=4
+source/test/succinct.cpp,1,4,readability-redundant-casting=4
+source/test/succinct_allocation.cpp,1,26,cppcoreguidelines-avoid-non-const-global-variables=2 misc-const-correctness=8 modernize-use-designated-initializers=1 readability-implicit-bool-conversion=8 readability-isolate-declaration=3 readability-math-missing-parentheses=1 readability-named-parameter=2 readability-trailing-comma=1
+combined.cpp,1,4,readability-redundant-casting=4

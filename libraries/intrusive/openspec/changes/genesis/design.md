@@ -215,3 +215,140 @@ interface for four different sequences. Encoding the Cartesian product as
 storage tags would duplicate the index calculation for each record format.
 A single runtime choice would also make both formulas reachable in one client.
 Use compile probes and actual object code to test these decisions.
+
+## Experimental prefix and authenticated trees
+
+Extend the [same selector](reference/trie-review.md). A binary path can index
+a borrowed record or retain logical commitments. An explicit materialization
+distinguishes those contracts. A byte trie can redistribute buckets or borrow
+a validated immutable dictionary. Query concepts require only the operation
+they describe. Count terminals for record iteration. Use a distinct physical
+node count. Never infer a reducer from the lack of a lookup or update member.
+Compare retained bytes with reconstruction, burst and directory costs. Keep
+these choices experimental until measured on the target application.
+
+### How to review coverage
+
+Aim for every applicable contract and every reachable line, function and
+decision outcome, including failures. Keep a missing outcome open until
+a test exercises it or a reviewer can check why the contract or target
+excludes it. Keep the original instrumented totals visible. A compiler
+edge, a source decision, a template specialization and an acceptance
+scenario measure different things. The [source audit](reference/trie-outcomes.md)
+shows how to investigate them separately. A passing program alone does
+not establish complete coverage.
+
+## D13 - Keep payload construction separate from absence
+
+An empty slot represents structural absence. A conversion supplied by a value type cannot
+decide occupancy. Construct the payload explicitly in the destination optional. Obtain the
+address of a record with the standard address utility so associated operators never supply
+its identity. Preserve support for non-default-constructible values and external stores.
+
+Use common arithmetic checks for equivalent sizing rules. A private invariant may explain
+an unobserved branch. Removing a diagnostic or violating an iterator precondition for the
+sake of instrumentation would weaken the contract. Keep the Linux address-space experiment
+out of ordinary test targets. It reserves virtual address space on a scale that is unsuitable
+for general CI. See the [native coverage review](reference/coverage-review.md).
+
+## D14 - Observe structure and test each abstraction
+
+Structural state belongs to the container. A client-defined operator on an optional
+can change the meaning of a negation and can even affect library comparisons.
+Inspect engagement explicitly and use payload comparisons only for present values.
+Preserve runtime checks at trust boundaries. Share the perfect binary child query,
+boundary reconciliation and arithmetic used by planning and binding. During plain
+LOUDS sizing count a unique suffix once. Emission still visits every symbol.
+Measure the release clients before measuring coverage. Keep internal assertion
+diagnostics in separate processes outside the passing functional profiles.
+
+The [review record](reference/review12.md) binds each scenario to evidence.
+Require a [unit case for each overload](reference/individual-algorithms.md)
+and [independent checks of each trait](reference/individual-traits.md).
+Private publication remains accessible through the owning transaction.
+A source inventory can detect a missing case, while only compiling the call
+establishes overload resolution. Check each separately.
+
+### Alternatives and consequences
+
+Inspecting an optional with unqualified negation can change the answer for a
+user-defined type. Removing the empty-slot branches altogether would weaken
+the internal checks during later maintenance. Keep the explicit engagement
+tests and count any unobserved results. A parent free to have one child would
+need a different topology contract. Limit paired navigation to perfect trees.
+
+The planning shortcut saves traversal work for unique suffixes, while the
+extra decision can make short-key workloads slower. Preserve the simple
+emitter and measure both distributions. Keep release disassembly, the
+instrumented build and the assertion-handler executable distinct. Running
+all three as one binary would change the question each experiment answers.
+
+## D15 - Distinguish selection, storage and growth
+
+Use the primary sequence to define an element. A dense reader can enumerate
+a dirty position or an unset leaf. Yielding only clean commitments would make
+size and traversal depend on refresh state and remove useful editing positions.
+Keep the position sequence. Expose the payload separately through `stored_type`
+and let external views with a single element type keep their existing contract.
+Test both types with unrelated records so a 32-bit ordinal cannot mask a mistake.
+
+One insertion belongs to the growth specialization. A level table prepares a
+carry locally and then publishes it. A postorder history stages records in its
+unused tail and rolls them back on error. Forcing both through the same scratch
+format would lose this distinction. Share projection and one-pass input handling
+in the free algorithms and select each transaction at compile time.
+
+## Boost iterator interfaces
+
+Every new iterator uses Boost.Iterator or Boost.STLInterfaces, as required by
+the WebCPP coding guidelines, chapter 4. Reuse existing standard or library
+iterators directly where their behavior suffices. An interface supplies the
+mechanics. The model supplies the storage identity, projection and movement
+between valid positions. The [earlier experiment](reference/elements.md)
+measured a difference in public exception specifications. This revision
+accepts that difference even when a handwritten operator was non-throwing.
+A lost `noexcept` can change generic overload selection. Test the public
+expression and record code generation independently.
+
+Dense traversal uses a bidirectional Boost.Iterator facade. It returns
+positions by value and explicitly states its C++23 concept. Incoming and
+outgoing graph cursors adapt intrusive lists. For vertices a Boost transform
+iterator copies the counter value, and the STLInterfaces interface derives
+subscripting from that projection. This preserves the precise reference
+type required by random access without hiding an inherited subscript.
+The immutable succinct dictionary uses the constexpr STLInterfaces v1 interface.
+Its consteval builder still owns its tables and retains no cursor state.
+
+A check of the Clang syntax tree verifies the iterator inventory. Unit tests
+check public expressions, saved descriptors, independent movement, reverse
+traversal, and record identity with raw and fancy pointers.
+
+## D16 - Preserve meaning when adopting an analyzer
+
+A diagnostic is evidence to investigate. Before applying a fix, determine
+which overload a client calls and what result it observes. In the forest
+regression, copy initialization invokes the payload's conversion. Making
+that conversion explicit changes the interpretation of a legitimate zero.
+Both ref-qualified operators state their intent with `explicit(false)`.
+The two tests must fail independently when either conversion is made explicit.
+
+Keep enum extraction separate from arithmetic. The fixed underlying type of
+the error enum is already the integer type required by Boost.System. For
+postorder numbering use an explicit widening step after extraction to
+preserve 64-bit arithmetic on wasm32. The key table in the succinct trie
+remains a reference template argument. A compiler-generated expression with
+no matching pair of source tokens cannot be safely removed by a source edit.
+
+The reader concept permits references to both coordinates. Pass copies of
+the height and index so a callable cannot modify iteration state by writing
+through these references. Use the same operation for aligned ranges and
+inclusion witnesses. Validate the resulting peak before access.
+
+Use the [project analyzer](reference/analyzer.md) for both the focused
+regression set and the complete translation unit matrix. Keep the LLVM 23
+reports with their original nonzero exits. The superproject supplies the
+LLVM 24 pin independently of the compiler and formatter in the WASI SDK.
+Require matching analyzer digests for both runs. An explicit local path
+selects the tool for a replay without changing the project selection.
+The test process must turn an unexpected exception into a failed test. The
+core retains its Boost.System result contracts and does not catch callbacks.

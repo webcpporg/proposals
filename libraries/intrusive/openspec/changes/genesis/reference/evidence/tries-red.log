@@ -1,0 +1,46 @@
+Selected GCC 14 C++23 diagnostics before adding the corresponding definitions or corrections.
+The line numbers identify the test at the time of its first failure.
+
+PFX-001
+source/test/prefix.cpp:7:10: fatal error: webcpp/intrusive/trees/concepts/key.hpp: No such file or directory
+
+PFX-002
+source/test/radix_tree.cpp:7:10: fatal error: webcpp/intrusive/algorithm/prefix.hpp: No such file or directory
+
+PFX-003
+source/test/radix_tree.cpp:8:10: fatal error: webcpp/intrusive/radix_tree.hpp: No such file or directory
+
+PFX-005
+source/test/radix_tree.cpp:196:15: error: static assertion failed
+source/include/webcpp/intrusive/radix_tree.hpp:74:7: error: no type named ‘type’ in ‘webcpp::intrusive::detail::selected_tree<record, webcpp::intrusive::topology<webcpp::intrusive::binary_trie>, webcpp::intrusive::materialization<webcpp::intrusive::compressed_paths>, webcpp::intrusive::growth<webcpp::intrusive::keyed_growth>, webcpp::intrusive::storage<webcpp::intrusive::radix_aos<record, 2, long unsigned int> >, webcpp::intrusive::detail::sparse_bits_option<webcpp::intrusive::low_bit_first>, webcpp::intrusive::detail::sparse_bits_option<webcpp::intrusive::high_bit_first>, webcpp::intrusive::storage<webcpp::intrusive::radix_aos<record, 2, short unsigned int> > >’ {aka ‘struct webcpp::intrusive::detail::tree_choice<record, webcpp::intrusive::storage<webcpp::intrusive::radix_aos<record, 2, short unsigned int> >::pack<webcpp::intrusive::detail::sparse_bits_option<webcpp::intrusive::high_bit_first>::pack<webcpp::intrusive::detail::sparse_bits_option<webcpp::intrusive::low_bit_first>::pack<webcpp::intrusive::storage<webcpp::intrusive::radix_aos<record, 2, long unsigned int> >::pack<webcpp::intrusive::growth<webcpp::intrusive::keyed_growth>::pack<webcpp::intrusive::materialization<webcpp::intrusive::compressed_paths>::pack<webcpp::intrusive::topology<webcpp::intrusive::binary_trie>::pack<webcpp::intrusive::detail::tree_defaults> > > > > > >, webcpp::intrusive::topology<webcpp::intrusive::binary_trie>, webcpp::intrusive::materialization<webcpp::intrusive::compressed_paths>, webcpp::intrusive::growth<webcpp::intrusive::keyed_growth>, webcpp::intrusive::storage<webcpp::intrusive::radix_aos<record, 2, long unsigned int> >, webcpp::intrusive::detail::sparse_bits_option<webcpp::intrusive::low_bit_first>, webcpp::intrusive::detail::sparse_bits_option<webcpp::intrusive::high_bit_first>, webcpp::intrusive::storage<webcpp::intrusive::radix_aos<record, 2, short unsigned int> > >’}
+source/test/radix_tree.cpp:198:20: error: template argument 2 is invalid
+
+PFX-005 reader and temporary
+source/test/radix_tree.cpp:218:15: error: static assertion failed
+source/test/radix_tree.cpp:221:15: error: static assertion failed
+
+PFX-005 traversal cost
+source/test/radix_tree.cpp(286): test 'counted_order::call_count <= 24u' ('1788' <= '24') failed in function 'void ancestor_cost()'
+
+PFX-004 writable links
+trial/test/radix_tree.cpp:64:54: error: static assertion failed
+trial/test/radix_tree.cpp:65:15: error: static assertion failed
+
+PFX-005 client namespace
+trial/test/radix_tree.cpp(375): test '*wi::starts_with(addr_key, addr_key)' failed in function 'void {anonymous}::disambiguate()'
+trial/test/radix_tree.cpp(376): test '*wi::compare_keys(addr_key, addr_key) == 0' ('-1' == '0') failed in function 'void {anonymous}::disambiguate()'
+trial/test/radix_tree.cpp(381): test 'visited_value == wi::prefix_range(client_view, 0).front()' ('2' == '1') failed in function 'void {anonymous}::disambiguate()'
+
+PFX-003 BKT-005 SUC-001 borrowed
+trial/test/prefix.cpp:36:15: error: static assertion failed
+
+CMP-001
+source/test/compressed_sparse.cpp:7:10: fatal error: webcpp/intrusive/compressed_sparse.hpp: No such file or directory
+
+CMP-002
+trial/CMP-002.cpp:94:20: error: ‘compressed_storage_bytes’ is not a member of ‘{anonymous}::wi’; did you mean ‘compressed_storage_size’?
+trial/CMP-002.cpp:94:49: error: expected primary-expression before ‘>’ token
+trial/CMP-002.cpp:94:51: error: left operand of comma operator has no effect [-Werror=unused-value]
+
+PFX-008 old target count
+AssertionError: Counter({'run': 100, 'compile': 63, 'example': 31}) != {'compile': 63, 'run': 84, 'example': 12}

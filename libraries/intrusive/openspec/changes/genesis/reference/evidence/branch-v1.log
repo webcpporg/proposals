@@ -1,0 +1,29 @@
+lightninglabs/taproot-assets 3472f9e31d2b5d3c3007b8580582fa7a805c9075
+44b4c0d6292115e27d99e194fcf5cf696d59d16b81fc50697c8b63af4700baf7  mssmt/node.go
+4d1a78b296656d8cfd894fe040afc60243021ce0b72827a3773741ca247cb0c7  mssmt/tree.go
+b4430a473a1dc9afe34fd53d6b336e21822174c08ead285e4c3f822d2ec69e12  mssmt/proof.go
+0e5700571221bd726d50d3a17234353e2d25053cfea4531ce3747b9031d9d7dd  mssmt/encoding.go
+606f65b43adbbcdddeed99362deee19408d521f6e9a8283aea7d8d8fc70a8d0f  mssmt/branch_v1_test.go
+8e7608d3eedcf16d1e5f05e9b7b25b3ca96e18ea85c2e9ad91a8a8803debac3b  mssmt/branch_v1_tree_test.go
+2590e686e2035e1ef29961711422a1a87385cf22d98d3d6fd1ca8d6d3f0732fb  mssmt/testdata/mssmt_tree_proofs.json
+Oracle Python 3.12.14 hashlib.sha256
+Event stream SHA256 9f90b8d5bccb30342fb5b79ba56665a5e07fe999a755f120df60df390f27d93e
+128 keys 2d44e3d7e2f2b29af2ffc51fa76df65de5b07f750278ef5b8bd235f43521af59 250676968574
+16 replacements 036968651a01975b49aee20ce8702e3029545faa1a98f029b0aa6be9d53664e5 1161981969448359369
+Options -std=c++23 -O2 -DNDEBUG -fno-exceptions -Wall -Wextra -Werror
+g++ (Debian 14.2.0-19) 14.2.0
+x86_64-linux-gnu
+PASS empty_chain=257 canonical_pairs=256 branch_corners=3 mixed_proofs=16x2
+PASS original transitions=276 packets=688 reject_v0=686 overflows=2 altered_siblings=2 final_empty=true
+PASS terminal transitions=276 packets=688 reject_v0=686 overflows=2 altered_siblings=2 final_empty=true
+PASS terminal-16 transitions=276 packets=688 reject_v0=686 overflows=2 altered_siblings=2 final_empty=true
+PASS patricia transitions=276 packets=688 reject_v0=686 overflows=2 altered_siblings=2 final_empty=true
+PASS patricia-16 transitions=276 packets=688 reject_v0=686 overflows=2 altered_siblings=2 final_empty=true
+clang version 24.0.0git (https:/github.com/llvm/llvm-project f718ebe873411a562ef6e5c27da36d75b7aaec98)
+x86_64-unknown-linux-gnu
+PASS empty_chain=257 canonical_pairs=256 branch_corners=3 mixed_proofs=16x2
+PASS original transitions=276 packets=688 reject_v0=686 overflows=2 altered_siblings=2 final_empty=true
+PASS terminal transitions=276 packets=688 reject_v0=686 overflows=2 altered_siblings=2 final_empty=true
+PASS terminal-16 transitions=276 packets=688 reject_v0=686 overflows=2 altered_siblings=2 final_empty=true
+PASS patricia transitions=276 packets=688 reject_v0=686 overflows=2 altered_siblings=2 final_empty=true
+PASS patricia-16 transitions=276 packets=688 reject_v0=686 overflows=2 altered_siblings=2 final_empty=true

@@ -1,0 +1,9 @@
+reverse measurement wall budget 1500 seconds
+elapsed seconds using whole-second timestamps 666
+timeout command status 0
+stderr bytes 0
+report complete
+checked rows 153 of 153
+completed layouts 13 of 13 patricia16_k32 patricia16_k8 patricia16_k64 patricia16_k4 patricia16_k16 terminal16_k16 soa32 patricia_soa32 terminal_soa32 aos32 patricia16 terminal16 aos_native
+last observed row aos_native construct_per_key
+exact parent calls, populations, arena bytes and checksums matched for every observed row

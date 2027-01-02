@@ -32,6 +32,15 @@ static_assert(wi::trees::updatable<table> && !wi::trees::appendable<table>);
 static_assert(wi::trees::appendable<history> && wi::trees::materialized<history>);
 // end::tree-config[]
 
+// tag::tree-elements[]
+static_assert(std::same_as<table::value_type, std::ranges::range_value_t<table>>);
+static_assert(std::same_as<table::value_type, std::size_t>);
+static_assert(std::same_as<table::stored_type, unsigned>);
+static_assert(std::same_as<table::reference, std::size_t>);
+static_assert(std::same_as<stream::reference, unsigned const&>);
+static_assert(std::same_as<history::reference, unsigned const&>);
+// end::tree-elements[]
+
 namespace {
 // tag::tree-columns[]
 bool edit_columns() {

@@ -27,7 +27,7 @@ The canonical trait set exposes type choices, never a runtime discriminator.
 | Contract in trees | Minimum observation or operation |
 |---|---|
 | readable | Const leaf count, logical size, capacity and emptiness |
-| traversable | Readable with multipass const iteration |
+| traversable | Readable with multipass const iteration and consistent declared element and reference types |
 | materialized | Readable with independent node and leaf ranges |
 | appendable | A level table with transactional publication or a checked append with an explicit parent |
 | updatable | A checked positional leaf assignment |
@@ -72,7 +72,8 @@ available. A trie stores its callbacks by value and borrows its arena.
 | store_type | Fix the record format independent of addressing | `capacity` in records, or the usable slots in a level table |
 | reduction_type | Identify bound rules or a keyed parent, with void for explicit callbacks | `root` when supported, `traits` on the level binding |
 | count_type | Express the extent independent of iterator distance | `leaf_count` |
-| value_type | Identify what a node stores | Use range traits separately for the iteration result |
+| value_type | Identify the primary element | Match range and iterator value types, including dense positions |
+| stored_type | Identify the payload | Read a commitment or record through lookup or a typed edit |
 
 The traits above describe one resolved binding. A trait is never a second
 implementation of its methods. The `trees` concepts test expressions on
@@ -159,7 +160,7 @@ exclusive transaction can be private.
 | layout_operations | layout | Level bounds, dense offsets, postorder numbering or explicit child links |
 | storage_operations | adapter | Value lifetime, flags, capacity and arena ownership checks |
 | materialization_operations | retention, layout | Retire superseded peaks, maintain history, publish clean records or commit an edit journal |
-| growth_operations | growth, layout | Check a carry, stage a suffix, assign an ordinal or recycle a slot |
+| growth_operations | growth, layout | Complete one append by carry or staged suffix, assign an ordinal or recycle a slot |
 | traversal_operations | retention, layout | Peak cursors, dense positions, projected history or live prefix scans |
 | reduction_operations | layout | Close a prefix, refresh affected parents or combine ordered commitments at the required position |
 

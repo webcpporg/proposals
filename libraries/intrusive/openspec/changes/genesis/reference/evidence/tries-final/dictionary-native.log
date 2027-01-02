@@ -1,0 +1,4 @@
+g++ (Debian 14.2.0-19) 14.2.0 Linux-6.18.64-x86_64-with-glibc2.41 461152 bytes 143.15 s
+clang version 24.0.0git (https:/github.com/llvm/llvm-project f718ebe873411a562ef6e5c27da36d75b7aaec98) Linux-6.18.64-x86_64-with-glibc2.41 476864 bytes 139.01 s
+dictionary-locked-gcc.csv 98 verified operation rows
+dictionary-locked-clang.csv 98 verified operation rows

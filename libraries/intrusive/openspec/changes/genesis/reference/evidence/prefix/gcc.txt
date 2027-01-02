@@ -1,0 +1,148 @@
+g++ (Debian 14.2.0-19) 14.2.0
+-std=c++23 -O3 -DNDEBUG -fno-exceptions -fno-rtti -ffunction-sections -Wall -Wextra -Werror
+
+child_link
+direct                                                     | configured
+movzx  esi,si                                              | movzx  esi,si
+mov    rcx,QWORD PTR [rdi]                                 | mov    rcx,QWORD PTR [rdi]
+movzx  edx,dl                                              | movzx  edx,dl
+lea    rax,[rsi*8+0x0]                                     | lea    rax,[rsi*8+0x0]
+sub    rax,rsi                                             | sub    rax,rsi
+lea    rax,[rcx+rax*8]                                     | lea    rax,[rcx+rax*8]
+movzx  eax,WORD PTR [rax+rdx*2+0x28]                       | movzx  eax,WORD PTR [rax+rdx*2+0x28]
+ret                                                        | ret
+
+read_index
+direct                                                     | configured
+movzx  edx,dl                                              | movzx  edx,dl
+movzx  esi,si                                              | movzx  esi,si
+add    rdx,rdx                                             | add    rdx,rdx
+lea    rax,[rdx+rsi*4]                                     | lea    rax,[rdx+rsi*4]
+add    rax,QWORD PTR [rdi+0x10]                            | add    rax,QWORD PTR [rdi+0x10]
+movzx  eax,WORD PTR [rax]                                  | movzx  eax,WORD PTR [rax]
+ret                                                        | ret
+
+compare_prefix
+direct                                                     | configured
+xor    eax,eax                                             | xor    eax,eax
+data16 cs nop WORD PTR [rax+rax*1+0x0]                     | data16 cs nop WORD PTR [rax+rax*1+0x0]
+data16 cs nop WORD PTR [rax+rax*1+0x0]                     | data16 cs nop WORD PTR [rax+rax*1+0x0]
+nop    DWORD PTR [rax+rax*1+0x0]                           | nop    DWORD PTR [rax+rax*1+0x0]
+mov    rdx,rax                                             | mov    rdx,rax
+shr    rdx,0x3                                             | shr    rdx,0x3
+movzx  ecx,BYTE PTR [rdi+rdx*1]                            | movzx  ecx,BYTE PTR [rdi+rdx*1]
+movzx  edx,BYTE PTR [rsi+rdx*1]                            | movzx  edx,BYTE PTR [rsi+rdx*1]
+cmp    cl,dl                                               | cmp    cl,dl
+jne    40 <compare_prefix+0x40>                            | jne    40 <compare_prefix+0x40>
+add    rax,0x8                                             | add    rax,0x8
+cmp    rax,0x100                                           | cmp    rax,0x100
+jne    20 <compare_prefix+0x20>                            | jne    20 <compare_prefix+0x20>
+ret                                                        | ret
+xor    ecx,edx                                             | xor    ecx,edx
+movzx  ecx,cl                                              | movzx  ecx,cl
+bsr    edx,ecx                                             | bsr    edx,ecx
+xor    edx,0x1f                                            | xor    edx,0x1f
+sub    edx,0x18                                            | sub    edx,0x18
+movsxd rdx,edx                                             | movsxd rdx,edx
+add    rax,rdx                                             | add    rax,rdx
+ret                                                        | ret
+
+lookup_radix
+direct                                                     | configured
+mov    r10,QWORD PTR [rsi+0x20]                            | mov    r10,QWORD PTR [rsi+0x20]
+cmp    r10,0x100                                           | cmp    r10,0x100
+ja     153 <lookup_radix+0x153>                            | ja     163 <lookup_radix+0x163>
+movzx  eax,WORD PTR [rdi+0x10]                             | movzx  eax,WORD PTR [rdi+0x10]
+cmp    ax,0xffff                                           | cmp    ax,0xffff
+je     153 <lookup_radix+0x153>                            | je     163 <lookup_radix+0x163>
+push   rbx                                                 | push   rbx
+mov    r11,QWORD PTR [rdi]                                 | mov    r11,QWORD PTR [rdi]
+mov    r9,rsi                                              | mov    r8,rsi
+xor    edx,edx                                             | xor    edx,edx
+nop    DWORD PTR [rax+rax*1+0x0]                           | nop    DWORD PTR [rax+rax*1+0x0]
+lea    rcx,[rax*8+0x0]                                     | lea    rcx,[rax*8+0x0]
+sub    rcx,rax                                             | sub    rcx,rax
+lea    r8,[r11+rcx*8]                                      | lea    rdi,[r11+rcx*8]
+mov    rcx,QWORD PTR [r8+0x20]                             | mov    r9,QWORD PTR [rdi+0x20]
+cmp    r10,rcx                                             | cmp    r10,r9
+mov    rbx,rcx                                             | mov    rbx,r9
+cmovbe rbx,r10                                             | cmovbe rbx,r10
+test   dl,0x7                                              | test   dl,0x7
+jne    145 <lookup_radix+0x145>                            | jne    155 <lookup_radix+0x155>
+mov    rax,rbx                                             | mov    rax,rbx
+sub    rax,rdx                                             | sub    rax,rdx
+and    rax,0xfffffffffffffff8                              | and    rax,0xfffffffffffffff8
+add    rax,rdx                                             | add    rax,rdx
+jmp    9e <lookup_radix+0x9e>                              | jmp    9d <lookup_radix+0x9d>
+data16 cs nop WORD PTR [rax+rax*1+0x0]                     | data16 cs nop WORD PTR [rax+rax*1+0x0]
+data16 cs nop WORD PTR [rax+rax*1+0x0]                     | data16 cs nop WORD PTR [rax+rax*1+0x0]
+nop    DWORD PTR [rax+rax*1+0x0]                           | nop    DWORD PTR [rax+rax*1+0x0]
+mov    rsi,rdx                                             | mov    rcx,rdx
+shr    rsi,0x3                                             | shr    rcx,0x3
+movzx  edi,BYTE PTR [r8+rsi*1]                             | movzx  esi,BYTE PTR [rdi+rcx*1]
+movzx  esi,BYTE PTR [r9+rsi*1]                             | movzx  ecx,BYTE PTR [r8+rcx*1]
+cmp    dil,sil                                             | cmp    sil,cl
+jne    120 <lookup_radix+0x120>                            | jne    138 <lookup_radix+0x138>
+add    rdx,0x8                                             | add    rdx,0x8
+cmp    rdx,rax                                             | cmp    rdx,rax
+jne    80 <lookup_radix+0x80>                              | jne    80 <lookup_radix+0x80>
+cmp    rax,rbx                                             | cmp    rax,rbx
+jb     c9 <lookup_radix+0xc9>                              | jb     cd <lookup_radix+0xcd>
+jmp    e8 <lookup_radix+0xe8>                              | jmp    f6 <lookup_radix+0xf6>
+data16 cs nop WORD PTR [rax+rax*1+0x0]                     | data16 cs nop WORD PTR [rax+rax*1+0x0]
+data16 cs nop WORD PTR [rax+rax*1+0x0]                     | data16 cs nop WORD PTR [rax+rax*1+0x0]
+add    rax,0x1                                             | nop
+cmp    rbx,rax                                             | add    rax,0x1
+je     140 <lookup_radix+0x140>                            | cmp    rbx,rax
+mov    rsi,rax                                             | je     150 <lookup_radix+0x150>
+shr    rsi,0x3                                             | mov    rcx,rax
+movzx  edx,BYTE PTR [r8+rsi*1]                             | mov    edx,eax
+xor    dl,BYTE PTR [r9+rsi*1]                              | shr    rcx,0x3
+mov    esi,eax                                             | not    edx
+not    esi                                                 | movzx  esi,BYTE PTR [rdi+rcx*1]
+movzx  edx,dl                                              | and    edx,0x7
+and    esi,0x7                                             | movzx  ecx,BYTE PTR [r8+rcx*1]
+bt     edx,esi                                             | bt     esi,edx
+jae    c0 <lookup_radix+0xc0>                              | setb   sil
+mov    rdx,rax                                             | bt     ecx,edx
+cmp    rcx,rdx                                             | setb   dl
+jne    11b <lookup_radix+0x11b>                            | cmp    sil,dl
+cmp    r10,rcx                                             | je     c0 <lookup_radix+0xc0>
+je     14d <lookup_radix+0x14d>                            | mov    rdx,rax
+mov    rax,rcx                                             | cmp    r9,rdx
+not    ecx                                                 | jne    12f <lookup_radix+0x12f>
+shr    rax,0x3                                             | cmp    r10,r9
+and    ecx,0x7                                             | je     15d <lookup_radix+0x15d>
+movzx  eax,BYTE PTR [r9+rax*1]                             | mov    rax,r9
+sar    eax,cl                                              | not    r9d
+and    eax,0x1                                             | shr    rax,0x3
+movzx  eax,WORD PTR [r8+rax*2+0x28]                        | and    r9d,0x7
+cmp    ax,0xffff                                           | movzx  eax,BYTE PTR [r8+rax*1]
+jne    30 <lookup_radix+0x30>                              | bt     eax,r9d
+xor    eax,eax                                             | setb   al
+pop    rbx                                                 | movzx  eax,al
+ret                                                        | movzx  eax,WORD PTR [rdi+rax*2+0x28]
+nop                                                        | cmp    ax,0xffff
+xor    edi,esi                                             | jne    30 <lookup_radix+0x30>
+movzx  edi,dil                                             | xor    eax,eax
+bsr    eax,edi                                             | pop    rbx
+xor    eax,0x1f                                            | ret
+sub    eax,0x18                                            | nop    DWORD PTR [rax+rax*1+0x0]
+cdqe                                                       | xor    esi,ecx
+add    rdx,rax                                             | movzx  esi,sil
+jmp    eb <lookup_radix+0xeb>                              | bsr    eax,esi
+cs nop WORD PTR [rax+rax*1+0x0]                            | xor    eax,0x1f
+mov    rdx,rbx                                             | sub    eax,0x18
+jmp    eb <lookup_radix+0xeb>                              | cdqe
+mov    rax,rdx                                             | add    rdx,rax
+jmp    a3 <lookup_radix+0xa3>                              | jmp    f9 <lookup_radix+0xf9>
+mov    rax,QWORD PTR [r8+0x30]                             | xchg   ax,ax
+pop    rbx                                                 | mov    rdx,rbx
+ret                                                        | jmp    f9 <lookup_radix+0xf9>
+xor    eax,eax                                             | mov    rax,rdx
+ret                                                        | jmp    a2 <lookup_radix+0xa2>
+                                                           | mov    rax,QWORD PTR [rdi+0x30]
+                                                           | pop    rbx
+                                                           | ret
+                                                           | xor    eax,eax
+                                                           | ret

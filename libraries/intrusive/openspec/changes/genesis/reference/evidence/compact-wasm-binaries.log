@@ -1,0 +1,9 @@
+compact-node.wasm SHA-256 6613ca560b241be399802bbbe594800d57e5d615bd52d7c72a9da078712ce807
+wasm bytes 368852 code payload 350351 debug payload 0
+declared memory pages 273 32768
+compact-wasip2.wasm SHA-256 03ab395229a2e1912b345f4c1fdb7572885436d35294bdb077b6bbb40b8815cd
+wasm bytes 4218717 code payload 586780 debug payload 3431270
+declared memory pages 17 unspecified
+compact-wasip3.wasm SHA-256 798ba5fdd37771ca360a9385e7a2294b8e1e4092542e77315d6c6f2da1bacf3b
+wasm bytes 4321407 code payload 604019 debug payload 3513829
+declared memory pages 17 unspecified

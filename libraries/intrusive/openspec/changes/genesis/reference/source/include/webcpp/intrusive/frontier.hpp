@@ -97,18 +97,20 @@ class basic_frontier {
     detail::peak_buffer<T, SizeType> table_;
 
 public:
-    /** Names the commitment stored for one completed subtree. */
-    using value_type = T;
+    /** Commitment stored at an occupied height, preserving slot qualifications. */
+    using stored_type = T;
+    /** Unqualified commitment obtained by iterating completed roots. */
+    using value_type = std::remove_cv_t<T>;
     /** Names the unsigned counter used for both leaves and live roots. */
     using size_type = SizeType;
     /** Names the signed distance between iterators over occupied levels. */
     using difference_type = std::ptrdiff_t;
     /** Borrows a root without granting write access to an occupied level. */
-    using reference = value_type const&;
+    using reference = stored_type const&;
     /** Names the same read-only reference returned by both iterator types. */
     using const_reference = reference;
     /** Points to a live commitment inside an occupied slot. */
-    using pointer = value_type const*;
+    using pointer = stored_type const*;
     /** Names the pointer type returned by a const iterator. */
     using const_pointer = pointer;
     /**
@@ -134,7 +136,7 @@ public:
         default constructor and distinguishes an unused level from any valid
         commitment, including an all-zero value.
     */
-    using slot_type = std::optional<value_type>;
+    using slot_type = std::optional<stored_type>;
     /** Describes a borrowed sequence with slot zero at leaf height. */
     using storage_type = std::span<slot_type>;
     /**

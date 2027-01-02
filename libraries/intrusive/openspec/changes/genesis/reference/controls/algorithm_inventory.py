@@ -38,7 +38,7 @@ def main():
     for header in families:
         source = re.sub(r"namespace detail \{.*?\}  // namespace detail", "",
                         header.read_text(), flags=re.S)
-        overloads = Counter(re.findall(r"^\[\[nodiscard\]\].*? (\w+)\(", source, re.M))
+        overloads = Counter(re.findall(r"^\[\[nodiscard\]\].*? (?!decltype\()(\w+)\(", source, re.M))
         require(set(overloads) == set(tables[header.name].split(", ")), header.name)
         for name, count in overloads.items():
             clients = sorted(file for file, uses in calls.items() if name in uses)

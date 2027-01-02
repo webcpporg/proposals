@@ -48,8 +48,9 @@ struct zero_table {
     empty_chain const* values{};  ///< Populate the referenced table with fill first.
 
     [[nodiscard]] result<sum> operator()(std::size_t node_height) const {
-        if (!values || node_height >= values->size())
+        if (values == nullptr || node_height >= values->size()) {
             return wi::error::invalid_parameters;
+        }
         return (*values)[node_height];
     }
 };
@@ -63,7 +64,7 @@ using proof = std::array<sum, 256>;
     std::array<std::uint8_t, 8> output_bytes{};
     for (auto byte_index = output_bytes.size(); byte_index > 0;) {
         output_bytes[--byte_index] = static_cast<std::uint8_t>(node_sum);
-        node_sum >>= 8;
+        node_sum >>= 8u;
     }
     return output_bytes;
 }
@@ -73,9 +74,10 @@ using proof = std::array<sum, 256>;
 [[nodiscard]] inline result<sum> leaf_bytes(std::span<std::uint8_t const> leaf_payload,
                                             std::uint64_t leaf_sum) {
     auto hash_result = support::sha256({leaf_payload, big_endian(leaf_sum)});
-    if (!hash_result)
+    if (!hash_result) {
         return hash_result.error();
-    return sum{*hash_result, leaf_sum};
+    }
+    return sum{.digest = *hash_result, .total = leaf_sum};
 }
 
 // end::leaf[]
@@ -97,26 +99,35 @@ struct branch {
 
     [[nodiscard]] result<sum> operator()(std::size_t parent_height, sum const& left_child,
                                          sum const& right_child) const {
-        if (parent_height == 0 || parent_height > 256)
+        if (parent_height == 0 || parent_height > 256) {
             return wi::error::invalid_parameters;
-        if (right_child.total > (std::numeric_limits<std::uint64_t>::max)() - left_child.total)
+        }
+        if (right_child.total > std::numeric_limits<std::uint64_t>::max() - left_child.total) {
             return wi::error::overflow;
+        }
         auto const node_sum = left_child.total + right_child.total;
         if (version_one) {
-            if (!values)
+            if (values == nullptr) {
                 return wi::error::invalid_parameters;
+            }
             auto const& empty_child = (*values)[parent_height - 1];
-            if (node_sum == 0 && left_child == empty_child && right_child == empty_child)
+            if (node_sum == 0 && left_child == empty_child && right_child == empty_child) {
                 return (*values)[parent_height];
+            }
         }
         auto hash_result =
             version_one
-                ? support::sha256({left_child.digest, big_endian(left_child.total),
-                                   right_child.digest, big_endian(right_child.total)})
+                ? support::sha256({
+                      left_child.digest,
+                      big_endian(left_child.total),
+                      right_child.digest,
+                      big_endian(right_child.total),
+                  })
                 : support::sha256({left_child.digest, right_child.digest, big_endian(node_sum)});
-        if (!hash_result)
+        if (!hash_result) {
             return hash_result.error();
-        return sum{*hash_result, node_sum};
+        }
+        return sum{.digest = *hash_result, .total = node_sum};
     }
 };
 
@@ -126,15 +137,17 @@ struct branch {
 /// Discard the table on failure and keep it unchanged while in use.
 [[nodiscard]] inline result<void> fill(empty_chain& empty_values) {
     auto empty_leaf = leaf_bytes({}, 0);
-    if (!empty_leaf)
+    if (!empty_leaf) {
         return empty_leaf.error();
+    }
     empty_values[0] = *empty_leaf;
-    branch version_zero{nullptr, false};
+    branch const version_zero{.values = nullptr, .version_one = false};
     for (std::size_t node_height = 1; node_height < empty_values.size(); ++node_height) {
         auto const& child_value = empty_values[node_height - 1];
         auto next_value = version_zero(node_height, child_value, child_value);
-        if (!next_value)
+        if (!next_value) {
             return next_value.error();
+        }
         empty_values[node_height] = *next_value;
     }
     return {};
@@ -149,17 +162,17 @@ using tree = wi::sparse_tree<sum, wi::sparse_empty<zero_table>, wi::sparse_paren
 [[nodiscard]] inline std::string hex(sum const& node_value) {
     constexpr std::string_view hex_digits = "0123456789abcdef";
     std::string output_text;
-    for (auto input_byte : node_value.digest) {
-        output_text += hex_digits[input_byte >> 4];
-        output_text += hex_digits[input_byte & 15];
+    for (auto const input_byte : node_value.digest) {
+        output_text += hex_digits[input_byte >> 4u];
+        output_text += hex_digits[input_byte & 15u];
     }
     return output_text;
 }
 
 /// Fixed-capacity wire representation of a compressed proof.
 struct packet {
-    std::array<std::uint8_t, 2 + 256 * 40 + 32> data{};  ///< Count, explicit nodes, bitmap.
-    std::size_t length{};                                ///< Number of initialized wire bytes.
+    std::array<std::uint8_t, 2 + (256 * 40) + 32> data{};  ///< Count, explicit nodes, bitmap.
+    std::size_t length{};                                  ///< Number of initialized wire bytes.
 
     /// Borrow the written prefix while this packet is live and unchanged.
     /// Keep length within the capacity of data.
@@ -168,7 +181,7 @@ struct packet {
         return std::span(data).first(length);
     }
 
-    auto bytes() const&& = delete;
+    [[nodiscard]] auto bytes() const&& = delete;
 };
 
 /// Encode explicit siblings and one low-bit-first omission flag per height.
@@ -177,18 +190,19 @@ struct packet {
     key empty_bits{};
     auto node_count =
         wi::compress_sparse_proof<256, sum>(path_nodes, explicit_nodes, empty_bits, empty_at);
-    if (!node_count)
+    if (!node_count) {
         return node_count.error();
+    }
     packet output_bytes{};
-    output_bytes.data[0] = static_cast<std::uint8_t>(*node_count >> 8);
+    output_bytes.data[0] = static_cast<std::uint8_t>(*node_count >> 8u);
     output_bytes.data[1] = static_cast<std::uint8_t>(*node_count);
-    auto output_it = output_bytes.data.begin() + 2;
+    auto* output_it = output_bytes.data.data() + 2;
     for (auto const& node_value : std::span(explicit_nodes).first(*node_count)) {
         output_it = std::ranges::copy(node_value.digest, output_it).out;
         output_it = std::ranges::copy(big_endian(node_value.total), output_it).out;
     }
     std::ranges::copy(empty_bits, output_it);
-    output_bytes.length = 2 + *node_count * 40 + 32;
+    output_bytes.length = 2 + (*node_count * 40) + 32;
     return output_bytes;
 }
 
@@ -196,18 +210,21 @@ struct packet {
 /// Verify the reconstructed proof against a trusted anchor separately.
 [[nodiscard]] inline result<void> decode(std::span<std::uint8_t const> input_bytes,
                                          proof& path_nodes, zero_table empty_at) {
-    if (input_bytes.size() < 34)
+    if (input_bytes.size() < 34) {
         return wi::error::invalid_parameters;
-    std::size_t const node_count = 256u * input_bytes[0] + input_bytes[1];
-    if (node_count > 256 || input_bytes.size() != 34 + 40 * node_count)
+    }
+    std::size_t const node_count = (256u * input_bytes[0]) + input_bytes[1];
+    if (node_count > 256 || input_bytes.size() != 34 + (40 * node_count)) {
         return wi::error::invalid_parameters;
+    }
     proof explicit_nodes{};
     auto explicit_values = std::span(explicit_nodes).first(node_count);
     auto input_cursor = input_bytes.subspan(2);
     for (auto& node_value : explicit_values) {
         std::ranges::copy(input_cursor.first(32), node_value.digest.begin());
-        for (auto input_byte : input_cursor.subspan(32, 8))
-            node_value.total = (node_value.total << 8) | input_byte;
+        for (auto const input_byte : input_cursor.subspan(32, 8)) {
+            node_value.total = (node_value.total << 8u) | input_byte;
+        }
         input_cursor = input_cursor.subspan(40);
     }
     return wi::expand_sparse_proof<256, sum>(explicit_values, input_cursor, path_nodes, empty_at);

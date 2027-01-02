@@ -43,19 +43,38 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-# The directory names identify the example families. Two clients need only
-# structural headers, and one composition uses three sets of examples.
+# Record exactly which directory and external dependencies each client needs.
 CLIENTS = {
     "bitcoin": "bitcoin", "bitcoin_frontier": "bitcoin", "taproot": "bitcoin",
     "external_frontier": "bitcoin", "bittorrent": "torrent", "mls": "mls",
     "linked_mls": "mls", "mssmt": "mssmt", "utreexo": "utreexo",
     "consistency": "ct", "merkle_profiles": "composition", "tree": "trees",
+    "radix_quick": "radix",
+    "ipv4": "radix",
+    "ipv6": "radix",
+    "prefix_search": "radix",
+    "radix_aos": "radix",
+    "radix_soa": "radix",
+    "radix_wasm": "radix",
+    "compact": "compact",
+    "terminal": "compact", "checkpoints": "compact",
+    "burst": "buckets",
+    "hat": "buckets",
+    "external": "buckets",
+    "capacity": "buckets",
+    "rank_select": "succinct",
+    "louds": "succinct",
+    "constexpr": "succinct",
+    "static_dictionary": "succinct",
+    "autocomplete": "succinct",
 }
 
 
 def selection(program):
-    if program in ("linked_mls", "tree"):
+    if program in ("linked_mls", "tree", "terminal", "checkpoints") or CLIENTS[program] in ("radix", "succinct", "buckets"):
         return ()
+    if program == "compact":
+        return ("mssmt",)
     if program == "merkle_profiles":
         return ("torrent", "ct", "utreexo")
     return (CLIENTS[program],)

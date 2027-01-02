@@ -46,7 +46,7 @@ Addresses and targets are hexadecimal. Client helpers use shortened names.
 1afa:  je     2348                                      | 2c15:  mov    rsi,r13
 1b00:  mov    rcx,r15                                   | 2c18:  lea    rdx,[rsp+0x110]
 1b03:  shl    rcx,0x5                                   | 2c20:  mov    rcx,rbp
-1b07:  mov    rdx,QWORD PTR [rsp+0x148]                 | 2c23:  call   3f60
+1b07:  mov    rdx,QWORD PTR [rsp+0x148]                 | 2c23:  call   3f80
 1b0f:  movups xmm0,XMMWORD PTR [rdx+rcx*1]              | 2c28:  movzx  eax,BYTE PTR [rsp+0x48]
 1b13:  movups xmm1,XMMWORD PTR [rdx+rcx*1+0x10]         | 2c2d:  cmp    eax,0x1
 1b18:  movaps XMMWORD PTR [rsp+0x220],xmm1              | 2c30:  jne    2cfa
@@ -58,7 +58,7 @@ Addresses and targets are hexadecimal. Client helpers use shortened names.
 1b41:  ja     2363                                      | 2c4a:  lea    rdx,[rsp+0x10]
 1b47:  cmp    BYTE PTR [rsp+0x1e4],0x1                  | 2c4f:  lea    rcx,[rsp+0x8]
 1b4f:  mov    QWORD PTR [rsp+0x150],r15                 | 2c54:  mov    r8,rsp
-1b57:  jne    1c50                                      | 2c57:  call   49c0
+1b57:  jne    1c50                                      | 2c57:  call   49e0
 1b5d:  mov    rdi,rbp                                   | 2c5c:  cmp    BYTE PTR [rsp+0x78],0x1
 1b60:  lea    rsi,[rsp+0x160]                           | 2c61:  jne    2d9a
 1b68:  mov    rdx,r12                                   | 2c67:  movups xmm0,XMMWORD PTR [rsp+0x50]
@@ -146,719 +146,719 @@ Addresses and targets are hexadecimal. Client helpers use shortened names.
 1d1d:  cmp    BYTE PTR [rsp+r15*1+0x1e4],0x1            | 2daf:  pop    rbp
 1d26:  jne    1d10                                      | 2db0:  ret
 1d28:  test   rsi,rsi                                   | 2db1:  nop    DWORD PTR [rax+0x0]
-1d2b:  je     1cc9                                      | [carry_leaf]
-1d2d:  mov    QWORD PTR [rsp+0x158],rsi                 | 3f60:  push   rbp
-1d35:  cmp    r13,r15                                   | 3f61:  push   r15
-1d38:  jae    2014                                      | 3f63:  push   r14
-1d3e:  xchg   ax,ax                                     | 3f65:  push   r13
-1d40:  pxor   xmm0,xmm0                                 | 3f67:  push   r12
-1d44:  movdqa XMMWORD PTR [rsp+0x120],xmm0              | 3f69:  push   rbx
-1d4d:  movdqa XMMWORD PTR [rsp+0x110],xmm0              | 3f6a:  sub    rsp,0x78
-1d56:  movzx  eax,BYTE PTR [rsp+0x100]                  | 3f6e:  mov    rbx,rdi
-1d5e:  mov    BYTE PTR [rsp+0x130],al                   | 3f71:  mov    rax,QWORD PTR [rsi+0x10]
-1d65:  movdqa XMMWORD PTR [rsp+0x60],xmm0               | 3f75:  cmp    rax,0xffffffffffffffff
-1d6b:  movdqa XMMWORD PTR [rsp+0x50],xmm0               | 3f79:  je     40a3
-1d71:  movdqa XMMWORD PTR [rsp+0x40],xmm0               | 3f7f:  mov    r15,rcx
-1d77:  movdqa XMMWORD PTR [rsp+0x30],xmm0               | 3f82:  mov    r14,rsi
-1d7d:  movdqa XMMWORD PTR [rsp+0x20],xmm0               | 3f85:  mov    rcx,QWORD PTR [rsi+0x8]
-1d83:  movdqa XMMWORD PTR [rsp+0x10],xmm0               | 3f89:  mov    rsi,0xffffffffffffffff
-1d89:  movdqa XMMWORD PTR [rsp],xmm0                    | 3f90:  mov    rdi,0xffffffffffffffff
-1d8e:  movzx  eax,BYTE PTR [rbx]                        | 3f97:  shl    rdi,cl
-1d91:  mov    r14,rbp                                   | 3f9a:  cmp    rcx,0x40
-1d94:  mov    rdi,rbp                                   | 3f9e:  not    rdi
-1d97:  call   2690 <br_sha256_init>                     | 3fa1:  cmovae rdi,rsi
-1d9c:  movaps xmm0,XMMWORD PTR [rsp+0x60]               | 3fa5:  cmp    rax,rdi
-1da1:  movaps XMMWORD PTR [rsp+0xd0],xmm0               | 3fa8:  jae    410c
-1da9:  movaps xmm0,XMMWORD PTR [rsp+0x50]               | 3fae:  not    rax
-1dae:  movaps XMMWORD PTR [rsp+0xc0],xmm0               | 3fb1:  tzcnt  r12,rax
-1db6:  movaps xmm0,XMMWORD PTR [rsp+0x40]               | 3fb6:  movups xmm0,XMMWORD PTR [rdx]
-1dbb:  movaps XMMWORD PTR [rsp+0xb0],xmm0               | 3fb9:  movups xmm1,XMMWORD PTR [rdx+0x10]
-1dc3:  movdqa xmm0,XMMWORD PTR [rsp]                    | 3fbd:  movaps XMMWORD PTR [rsp+0x10],xmm1
-1dc8:  movdqa xmm1,XMMWORD PTR [rsp+0x10]               | 3fc2:  movaps XMMWORD PTR [rsp],xmm0
-1dce:  movaps xmm2,XMMWORD PTR [rsp+0x20]               | 3fc6:  mov    WORD PTR [rsp+0x20],0x100
-1dd3:  movaps xmm3,XMMWORD PTR [rsp+0x30]               | 3fcd:  test   r12,r12
-1dd8:  movaps XMMWORD PTR [rsp+0xa0],xmm3               | 3fd0:  je     4137
-1de0:  movaps XMMWORD PTR [rsp+0x90],xmm2               | 3fd6:  mov    r13d,0x21
-1de8:  movdqa XMMWORD PTR [rsp+0x80],xmm1               | 3fdc:  xor    ebp,ebp
-1df1:  movdqa XMMWORD PTR [rsp+0x70],xmm0               | 3fde:  xchg   ax,ax
-1df7:  xor    eax,eax                                   | 3fe0:  cmp    rbp,QWORD PTR [r14+0x8]
-1df9:  nop    DWORD PTR [rax+0x0]                       | 3fe4:  jae    4173
-1e00:  mov    BYTE PTR [rsp+rax*1],0x0                  | 3fea:  mov    rax,QWORD PTR [r14]
-1e04:  mov    BYTE PTR [rsp+rax*1+0x1],0x0              | 3fed:  cmp    BYTE PTR [rax+r13*1],0x0
-1e09:  mov    BYTE PTR [rsp+rax*1+0x2],0x0              | 3ff2:  je     4173
-1e0e:  mov    BYTE PTR [rsp+rax*1+0x3],0x0              | 3ff8:  lea    rcx,[rax+r13*1]
-1e13:  mov    BYTE PTR [rsp+rax*1+0x4],0x0              | 3ffc:  add    rcx,0xffffffffffffffdf
-1e18:  mov    BYTE PTR [rsp+rax*1+0x5],0x0              | 4000:  mov    QWORD PTR [rsp+0x30],rbp
-1e1d:  mov    BYTE PTR [rsp+rax*1+0x6],0x0              | 4005:  mov    rsi,QWORD PTR [r15]
-1e22:  mov    BYTE PTR [rsp+rax*1+0x7],0x0              | 4008:  lea    rdi,[rsp+0x48]
-1e27:  add    rax,0x8                                   | 400d:  lea    rdx,[rsp+0x30]
-1e2b:  cmp    rax,0x70                                  | 4012:  mov    r8,rsp
-1e2f:  jne    1e00                                      | 4015:  call   4200
-1e31:  mov    edx,0x20                                  | 401a:  movzx  eax,BYTE PTR [rsp+0x70]
-1e36:  mov    rdi,r12                                   | 401f:  cmp    al,0x1
-1e39:  lea    rbp,[rsp+0xe0]                            | 4021:  jne    41ba
-1e41:  mov    rsi,rbp                                   | 4027:  movzx  eax,BYTE PTR [rsp+0x68]
-1e44:  call   2bf0 <br_sha224_update>                   | 402c:  mov    BYTE PTR [rsp+0x20],al
-1e49:  mov    edx,0x20                                  | 4030:  movups xmm0,XMMWORD PTR [rsp+0x48]
-1e4e:  mov    rdi,r12                                   | 4035:  movups xmm1,XMMWORD PTR [rsp+0x58]
-1e51:  mov    rsi,rbp                                   | 403a:  movaps XMMWORD PTR [rsp+0x10],xmm1
-1e54:  call   2bf0 <br_sha224_update>                   | 403f:  movaps XMMWORD PTR [rsp],xmm0
-1e59:  mov    rdi,r12                                   | 4043:  mov    BYTE PTR [rsp+0x21],0x1
-1e5c:  lea    rsi,[rsp+0x1f0]                           | 4048:  inc    rbp
-1e64:  call   2ea0 <br_sha256_out>                      | 404b:  add    r13,0x22
-1e69:  xor    eax,eax                                   | 404f:  cmp    r12,rbp
-1e6b:  nop    DWORD PTR [rax+rax*1+0x0]                 | 4052:  jne    3fe0
-1e70:  mov    BYTE PTR [rsp+rax*1+0x70],0x0             | 4054:  mov    rax,QWORD PTR [r14]
-1e75:  mov    BYTE PTR [rsp+rax*1+0x71],0x0             | 4057:  mov    ecx,r12d
-1e7a:  mov    BYTE PTR [rsp+rax*1+0x72],0x0             | 405a:  shl    ecx,0x5
-1e7f:  mov    BYTE PTR [rsp+rax*1+0x73],0x0             | 405d:  lea    rcx,[rcx+r12*2]
-1e84:  mov    BYTE PTR [rsp+rax*1+0x74],0x0             | 4061:  mov    BYTE PTR [rax+rcx*1+0x21],0x0
-1e89:  mov    BYTE PTR [rsp+rax*1+0x75],0x0             | 4066:  movaps xmm0,XMMWORD PTR [rsp]
-1e8e:  mov    BYTE PTR [rsp+rax*1+0x76],0x0             | 406a:  movaps xmm1,XMMWORD PTR [rsp+0x10]
-1e93:  mov    BYTE PTR [rsp+rax*1+0x77],0x0             | 406f:  movups XMMWORD PTR [rax+rcx*1],xmm0
-1e98:  add    rax,0x8                                   | 4073:  movups XMMWORD PTR [rax+rcx*1+0x10],xmm1
-1e9c:  cmp    rax,0x70                                  | 4078:  movzx  edx,BYTE PTR [rsp+0x20]
-1ea0:  jne    1e70                                      | 407d:  mov    BYTE PTR [rax+rcx*1+0x20],dl
-1ea2:  pxor   xmm0,xmm0                                 | 4081:  mov    BYTE PTR [rax+rcx*1+0x21],0x1
-1ea6:  movdqa XMMWORD PTR [rsp+0x60],xmm0               | 4086:  xor    edx,edx
-1eac:  movdqa XMMWORD PTR [rsp+0x50],xmm0               | 4088:  nop    DWORD PTR [rax+rax*1+0x0]
-1eb2:  movdqa XMMWORD PTR [rsp+0x40],xmm0               | 4090:  mov    BYTE PTR [rax+rdx*1+0x21],0x0
-1eb8:  movdqa XMMWORD PTR [rsp+0x30],xmm0               | 4095:  add    rdx,0x22
-1ebe:  movdqa XMMWORD PTR [rsp+0x20],xmm0               | 4099:  cmp    rcx,rdx
-1ec4:  movdqa XMMWORD PTR [rsp+0x10],xmm0               | 409c:  jne    4090
-1eca:  movdqa XMMWORD PTR [rsp],xmm0                    | 409e:  jmp    4169
-1ecf:  movzx  eax,BYTE PTR [rbx]                        | 40a3:  mov    rcx,QWORD PTR [rip+0x5056]
-1ed2:  mov    rbp,r14                                   | 40aa:  shr    rcx,1
-1ed5:  mov    rdi,r14                                   | 40ad:  mov    esi,0x4
-1ed8:  call   2690 <br_sha256_init>                     | 40b2:  mov    eax,0x3
-1edd:  movaps xmm0,XMMWORD PTR [rsp+0x60]               | 40b7:  mov    r14d,0x4
-1ee2:  movaps XMMWORD PTR [rsp+0xd0],xmm0               | 40bd:  movabs rdx,0x595588bd12bf6fe8
-1eea:  movaps xmm0,XMMWORD PTR [rsp+0x50]               | 40c7:  cmp    rcx,rdx
-1eef:  movaps XMMWORD PTR [rsp+0xc0],xmm0               | 40ca:  je     40e4
-1ef7:  movaps xmm0,XMMWORD PTR [rsp+0x40]               | 40cc:  mov    rax,QWORD PTR [rip+0x5025]
-1efc:  movaps XMMWORD PTR [rsp+0xb0],xmm0               | 40d3:  lea    rdi,[rip+0x501e]
-1f04:  movdqa xmm0,XMMWORD PTR [rsp]                    | 40da:  call   QWORD PTR [rax+0x30]
-1f09:  movdqa xmm1,XMMWORD PTR [rsp+0x10]               | 40dd:  movzx  eax,al
-1f0f:  movaps xmm2,XMMWORD PTR [rsp+0x20]               | 40e0:  or     rax,0x2
-1f14:  movaps xmm3,XMMWORD PTR [rsp+0x30]               | 40e4:  mov    QWORD PTR [rbx],r14
-1f19:  movaps XMMWORD PTR [rsp+0xa0],xmm3               | 40e7:  lea    rcx,[rip+0x500a]
-1f21:  movaps XMMWORD PTR [rsp+0x90],xmm2               | 40ee:  mov    QWORD PTR [rbx+0x8],rcx
-1f29:  movdqa XMMWORD PTR [rsp+0x80],xmm1               | 40f2:  mov    QWORD PTR [rbx+0x10],rax
-1f32:  movdqa XMMWORD PTR [rsp+0x70],xmm0               | 40f6:  mov    BYTE PTR [rbx+0x18],0x2
-1f38:  xor    eax,eax                                   | 40fa:  mov    rax,rbx
-1f3a:  nop    WORD PTR [rax+rax*1+0x0]                  | 40fd:  add    rsp,0x78
-1f40:  mov    BYTE PTR [rsp+rax*1],0x0                  | 4101:  pop    rbx
-1f44:  mov    BYTE PTR [rsp+rax*1+0x1],0x0              | 4102:  pop    r12
-1f49:  mov    BYTE PTR [rsp+rax*1+0x2],0x0              | 4104:  pop    r13
-1f4e:  mov    BYTE PTR [rsp+rax*1+0x3],0x0              | 4106:  pop    r14
-1f53:  mov    BYTE PTR [rsp+rax*1+0x4],0x0              | 4108:  pop    r15
-1f58:  mov    BYTE PTR [rsp+rax*1+0x5],0x0              | 410a:  pop    rbp
-1f5d:  mov    BYTE PTR [rsp+rax*1+0x6],0x0              | 410b:  ret
-1f62:  mov    BYTE PTR [rsp+rax*1+0x7],0x0              | 410c:  mov    rcx,QWORD PTR [rip+0x4fed]
-1f67:  add    rax,0x8                                   | 4113:  shr    rcx,1
-1f6b:  cmp    rax,0x70                                  | 4116:  mov    esi,0x2
-1f6f:  jne    1f40                                      | 411b:  mov    eax,0x3
-1f71:  mov    edx,0x20                                  | 4120:  mov    r14d,0x2
-1f76:  mov    rdi,r12                                   | 4126:  movabs rdx,0x595588bd12bf6fe8
-1f79:  lea    rsi,[rsp+0x1f0]                           | 4130:  cmp    rcx,rdx
-1f81:  call   2bf0 <br_sha224_update>                   | 4133:  jne    40cc
-1f86:  mov    rdi,r12                                   | 4135:  jmp    40e4
-1f89:  lea    rsi,[rsp+0x110]                           | 4137:  mov    rax,QWORD PTR [r14]
-1f91:  call   2ea0 <br_sha256_out>                      | 413a:  mov    ecx,r12d
-1f96:  xor    eax,eax                                   | 413d:  shl    ecx,0x5
-1f98:  nop    DWORD PTR [rax+rax*1+0x0]                 | 4140:  lea    rcx,[rcx+r12*2]
-1fa0:  mov    BYTE PTR [rsp+rax*1+0x70],0x0             | 4144:  mov    BYTE PTR [rax+rcx*1+0x21],0x0
-1fa5:  mov    BYTE PTR [rsp+rax*1+0x71],0x0             | 4149:  movaps xmm0,XMMWORD PTR [rsp]
-1faa:  mov    BYTE PTR [rsp+rax*1+0x72],0x0             | 414d:  movaps xmm1,XMMWORD PTR [rsp+0x10]
-1faf:  mov    BYTE PTR [rsp+rax*1+0x73],0x0             | 4152:  movups XMMWORD PTR [rax+rcx*1],xmm0
-1fb4:  mov    BYTE PTR [rsp+rax*1+0x74],0x0             | 4156:  movups XMMWORD PTR [rax+rcx*1+0x10],xmm1
-1fb9:  mov    BYTE PTR [rsp+rax*1+0x75],0x0             | 415b:  movzx  edx,BYTE PTR [rsp+0x20]
-1fbe:  mov    BYTE PTR [rsp+rax*1+0x76],0x0             | 4160:  mov    BYTE PTR [rax+rcx*1+0x20],dl
-1fc3:  mov    BYTE PTR [rsp+rax*1+0x77],0x0             | 4164:  mov    BYTE PTR [rax+rcx*1+0x21],0x1
-1fc8:  add    rax,0x8                                   | 4169:  inc    QWORD PTR [r14+0x10]
-1fcc:  cmp    rax,0x70                                  | 416d:  mov    BYTE PTR [rbx+0x18],0x1
-1fd0:  jne    1fa0                                      | 4171:  jmp    40fa
-1fd2:  movdqa xmm0,XMMWORD PTR [rsp+0x110]              | 4173:  mov    rcx,QWORD PTR [rip+0x4f86]
-1fdb:  movdqa xmm1,XMMWORD PTR [rsp+0x120]              | 417a:  shr    rcx,1
-1fe4:  movdqa XMMWORD PTR [rsp+0xe0],xmm0               | 417d:  mov    eax,0x3
-1fed:  movdqa XMMWORD PTR [rsp+0xf0],xmm1               | 4182:  movabs rdx,0x595588bd12bf6fe8
-1ff6:  movzx  eax,BYTE PTR [rsp+0x130]                  | 418c:  cmp    rcx,rdx
-1ffe:  mov    BYTE PTR [rsp+0x100],al                   | 418f:  je     41ae
-2005:  inc    r13                                       | 4191:  mov    rax,QWORD PTR [rip+0x4f60]
-2008:  cmp    r13,r15                                   | 4198:  lea    rdi,[rip+0x4f59]
-200b:  jne    1d40                                      | 419f:  mov    esi,0x3
-2011:  mov    r13,r15                                   | 41a4:  call   QWORD PTR [rax+0x30]
-2014:  mov    rcx,r15                                   | 41a7:  movzx  eax,al
-2017:  shl    rcx,0x5                                   | 41aa:  or     rax,0x2
-201b:  add    rcx,r15                                   | 41ae:  mov    QWORD PTR [rbx],0x3
-201e:  lea    rbx,[rsp+rcx*1]                           | 41b5:  jmp    40e7
-2022:  add    rbx,0x160                                 | 41ba:  cmp    al,0x2
-2029:  pxor   xmm0,xmm0                                 | 41bc:  jne    41d4
-202d:  movdqa XMMWORD PTR [rsp+0x120],xmm0              | 41be:  mov    rax,QWORD PTR [rsp+0x58]
-2036:  movdqa XMMWORD PTR [rsp+0x110],xmm0              | 41c3:  mov    QWORD PTR [rsp+0x40],rax
-203f:  mov    al,0x1                                    | 41c8:  movups xmm0,XMMWORD PTR [rsp+0x48]
-2041:  cmp    BYTE PTR [rsp+rcx*1+0x180],0x0            | 41cd:  movaps XMMWORD PTR [rsp+0x30],xmm0
-2049:  jne    2080                                      | 41d2:  jmp    41e5
-204b:  test   BYTE PTR [rsp+0x100],0x1                  | 41d4:  xorps  xmm0,xmm0
-2053:  jne    2080                                      | 41d7:  movaps XMMWORD PTR [rsp+0x30],xmm0
-2055:  movdqu xmm0,XMMWORD PTR [rbx]                    | 41dc:  mov    QWORD PTR [rsp+0x40],0x0
-2059:  movdqu xmm1,XMMWORD PTR [rbx+0x10]               | 41e5:  mov    rax,QWORD PTR [rsp+0x40]
-205e:  pcmpeqb xmm1,XMMWORD PTR [rsp+0xf0]              | 41ea:  mov    QWORD PTR [rbx+0x10],rax
-2067:  pcmpeqb xmm0,XMMWORD PTR [rsp+0xe0]              | 41ee:  movaps xmm0,XMMWORD PTR [rsp+0x30]
-2070:  pand   xmm0,xmm1                                 | 41f3:  movups XMMWORD PTR [rbx],xmm0
-2074:  pmovmskb eax,xmm0                                | 41f6:  jmp    40f6
-2078:  cmp    eax,0xffff                                | 41fb:  nop    DWORD PTR [rax+rax*1+0x0]
+1d2b:  je     1cc9                                      | [growth_traits]
+1d2d:  mov    QWORD PTR [rsp+0x158],rsi                 | 3f80:  push   rbp
+1d35:  cmp    r13,r15                                   | 3f81:  push   r15
+1d38:  jae    2014                                      | 3f83:  push   r14
+1d3e:  xchg   ax,ax                                     | 3f85:  push   r13
+1d40:  pxor   xmm0,xmm0                                 | 3f87:  push   r12
+1d44:  movdqa XMMWORD PTR [rsp+0x120],xmm0              | 3f89:  push   rbx
+1d4d:  movdqa XMMWORD PTR [rsp+0x110],xmm0              | 3f8a:  sub    rsp,0x78
+1d56:  movzx  eax,BYTE PTR [rsp+0x100]                  | 3f8e:  mov    rbx,rdi
+1d5e:  mov    BYTE PTR [rsp+0x130],al                   | 3f91:  mov    rax,QWORD PTR [rsi+0x10]
+1d65:  movdqa XMMWORD PTR [rsp+0x60],xmm0               | 3f95:  cmp    rax,0xffffffffffffffff
+1d6b:  movdqa XMMWORD PTR [rsp+0x50],xmm0               | 3f99:  je     40c3
+1d71:  movdqa XMMWORD PTR [rsp+0x40],xmm0               | 3f9f:  mov    r15,rcx
+1d77:  movdqa XMMWORD PTR [rsp+0x30],xmm0               | 3fa2:  mov    r14,rsi
+1d7d:  movdqa XMMWORD PTR [rsp+0x20],xmm0               | 3fa5:  mov    rcx,QWORD PTR [rsi+0x8]
+1d83:  movdqa XMMWORD PTR [rsp+0x10],xmm0               | 3fa9:  mov    rsi,0xffffffffffffffff
+1d89:  movdqa XMMWORD PTR [rsp],xmm0                    | 3fb0:  mov    rdi,0xffffffffffffffff
+1d8e:  movzx  eax,BYTE PTR [rbx]                        | 3fb7:  shl    rdi,cl
+1d91:  mov    r14,rbp                                   | 3fba:  cmp    rcx,0x40
+1d94:  mov    rdi,rbp                                   | 3fbe:  not    rdi
+1d97:  call   2690 <br_sha256_init>                     | 3fc1:  cmovae rdi,rsi
+1d9c:  movaps xmm0,XMMWORD PTR [rsp+0x60]               | 3fc5:  cmp    rax,rdi
+1da1:  movaps XMMWORD PTR [rsp+0xd0],xmm0               | 3fc8:  jae    412c
+1da9:  movaps xmm0,XMMWORD PTR [rsp+0x50]               | 3fce:  not    rax
+1dae:  movaps XMMWORD PTR [rsp+0xc0],xmm0               | 3fd1:  tzcnt  r12,rax
+1db6:  movaps xmm0,XMMWORD PTR [rsp+0x40]               | 3fd6:  movups xmm0,XMMWORD PTR [rdx]
+1dbb:  movaps XMMWORD PTR [rsp+0xb0],xmm0               | 3fd9:  movups xmm1,XMMWORD PTR [rdx+0x10]
+1dc3:  movdqa xmm0,XMMWORD PTR [rsp]                    | 3fdd:  movaps XMMWORD PTR [rsp+0x10],xmm1
+1dc8:  movdqa xmm1,XMMWORD PTR [rsp+0x10]               | 3fe2:  movaps XMMWORD PTR [rsp],xmm0
+1dce:  movaps xmm2,XMMWORD PTR [rsp+0x20]               | 3fe6:  mov    WORD PTR [rsp+0x20],0x100
+1dd3:  movaps xmm3,XMMWORD PTR [rsp+0x30]               | 3fed:  test   r12,r12
+1dd8:  movaps XMMWORD PTR [rsp+0xa0],xmm3               | 3ff0:  je     4157
+1de0:  movaps XMMWORD PTR [rsp+0x90],xmm2               | 3ff6:  mov    r13d,0x21
+1de8:  movdqa XMMWORD PTR [rsp+0x80],xmm1               | 3ffc:  xor    ebp,ebp
+1df1:  movdqa XMMWORD PTR [rsp+0x70],xmm0               | 3ffe:  xchg   ax,ax
+1df7:  xor    eax,eax                                   | 4000:  cmp    rbp,QWORD PTR [r14+0x8]
+1df9:  nop    DWORD PTR [rax+0x0]                       | 4004:  jae    4193
+1e00:  mov    BYTE PTR [rsp+rax*1],0x0                  | 400a:  mov    rax,QWORD PTR [r14]
+1e04:  mov    BYTE PTR [rsp+rax*1+0x1],0x0              | 400d:  cmp    BYTE PTR [rax+r13*1],0x0
+1e09:  mov    BYTE PTR [rsp+rax*1+0x2],0x0              | 4012:  je     4193
+1e0e:  mov    BYTE PTR [rsp+rax*1+0x3],0x0              | 4018:  lea    rcx,[rax+r13*1]
+1e13:  mov    BYTE PTR [rsp+rax*1+0x4],0x0              | 401c:  add    rcx,0xffffffffffffffdf
+1e18:  mov    BYTE PTR [rsp+rax*1+0x5],0x0              | 4020:  mov    QWORD PTR [rsp+0x30],rbp
+1e1d:  mov    BYTE PTR [rsp+rax*1+0x6],0x0              | 4025:  mov    rsi,QWORD PTR [r15]
+1e22:  mov    BYTE PTR [rsp+rax*1+0x7],0x0              | 4028:  lea    rdi,[rsp+0x48]
+1e27:  add    rax,0x8                                   | 402d:  lea    rdx,[rsp+0x30]
+1e2b:  cmp    rax,0x70                                  | 4032:  mov    r8,rsp
+1e2f:  jne    1e00                                      | 4035:  call   4220
+1e31:  mov    edx,0x20                                  | 403a:  movzx  eax,BYTE PTR [rsp+0x70]
+1e36:  mov    rdi,r12                                   | 403f:  cmp    al,0x1
+1e39:  lea    rbp,[rsp+0xe0]                            | 4041:  jne    41da
+1e41:  mov    rsi,rbp                                   | 4047:  movzx  eax,BYTE PTR [rsp+0x68]
+1e44:  call   2bf0 <br_sha224_update>                   | 404c:  mov    BYTE PTR [rsp+0x20],al
+1e49:  mov    edx,0x20                                  | 4050:  movups xmm0,XMMWORD PTR [rsp+0x48]
+1e4e:  mov    rdi,r12                                   | 4055:  movups xmm1,XMMWORD PTR [rsp+0x58]
+1e51:  mov    rsi,rbp                                   | 405a:  movaps XMMWORD PTR [rsp+0x10],xmm1
+1e54:  call   2bf0 <br_sha224_update>                   | 405f:  movaps XMMWORD PTR [rsp],xmm0
+1e59:  mov    rdi,r12                                   | 4063:  mov    BYTE PTR [rsp+0x21],0x1
+1e5c:  lea    rsi,[rsp+0x1f0]                           | 4068:  inc    rbp
+1e64:  call   2ea0 <br_sha256_out>                      | 406b:  add    r13,0x22
+1e69:  xor    eax,eax                                   | 406f:  cmp    r12,rbp
+1e6b:  nop    DWORD PTR [rax+rax*1+0x0]                 | 4072:  jne    4000
+1e70:  mov    BYTE PTR [rsp+rax*1+0x70],0x0             | 4074:  mov    rax,QWORD PTR [r14]
+1e75:  mov    BYTE PTR [rsp+rax*1+0x71],0x0             | 4077:  mov    ecx,r12d
+1e7a:  mov    BYTE PTR [rsp+rax*1+0x72],0x0             | 407a:  shl    ecx,0x5
+1e7f:  mov    BYTE PTR [rsp+rax*1+0x73],0x0             | 407d:  lea    rcx,[rcx+r12*2]
+1e84:  mov    BYTE PTR [rsp+rax*1+0x74],0x0             | 4081:  mov    BYTE PTR [rax+rcx*1+0x21],0x0
+1e89:  mov    BYTE PTR [rsp+rax*1+0x75],0x0             | 4086:  movaps xmm0,XMMWORD PTR [rsp]
+1e8e:  mov    BYTE PTR [rsp+rax*1+0x76],0x0             | 408a:  movaps xmm1,XMMWORD PTR [rsp+0x10]
+1e93:  mov    BYTE PTR [rsp+rax*1+0x77],0x0             | 408f:  movups XMMWORD PTR [rax+rcx*1],xmm0
+1e98:  add    rax,0x8                                   | 4093:  movups XMMWORD PTR [rax+rcx*1+0x10],xmm1
+1e9c:  cmp    rax,0x70                                  | 4098:  movzx  edx,BYTE PTR [rsp+0x20]
+1ea0:  jne    1e70                                      | 409d:  mov    BYTE PTR [rax+rcx*1+0x20],dl
+1ea2:  pxor   xmm0,xmm0                                 | 40a1:  mov    BYTE PTR [rax+rcx*1+0x21],0x1
+1ea6:  movdqa XMMWORD PTR [rsp+0x60],xmm0               | 40a6:  xor    edx,edx
+1eac:  movdqa XMMWORD PTR [rsp+0x50],xmm0               | 40a8:  nop    DWORD PTR [rax+rax*1+0x0]
+1eb2:  movdqa XMMWORD PTR [rsp+0x40],xmm0               | 40b0:  mov    BYTE PTR [rax+rdx*1+0x21],0x0
+1eb8:  movdqa XMMWORD PTR [rsp+0x30],xmm0               | 40b5:  add    rdx,0x22
+1ebe:  movdqa XMMWORD PTR [rsp+0x20],xmm0               | 40b9:  cmp    rcx,rdx
+1ec4:  movdqa XMMWORD PTR [rsp+0x10],xmm0               | 40bc:  jne    40b0
+1eca:  movdqa XMMWORD PTR [rsp],xmm0                    | 40be:  jmp    4189
+1ecf:  movzx  eax,BYTE PTR [rbx]                        | 40c3:  mov    rcx,QWORD PTR [rip+0x5036]
+1ed2:  mov    rbp,r14                                   | 40ca:  shr    rcx,1
+1ed5:  mov    rdi,r14                                   | 40cd:  mov    esi,0x4
+1ed8:  call   2690 <br_sha256_init>                     | 40d2:  mov    eax,0x3
+1edd:  movaps xmm0,XMMWORD PTR [rsp+0x60]               | 40d7:  mov    r14d,0x4
+1ee2:  movaps XMMWORD PTR [rsp+0xd0],xmm0               | 40dd:  movabs rdx,0x595588bd12bf6fe8
+1eea:  movaps xmm0,XMMWORD PTR [rsp+0x50]               | 40e7:  cmp    rcx,rdx
+1eef:  movaps XMMWORD PTR [rsp+0xc0],xmm0               | 40ea:  je     4104
+1ef7:  movaps xmm0,XMMWORD PTR [rsp+0x40]               | 40ec:  mov    rax,QWORD PTR [rip+0x5005]
+1efc:  movaps XMMWORD PTR [rsp+0xb0],xmm0               | 40f3:  lea    rdi,[rip+0x4ffe]
+1f04:  movdqa xmm0,XMMWORD PTR [rsp]                    | 40fa:  call   QWORD PTR [rax+0x30]
+1f09:  movdqa xmm1,XMMWORD PTR [rsp+0x10]               | 40fd:  movzx  eax,al
+1f0f:  movaps xmm2,XMMWORD PTR [rsp+0x20]               | 4100:  or     rax,0x2
+1f14:  movaps xmm3,XMMWORD PTR [rsp+0x30]               | 4104:  mov    QWORD PTR [rbx],r14
+1f19:  movaps XMMWORD PTR [rsp+0xa0],xmm3               | 4107:  lea    rcx,[rip+0x4fea]
+1f21:  movaps XMMWORD PTR [rsp+0x90],xmm2               | 410e:  mov    QWORD PTR [rbx+0x8],rcx
+1f29:  movdqa XMMWORD PTR [rsp+0x80],xmm1               | 4112:  mov    QWORD PTR [rbx+0x10],rax
+1f32:  movdqa XMMWORD PTR [rsp+0x70],xmm0               | 4116:  mov    BYTE PTR [rbx+0x18],0x2
+1f38:  xor    eax,eax                                   | 411a:  mov    rax,rbx
+1f3a:  nop    WORD PTR [rax+rax*1+0x0]                  | 411d:  add    rsp,0x78
+1f40:  mov    BYTE PTR [rsp+rax*1],0x0                  | 4121:  pop    rbx
+1f44:  mov    BYTE PTR [rsp+rax*1+0x1],0x0              | 4122:  pop    r12
+1f49:  mov    BYTE PTR [rsp+rax*1+0x2],0x0              | 4124:  pop    r13
+1f4e:  mov    BYTE PTR [rsp+rax*1+0x3],0x0              | 4126:  pop    r14
+1f53:  mov    BYTE PTR [rsp+rax*1+0x4],0x0              | 4128:  pop    r15
+1f58:  mov    BYTE PTR [rsp+rax*1+0x5],0x0              | 412a:  pop    rbp
+1f5d:  mov    BYTE PTR [rsp+rax*1+0x6],0x0              | 412b:  ret
+1f62:  mov    BYTE PTR [rsp+rax*1+0x7],0x0              | 412c:  mov    rcx,QWORD PTR [rip+0x4fcd]
+1f67:  add    rax,0x8                                   | 4133:  shr    rcx,1
+1f6b:  cmp    rax,0x70                                  | 4136:  mov    esi,0x2
+1f6f:  jne    1f40                                      | 413b:  mov    eax,0x3
+1f71:  mov    edx,0x20                                  | 4140:  mov    r14d,0x2
+1f76:  mov    rdi,r12                                   | 4146:  movabs rdx,0x595588bd12bf6fe8
+1f79:  lea    rsi,[rsp+0x1f0]                           | 4150:  cmp    rcx,rdx
+1f81:  call   2bf0 <br_sha224_update>                   | 4153:  jne    40ec
+1f86:  mov    rdi,r12                                   | 4155:  jmp    4104
+1f89:  lea    rsi,[rsp+0x110]                           | 4157:  mov    rax,QWORD PTR [r14]
+1f91:  call   2ea0 <br_sha256_out>                      | 415a:  mov    ecx,r12d
+1f96:  xor    eax,eax                                   | 415d:  shl    ecx,0x5
+1f98:  nop    DWORD PTR [rax+rax*1+0x0]                 | 4160:  lea    rcx,[rcx+r12*2]
+1fa0:  mov    BYTE PTR [rsp+rax*1+0x70],0x0             | 4164:  mov    BYTE PTR [rax+rcx*1+0x21],0x0
+1fa5:  mov    BYTE PTR [rsp+rax*1+0x71],0x0             | 4169:  movaps xmm0,XMMWORD PTR [rsp]
+1faa:  mov    BYTE PTR [rsp+rax*1+0x72],0x0             | 416d:  movaps xmm1,XMMWORD PTR [rsp+0x10]
+1faf:  mov    BYTE PTR [rsp+rax*1+0x73],0x0             | 4172:  movups XMMWORD PTR [rax+rcx*1],xmm0
+1fb4:  mov    BYTE PTR [rsp+rax*1+0x74],0x0             | 4176:  movups XMMWORD PTR [rax+rcx*1+0x10],xmm1
+1fb9:  mov    BYTE PTR [rsp+rax*1+0x75],0x0             | 417b:  movzx  edx,BYTE PTR [rsp+0x20]
+1fbe:  mov    BYTE PTR [rsp+rax*1+0x76],0x0             | 4180:  mov    BYTE PTR [rax+rcx*1+0x20],dl
+1fc3:  mov    BYTE PTR [rsp+rax*1+0x77],0x0             | 4184:  mov    BYTE PTR [rax+rcx*1+0x21],0x1
+1fc8:  add    rax,0x8                                   | 4189:  inc    QWORD PTR [r14+0x10]
+1fcc:  cmp    rax,0x70                                  | 418d:  mov    BYTE PTR [rbx+0x18],0x1
+1fd0:  jne    1fa0                                      | 4191:  jmp    411a
+1fd2:  movdqa xmm0,XMMWORD PTR [rsp+0x110]              | 4193:  mov    rcx,QWORD PTR [rip+0x4f66]
+1fdb:  movdqa xmm1,XMMWORD PTR [rsp+0x120]              | 419a:  shr    rcx,1
+1fe4:  movdqa XMMWORD PTR [rsp+0xe0],xmm0               | 419d:  mov    eax,0x3
+1fed:  movdqa XMMWORD PTR [rsp+0xf0],xmm1               | 41a2:  movabs rdx,0x595588bd12bf6fe8
+1ff6:  movzx  eax,BYTE PTR [rsp+0x130]                  | 41ac:  cmp    rcx,rdx
+1ffe:  mov    BYTE PTR [rsp+0x100],al                   | 41af:  je     41ce
+2005:  inc    r13                                       | 41b1:  mov    rax,QWORD PTR [rip+0x4f40]
+2008:  cmp    r13,r15                                   | 41b8:  lea    rdi,[rip+0x4f39]
+200b:  jne    1d40                                      | 41bf:  mov    esi,0x3
+2011:  mov    r13,r15                                   | 41c4:  call   QWORD PTR [rax+0x30]
+2014:  mov    rcx,r15                                   | 41c7:  movzx  eax,al
+2017:  shl    rcx,0x5                                   | 41ca:  or     rax,0x2
+201b:  add    rcx,r15                                   | 41ce:  mov    QWORD PTR [rbx],0x3
+201e:  lea    rbx,[rsp+rcx*1]                           | 41d5:  jmp    4107
+2022:  add    rbx,0x160                                 | 41da:  cmp    al,0x2
+2029:  pxor   xmm0,xmm0                                 | 41dc:  jne    41f4
+202d:  movdqa XMMWORD PTR [rsp+0x120],xmm0              | 41de:  mov    rax,QWORD PTR [rsp+0x58]
+2036:  movdqa XMMWORD PTR [rsp+0x110],xmm0              | 41e3:  mov    QWORD PTR [rsp+0x40],rax
+203f:  mov    al,0x1                                    | 41e8:  movups xmm0,XMMWORD PTR [rsp+0x48]
+2041:  cmp    BYTE PTR [rsp+rcx*1+0x180],0x0            | 41ed:  movaps XMMWORD PTR [rsp+0x30],xmm0
+2049:  jne    2080                                      | 41f2:  jmp    4205
+204b:  test   BYTE PTR [rsp+0x100],0x1                  | 41f4:  xorps  xmm0,xmm0
+2053:  jne    2080                                      | 41f7:  movaps XMMWORD PTR [rsp+0x30],xmm0
+2055:  movdqu xmm0,XMMWORD PTR [rbx]                    | 41fc:  mov    QWORD PTR [rsp+0x40],0x0
+2059:  movdqu xmm1,XMMWORD PTR [rbx+0x10]               | 4205:  mov    rax,QWORD PTR [rsp+0x40]
+205e:  pcmpeqb xmm1,XMMWORD PTR [rsp+0xf0]              | 420a:  mov    QWORD PTR [rbx+0x10],rax
+2067:  pcmpeqb xmm0,XMMWORD PTR [rsp+0xe0]              | 420e:  movaps xmm0,XMMWORD PTR [rsp+0x30]
+2070:  pand   xmm0,xmm1                                 | 4213:  movups XMMWORD PTR [rbx],xmm0
+2074:  pmovmskb eax,xmm0                                | 4216:  jmp    4116
+2078:  cmp    eax,0xffff                                | 421b:  nop    DWORD PTR [rax+rax*1+0x0]
 207d:  sete   al                                        | [hash_provider]
-2080:  mov    BYTE PTR [rsp+0x130],al                   | 4200:  push   rbp
-2087:  pxor   xmm0,xmm0                                 | 4201:  push   r15
-208b:  movdqa XMMWORD PTR [rsp+0x60],xmm0               | 4203:  push   r14
-2091:  movdqa XMMWORD PTR [rsp+0x50],xmm0               | 4205:  push   rbx
-2097:  movdqa XMMWORD PTR [rsp+0x40],xmm0               | 4206:  sub    rsp,0x78
-209d:  movdqa XMMWORD PTR [rsp+0x30],xmm0               | 420a:  mov    r14,rsi
-20a3:  movdqa XMMWORD PTR [rsp+0x20],xmm0               | 420d:  mov    rbx,rdi
-20a9:  movdqa XMMWORD PTR [rsp+0x10],xmm0               | 4210:  mov    bpl,0x1
-20af:  movdqa XMMWORD PTR [rsp],xmm0                    | 4213:  cmp    BYTE PTR [rcx+0x20],0x0
-20b4:  lea    rax,[rip+0x20c5]                          | 4217:  jne    424d
-20bb:  movzx  eax,BYTE PTR [rax]                        | 4219:  cmp    BYTE PTR [r8+0x20],0x0
-20be:  mov    rdi,rbp                                   | 421e:  jne    424d
-20c1:  call   2690 <br_sha256_init>                     | 4220:  movdqu xmm0,XMMWORD PTR [rcx]
-20c6:  movaps xmm0,XMMWORD PTR [rsp+0x60]               | 4224:  movdqu xmm1,XMMWORD PTR [rcx+0x10]
-20cb:  movaps XMMWORD PTR [rsp+0xd0],xmm0               | 4229:  movdqu xmm2,XMMWORD PTR [r8]
-20d3:  movaps xmm0,XMMWORD PTR [rsp+0x50]               | 422e:  pcmpeqb xmm2,xmm0
-20d8:  movaps XMMWORD PTR [rsp+0xc0],xmm0               | 4232:  movdqu xmm0,XMMWORD PTR [r8+0x10]
-20e0:  movaps xmm0,XMMWORD PTR [rsp+0x40]               | 4238:  pcmpeqb xmm0,xmm1
-20e5:  movaps XMMWORD PTR [rsp+0xb0],xmm0               | 423c:  pand   xmm0,xmm2
-20ed:  movdqa xmm0,XMMWORD PTR [rsp]                    | 4240:  pmovmskb eax,xmm0
-20f2:  movdqa xmm1,XMMWORD PTR [rsp+0x10]               | 4244:  cmp    eax,0xffff
-20f8:  movaps xmm2,XMMWORD PTR [rsp+0x20]               | 4249:  sete   bpl
-20fd:  movaps xmm3,XMMWORD PTR [rsp+0x30]               | 424d:  mov    QWORD PTR [rsp+0x20],rcx
-2102:  movaps XMMWORD PTR [rsp+0xa0],xmm3               | 4252:  mov    QWORD PTR [rsp+0x28],0x20
-210a:  movaps XMMWORD PTR [rsp+0x90],xmm2               | 425b:  mov    QWORD PTR [rsp+0x30],r8
-2112:  movdqa XMMWORD PTR [rsp+0x80],xmm1               | 4260:  mov    QWORD PTR [rsp+0x38],0x20
-211b:  movdqa XMMWORD PTR [rsp+0x70],xmm0               | 4269:  lea    r15,[rsp+0x50]
-2121:  xor    eax,eax                                   | 426e:  lea    rdx,[rsp+0x20]
-2123:  data16 data16 data16 cs nop WORD PTR [rax+rax*1+0x0] | 4273:  mov    ecx,0x2
-2130:  mov    BYTE PTR [rsp+rax*1],0x0                  | 4278:  mov    rdi,r15
-2134:  mov    BYTE PTR [rsp+rax*1+0x1],0x0              | 427b:  mov    rsi,r14
-2139:  mov    BYTE PTR [rsp+rax*1+0x2],0x0              | 427e:  call   4370
-213e:  mov    BYTE PTR [rsp+rax*1+0x3],0x0              | 4283:  movzx  eax,BYTE PTR [rsp+0x70]
-2143:  mov    BYTE PTR [rsp+rax*1+0x4],0x0              | 4288:  cmp    al,0x1
-2148:  mov    BYTE PTR [rsp+rax*1+0x5],0x0              | 428a:  jne    42d7
-214d:  mov    BYTE PTR [rsp+rax*1+0x6],0x0              | 428c:  mov    QWORD PTR [rsp],r15
-2152:  mov    BYTE PTR [rsp+rax*1+0x7],0x0              | 4290:  mov    QWORD PTR [rsp+0x8],0x20
-2157:  add    rax,0x8                                   | 4299:  lea    rdi,[rsp+0x20]
-215b:  cmp    rax,0x70                                  | 429e:  mov    rdx,rsp
-215f:  jne    2130                                      | 42a1:  mov    ecx,0x1
-2161:  mov    edx,0x20                                  | 42a6:  mov    rsi,r14
-2166:  mov    rdi,r12                                   | 42a9:  call   4370
-2169:  mov    rsi,rbx                                   | 42ae:  movzx  eax,BYTE PTR [rsp+0x40]
-216c:  call   2bf0 <br_sha224_update>                   | 42b3:  cmp    al,0x1
-2171:  mov    edx,0x20                                  | 42b5:  jne    42f2
-2176:  mov    rdi,r12                                   | 42b7:  movaps xmm0,XMMWORD PTR [rsp+0x20]
-2179:  lea    rsi,[rsp+0xe0]                            | 42bc:  movdqa xmm1,XMMWORD PTR [rsp+0x30]
-2181:  call   2bf0 <br_sha224_update>                   | 42c2:  movdqu XMMWORD PTR [rbx+0x10],xmm1
-2186:  mov    rdi,r12                                   | 42c7:  movups XMMWORD PTR [rbx],xmm0
-2189:  lea    rsi,[rsp+0x1f0]                           | 42ca:  mov    BYTE PTR [rbx+0x20],bpl
-2191:  call   2ea0 <br_sha256_out>                      | 42ce:  mov    BYTE PTR [rbx+0x28],0x1
-2196:  xor    eax,eax                                   | 42d2:  jmp    435d
-2198:  nop    DWORD PTR [rax+rax*1+0x0]                 | 42d7:  cmp    al,0x2
-21a0:  mov    BYTE PTR [rsp+rax*1+0x70],0x0             | 42d9:  jne    430b
-21a5:  mov    BYTE PTR [rsp+rax*1+0x71],0x0             | 42db:  mov    rax,QWORD PTR [rsp+0x60]
-21aa:  mov    BYTE PTR [rsp+rax*1+0x72],0x0             | 42e0:  mov    QWORD PTR [rsp+0x10],rax
-21af:  mov    BYTE PTR [rsp+rax*1+0x73],0x0             | 42e5:  movdqu xmm0,XMMWORD PTR [rsp+0x50]
-21b4:  mov    BYTE PTR [rsp+rax*1+0x74],0x0             | 42eb:  movdqa XMMWORD PTR [rsp],xmm0
-21b9:  mov    BYTE PTR [rsp+rax*1+0x75],0x0             | 42f0:  jmp    431d
-21be:  mov    BYTE PTR [rsp+rax*1+0x76],0x0             | 42f2:  cmp    al,0x2
-21c3:  mov    BYTE PTR [rsp+rax*1+0x77],0x0             | 42f4:  je     4332
-21c8:  add    rax,0x8                                   | 42f6:  pxor   xmm0,xmm0
-21cc:  cmp    rax,0x70                                  | 42fa:  movdqa XMMWORD PTR [rsp+0x50],xmm0
-21d0:  jne    21a0                                      | 4300:  mov    QWORD PTR [rsp+0x60],0x0
-21d2:  pxor   xmm0,xmm0                                 | 4309:  jmp    4348
-21d6:  movdqa XMMWORD PTR [rsp+0x60],xmm0               | 430b:  pxor   xmm0,xmm0
-21dc:  movdqa XMMWORD PTR [rsp+0x50],xmm0               | 430f:  movdqa XMMWORD PTR [rsp],xmm0
-21e2:  movdqa XMMWORD PTR [rsp+0x40],xmm0               | 4314:  mov    QWORD PTR [rsp+0x10],0x0
-21e8:  movdqa XMMWORD PTR [rsp+0x30],xmm0               | 431d:  mov    rax,QWORD PTR [rsp+0x10]
-21ee:  movdqa XMMWORD PTR [rsp+0x20],xmm0               | 4322:  mov    QWORD PTR [rsp+0x30],rax
-21f4:  movdqa XMMWORD PTR [rsp+0x10],xmm0               | 4327:  movdqa xmm0,XMMWORD PTR [rsp]
-21fa:  movdqa XMMWORD PTR [rsp],xmm0                    | 432c:  movdqa XMMWORD PTR [rsp+0x20],xmm0
-21ff:  lea    rbx,[rip+0x1f7a]                          | 4332:  mov    rax,QWORD PTR [rsp+0x30]
-2206:  movzx  eax,BYTE PTR [rbx]                        | 4337:  mov    QWORD PTR [rsp+0x60],rax
-2209:  mov    rdi,rbp                                   | 433c:  movdqa xmm0,XMMWORD PTR [rsp+0x20]
-220c:  call   2690 <br_sha256_init>                     | 4342:  movdqa XMMWORD PTR [rsp+0x50],xmm0
-2211:  movaps xmm0,XMMWORD PTR [rsp+0x60]               | 4348:  mov    rax,QWORD PTR [rsp+0x60]
-2216:  movaps XMMWORD PTR [rsp+0xd0],xmm0               | 434d:  mov    QWORD PTR [rbx+0x10],rax
-221e:  movaps xmm0,XMMWORD PTR [rsp+0x50]               | 4351:  movaps xmm0,XMMWORD PTR [rsp+0x50]
-2223:  movaps XMMWORD PTR [rsp+0xc0],xmm0               | 4356:  movups XMMWORD PTR [rbx],xmm0
-222b:  movaps xmm0,XMMWORD PTR [rsp+0x40]               | 4359:  mov    BYTE PTR [rbx+0x28],0x2
-2230:  movaps XMMWORD PTR [rsp+0xb0],xmm0               | 435d:  mov    rax,rbx
-2238:  movdqa xmm0,XMMWORD PTR [rsp]                    | 4360:  add    rsp,0x78
-223d:  movdqa xmm1,XMMWORD PTR [rsp+0x10]               | 4364:  pop    rbx
-2243:  movaps xmm2,XMMWORD PTR [rsp+0x20]               | 4365:  pop    r14
-2248:  movaps xmm3,XMMWORD PTR [rsp+0x30]               | 4367:  pop    r15
-224d:  movaps XMMWORD PTR [rsp+0xa0],xmm3               | 4369:  pop    rbp
-2255:  movaps XMMWORD PTR [rsp+0x90],xmm2               | 436a:  ret
-225d:  movdqa XMMWORD PTR [rsp+0x80],xmm1               | 436b:  nop    DWORD PTR [rax+rax*1+0x0]
+2080:  mov    BYTE PTR [rsp+0x130],al                   | 4220:  push   rbp
+2087:  pxor   xmm0,xmm0                                 | 4221:  push   r15
+208b:  movdqa XMMWORD PTR [rsp+0x60],xmm0               | 4223:  push   r14
+2091:  movdqa XMMWORD PTR [rsp+0x50],xmm0               | 4225:  push   rbx
+2097:  movdqa XMMWORD PTR [rsp+0x40],xmm0               | 4226:  sub    rsp,0x78
+209d:  movdqa XMMWORD PTR [rsp+0x30],xmm0               | 422a:  mov    r14,rsi
+20a3:  movdqa XMMWORD PTR [rsp+0x20],xmm0               | 422d:  mov    rbx,rdi
+20a9:  movdqa XMMWORD PTR [rsp+0x10],xmm0               | 4230:  mov    bpl,0x1
+20af:  movdqa XMMWORD PTR [rsp],xmm0                    | 4233:  cmp    BYTE PTR [rcx+0x20],0x0
+20b4:  lea    rax,[rip+0x20c5]                          | 4237:  jne    426d
+20bb:  movzx  eax,BYTE PTR [rax]                        | 4239:  cmp    BYTE PTR [r8+0x20],0x0
+20be:  mov    rdi,rbp                                   | 423e:  jne    426d
+20c1:  call   2690 <br_sha256_init>                     | 4240:  movdqu xmm0,XMMWORD PTR [rcx]
+20c6:  movaps xmm0,XMMWORD PTR [rsp+0x60]               | 4244:  movdqu xmm1,XMMWORD PTR [rcx+0x10]
+20cb:  movaps XMMWORD PTR [rsp+0xd0],xmm0               | 4249:  movdqu xmm2,XMMWORD PTR [r8]
+20d3:  movaps xmm0,XMMWORD PTR [rsp+0x50]               | 424e:  pcmpeqb xmm2,xmm0
+20d8:  movaps XMMWORD PTR [rsp+0xc0],xmm0               | 4252:  movdqu xmm0,XMMWORD PTR [r8+0x10]
+20e0:  movaps xmm0,XMMWORD PTR [rsp+0x40]               | 4258:  pcmpeqb xmm0,xmm1
+20e5:  movaps XMMWORD PTR [rsp+0xb0],xmm0               | 425c:  pand   xmm0,xmm2
+20ed:  movdqa xmm0,XMMWORD PTR [rsp]                    | 4260:  pmovmskb eax,xmm0
+20f2:  movdqa xmm1,XMMWORD PTR [rsp+0x10]               | 4264:  cmp    eax,0xffff
+20f8:  movaps xmm2,XMMWORD PTR [rsp+0x20]               | 4269:  sete   bpl
+20fd:  movaps xmm3,XMMWORD PTR [rsp+0x30]               | 426d:  mov    QWORD PTR [rsp+0x20],rcx
+2102:  movaps XMMWORD PTR [rsp+0xa0],xmm3               | 4272:  mov    QWORD PTR [rsp+0x28],0x20
+210a:  movaps XMMWORD PTR [rsp+0x90],xmm2               | 427b:  mov    QWORD PTR [rsp+0x30],r8
+2112:  movdqa XMMWORD PTR [rsp+0x80],xmm1               | 4280:  mov    QWORD PTR [rsp+0x38],0x20
+211b:  movdqa XMMWORD PTR [rsp+0x70],xmm0               | 4289:  lea    r15,[rsp+0x50]
+2121:  xor    eax,eax                                   | 428e:  lea    rdx,[rsp+0x20]
+2123:  data16 data16 data16 cs nop WORD PTR [rax+rax*1+0x0] | 4293:  mov    ecx,0x2
+2130:  mov    BYTE PTR [rsp+rax*1],0x0                  | 4298:  mov    rdi,r15
+2134:  mov    BYTE PTR [rsp+rax*1+0x1],0x0              | 429b:  mov    rsi,r14
+2139:  mov    BYTE PTR [rsp+rax*1+0x2],0x0              | 429e:  call   4390
+213e:  mov    BYTE PTR [rsp+rax*1+0x3],0x0              | 42a3:  movzx  eax,BYTE PTR [rsp+0x70]
+2143:  mov    BYTE PTR [rsp+rax*1+0x4],0x0              | 42a8:  cmp    al,0x1
+2148:  mov    BYTE PTR [rsp+rax*1+0x5],0x0              | 42aa:  jne    42f7
+214d:  mov    BYTE PTR [rsp+rax*1+0x6],0x0              | 42ac:  mov    QWORD PTR [rsp],r15
+2152:  mov    BYTE PTR [rsp+rax*1+0x7],0x0              | 42b0:  mov    QWORD PTR [rsp+0x8],0x20
+2157:  add    rax,0x8                                   | 42b9:  lea    rdi,[rsp+0x20]
+215b:  cmp    rax,0x70                                  | 42be:  mov    rdx,rsp
+215f:  jne    2130                                      | 42c1:  mov    ecx,0x1
+2161:  mov    edx,0x20                                  | 42c6:  mov    rsi,r14
+2166:  mov    rdi,r12                                   | 42c9:  call   4390
+2169:  mov    rsi,rbx                                   | 42ce:  movzx  eax,BYTE PTR [rsp+0x40]
+216c:  call   2bf0 <br_sha224_update>                   | 42d3:  cmp    al,0x1
+2171:  mov    edx,0x20                                  | 42d5:  jne    4312
+2176:  mov    rdi,r12                                   | 42d7:  movaps xmm0,XMMWORD PTR [rsp+0x20]
+2179:  lea    rsi,[rsp+0xe0]                            | 42dc:  movdqa xmm1,XMMWORD PTR [rsp+0x30]
+2181:  call   2bf0 <br_sha224_update>                   | 42e2:  movdqu XMMWORD PTR [rbx+0x10],xmm1
+2186:  mov    rdi,r12                                   | 42e7:  movups XMMWORD PTR [rbx],xmm0
+2189:  lea    rsi,[rsp+0x1f0]                           | 42ea:  mov    BYTE PTR [rbx+0x20],bpl
+2191:  call   2ea0 <br_sha256_out>                      | 42ee:  mov    BYTE PTR [rbx+0x28],0x1
+2196:  xor    eax,eax                                   | 42f2:  jmp    437d
+2198:  nop    DWORD PTR [rax+rax*1+0x0]                 | 42f7:  cmp    al,0x2
+21a0:  mov    BYTE PTR [rsp+rax*1+0x70],0x0             | 42f9:  jne    432b
+21a5:  mov    BYTE PTR [rsp+rax*1+0x71],0x0             | 42fb:  mov    rax,QWORD PTR [rsp+0x60]
+21aa:  mov    BYTE PTR [rsp+rax*1+0x72],0x0             | 4300:  mov    QWORD PTR [rsp+0x10],rax
+21af:  mov    BYTE PTR [rsp+rax*1+0x73],0x0             | 4305:  movdqu xmm0,XMMWORD PTR [rsp+0x50]
+21b4:  mov    BYTE PTR [rsp+rax*1+0x74],0x0             | 430b:  movdqa XMMWORD PTR [rsp],xmm0
+21b9:  mov    BYTE PTR [rsp+rax*1+0x75],0x0             | 4310:  jmp    433d
+21be:  mov    BYTE PTR [rsp+rax*1+0x76],0x0             | 4312:  cmp    al,0x2
+21c3:  mov    BYTE PTR [rsp+rax*1+0x77],0x0             | 4314:  je     4352
+21c8:  add    rax,0x8                                   | 4316:  pxor   xmm0,xmm0
+21cc:  cmp    rax,0x70                                  | 431a:  movdqa XMMWORD PTR [rsp+0x50],xmm0
+21d0:  jne    21a0                                      | 4320:  mov    QWORD PTR [rsp+0x60],0x0
+21d2:  pxor   xmm0,xmm0                                 | 4329:  jmp    4368
+21d6:  movdqa XMMWORD PTR [rsp+0x60],xmm0               | 432b:  pxor   xmm0,xmm0
+21dc:  movdqa XMMWORD PTR [rsp+0x50],xmm0               | 432f:  movdqa XMMWORD PTR [rsp],xmm0
+21e2:  movdqa XMMWORD PTR [rsp+0x40],xmm0               | 4334:  mov    QWORD PTR [rsp+0x10],0x0
+21e8:  movdqa XMMWORD PTR [rsp+0x30],xmm0               | 433d:  mov    rax,QWORD PTR [rsp+0x10]
+21ee:  movdqa XMMWORD PTR [rsp+0x20],xmm0               | 4342:  mov    QWORD PTR [rsp+0x30],rax
+21f4:  movdqa XMMWORD PTR [rsp+0x10],xmm0               | 4347:  movdqa xmm0,XMMWORD PTR [rsp]
+21fa:  movdqa XMMWORD PTR [rsp],xmm0                    | 434c:  movdqa XMMWORD PTR [rsp+0x20],xmm0
+21ff:  lea    rbx,[rip+0x1f7a]                          | 4352:  mov    rax,QWORD PTR [rsp+0x30]
+2206:  movzx  eax,BYTE PTR [rbx]                        | 4357:  mov    QWORD PTR [rsp+0x60],rax
+2209:  mov    rdi,rbp                                   | 435c:  movdqa xmm0,XMMWORD PTR [rsp+0x20]
+220c:  call   2690 <br_sha256_init>                     | 4362:  movdqa XMMWORD PTR [rsp+0x50],xmm0
+2211:  movaps xmm0,XMMWORD PTR [rsp+0x60]               | 4368:  mov    rax,QWORD PTR [rsp+0x60]
+2216:  movaps XMMWORD PTR [rsp+0xd0],xmm0               | 436d:  mov    QWORD PTR [rbx+0x10],rax
+221e:  movaps xmm0,XMMWORD PTR [rsp+0x50]               | 4371:  movaps xmm0,XMMWORD PTR [rsp+0x50]
+2223:  movaps XMMWORD PTR [rsp+0xc0],xmm0               | 4376:  movups XMMWORD PTR [rbx],xmm0
+222b:  movaps xmm0,XMMWORD PTR [rsp+0x40]               | 4379:  mov    BYTE PTR [rbx+0x28],0x2
+2230:  movaps XMMWORD PTR [rsp+0xb0],xmm0               | 437d:  mov    rax,rbx
+2238:  movdqa xmm0,XMMWORD PTR [rsp]                    | 4380:  add    rsp,0x78
+223d:  movdqa xmm1,XMMWORD PTR [rsp+0x10]               | 4384:  pop    rbx
+2243:  movaps xmm2,XMMWORD PTR [rsp+0x20]               | 4385:  pop    r14
+2248:  movaps xmm3,XMMWORD PTR [rsp+0x30]               | 4387:  pop    r15
+224d:  movaps XMMWORD PTR [rsp+0xa0],xmm3               | 4389:  pop    rbp
+2255:  movaps XMMWORD PTR [rsp+0x90],xmm2               | 438a:  ret
+225d:  movdqa XMMWORD PTR [rsp+0x80],xmm1               | 438b:  nop    DWORD PTR [rax+rax*1+0x0]
 2266:  movdqa XMMWORD PTR [rsp+0x70],xmm0               | [hash_provider]
-226c:  xor    eax,eax                                   | 4370:  push   rbp
-226e:  xchg   ax,ax                                     | 4371:  push   r15
-2270:  mov    BYTE PTR [rsp+rax*1],0x0                  | 4373:  push   r14
-2274:  mov    BYTE PTR [rsp+rax*1+0x1],0x0              | 4375:  push   r13
-2279:  mov    BYTE PTR [rsp+rax*1+0x2],0x0              | 4377:  push   r12
-227e:  mov    BYTE PTR [rsp+rax*1+0x3],0x0              | 4379:  push   rbx
-2283:  mov    BYTE PTR [rsp+rax*1+0x4],0x0              | 437a:  sub    rsp,0x148
-2288:  mov    BYTE PTR [rsp+rax*1+0x5],0x0              | 4381:  mov    r14,rcx
-228d:  mov    BYTE PTR [rsp+rax*1+0x6],0x0              | 4384:  mov    r15,rdx
-2292:  mov    BYTE PTR [rsp+rax*1+0x7],0x0              | 4387:  mov    rbx,rdi
-2297:  add    rax,0x8                                   | 438a:  xorps  xmm0,xmm0
-229b:  cmp    rax,0x70                                  | 438d:  movaps XMMWORD PTR [rsp+0x100],xmm0
-229f:  jne    2270                                      | 4395:  movaps XMMWORD PTR [rsp+0xf0],xmm0
-22a1:  mov    edx,0x20                                  | 439d:  movaps XMMWORD PTR [rsp+0xe0],xmm0
-22a6:  mov    rdi,r12                                   | 43a5:  movaps XMMWORD PTR [rsp+0xd0],xmm0
-22a9:  lea    rsi,[rsp+0x1f0]                           | 43ad:  movaps XMMWORD PTR [rsp+0xc0],xmm0
-22b1:  call   2bf0 <br_sha224_update>                   | 43b5:  movaps XMMWORD PTR [rsp+0xb0],xmm0
-22b6:  mov    rdi,r12                                   | 43bd:  movaps XMMWORD PTR [rsp+0xa0],xmm0
-22b9:  lea    rsi,[rsp+0x110]                           | 43c5:  movaps XMMWORD PTR [rsp+0x90],xmm0
-22c1:  call   2ea0 <br_sha256_out>                      | 43cd:  mov    WORD PTR [rsp+0x110],0x0
-22c6:  xor    eax,eax                                   | 43d7:  lea    rax,[rip+0x2342]
-22c8:  nop    DWORD PTR [rax+rax*1+0x0]                 | 43de:  movzx  eax,BYTE PTR [rax]
-22d0:  mov    BYTE PTR [rsp+rax*1+0x70],0x0             | 43e1:  lea    rdi,[rsp+0x90]
-22d5:  mov    BYTE PTR [rsp+rax*1+0x71],0x0             | 43e9:  call   4e00 <br_sha256_init>
-22da:  mov    BYTE PTR [rsp+rax*1+0x72],0x0             | 43ee:  mov    QWORD PTR [rsp+0x100],0x20
-22df:  mov    BYTE PTR [rsp+rax*1+0x73],0x0             | 43fa:  mov    QWORD PTR [rsp+0x108],0x20
-22e4:  mov    BYTE PTR [rsp+rax*1+0x74],0x0             | 4406:  mov    WORD PTR [rsp+0x110],0x100
-22e9:  mov    BYTE PTR [rsp+rax*1+0x75],0x0             | 4410:  movaps xmm0,XMMWORD PTR [rsp+0x90]
-22ee:  mov    BYTE PTR [rsp+rax*1+0x76],0x0             | 4418:  movdqa xmm1,XMMWORD PTR [rsp+0xa0]
-22f3:  mov    BYTE PTR [rsp+rax*1+0x77],0x0             | 4421:  movaps xmm2,XMMWORD PTR [rsp+0xb0]
-22f8:  add    rax,0x8                                   | 4429:  movaps xmm3,XMMWORD PTR [rsp+0xc0]
-22fc:  cmp    rax,0x70                                  | 4431:  movaps XMMWORD PTR [rsp],xmm0
-2300:  jne    22d0                                      | 4435:  movdqa XMMWORD PTR [rsp+0x10],xmm1
-2302:  movdqa xmm0,XMMWORD PTR [rsp+0x110]              | 443b:  movaps XMMWORD PTR [rsp+0x20],xmm2
-230b:  movdqa xmm1,XMMWORD PTR [rsp+0x120]              | 4440:  movaps XMMWORD PTR [rsp+0x30],xmm3
-2314:  movdqa XMMWORD PTR [rsp+0xe0],xmm0               | 4445:  movaps xmm0,XMMWORD PTR [rsp+0xd0]
-231d:  movdqa XMMWORD PTR [rsp+0xf0],xmm1               | 444d:  movaps XMMWORD PTR [rsp+0x40],xmm0
-2326:  movzx  eax,BYTE PTR [rsp+0x130]                  | 4452:  movaps xmm0,XMMWORD PTR [rsp+0xe0]
-232e:  mov    BYTE PTR [rsp+0x100],al                   | 445a:  movaps XMMWORD PTR [rsp+0x50],xmm0
-2335:  inc    r13                                       | 445f:  movdqa xmm0,XMMWORD PTR [rsp+0xf0]
-2338:  mov    rsi,QWORD PTR [rsp+0x158]                 | 4468:  movdqa XMMWORD PTR [rsp+0x60],xmm0
-2340:  inc    rsi                                       | 446e:  mov    QWORD PTR [rsp+0x70],0x20
-2343:  jmp    1d10                                      | 4477:  mov    QWORD PTR [rsp+0x78],0x20
-2348:  xor    eax,eax                                   | 4480:  mov    WORD PTR [rsp+0x80],0x100
-234a:  jmp    2368                                      | 448a:  xor    eax,eax
-234c:  lea    rsi,[rsp+0x1c3]                           | 448c:  nop    DWORD PTR [rax+0x0]
-2354:  mov    rdi,rsp                                   | 4490:  mov    BYTE PTR [rsp+rax*1+0x90],0x0
-2357:  lea    rdx,[rsp+0x70]                            | 4498:  mov    BYTE PTR [rsp+rax*1+0x91],0x0
-235c:  xor    ecx,ecx                                   | 44a0:  mov    BYTE PTR [rsp+rax*1+0x92],0x0
-235e:  call   2380                                      | 44a8:  mov    BYTE PTR [rsp+rax*1+0x93],0x0
-2363:  mov    eax,0x2                                   | 44b0:  mov    BYTE PTR [rsp+rax*1+0x94],0x0
-2368:  add    rsp,0x238                                 | 44b8:  mov    BYTE PTR [rsp+rax*1+0x95],0x0
-236f:  pop    rbx                                       | 44c0:  mov    BYTE PTR [rsp+rax*1+0x96],0x0
-2370:  pop    r12                                       | 44c8:  mov    BYTE PTR [rsp+rax*1+0x97],0x0
-2372:  pop    r13                                       | 44d0:  add    rax,0x8
-2374:  pop    r14                                       | 44d4:  cmp    rax,0x70
-2376:  pop    r15                                       | 44d8:  jne    4490
-2378:  pop    rbp                                       | 44da:  mov    BYTE PTR [rsp+0x88],0x1
-2379:  ret                                              | 44e2:  test   r14,r14
-237a:  nop    WORD PTR [rax+rax*1+0x0]                  | 44e5:  je     467c
-[join]                                                  | 44eb:  shl    r14,0x4
-2380:  push   r15                                       | 44ef:  add    r14,r15
-2382:  push   r14                                       | 44f2:  lea    rax,[rip+0x1d35]
-2384:  push   r12                                       | 44f9:  movq   xmm0,rax
-2386:  push   rbx                                       | 44fe:  lea    rbp,[rip+0x1c9a]
-2387:  sub    rsp,0x108                                 | 4505:  movq   xmm1,rbp
-238e:  mov    r14,rdx                                   | 450a:  punpcklqdq xmm1,xmm0
-2391:  mov    r15,rsi                                   | 450e:  movdqa XMMWORD PTR [rsp+0x130],xmm1
-2394:  mov    rbx,rdi                                   | 4517:  movabs r13,0x1100000144
-2397:  xorps  xmm0,xmm0                                 | 4521:  mov    r12,rsp
-239a:  movups XMMWORD PTR [rdi+0x10],xmm0               | 4524:  jmp    4539
-239e:  movups XMMWORD PTR [rdi],xmm0                    | 4526:  cs nop WORD PTR [rax+rax*1+0x0]
-23a1:  mov    al,0x1                                    | 4530:  add    r15,0x10
-23a3:  cmp    BYTE PTR [rsi+0x20],0x0                   | 4534:  cmp    r15,r14
-23a7:  jne    23e0                                      | 4537:  je     4585
-23a9:  movzx  eax,BYTE PTR [r14+0x20]                   | 4539:  mov    rdx,QWORD PTR [r15+0x8]
-23ae:  or     cl,al                                     | 453d:  test   rdx,rdx
-23b0:  jne    23e0                                      | 4540:  je     4530
-23b2:  movdqu xmm1,XMMWORD PTR [r15]                    | 4542:  mov    rsi,QWORD PTR [r15]
-23b7:  movdqu xmm2,XMMWORD PTR [r15+0x10]               | 4545:  movdqa xmm0,XMMWORD PTR [rsp+0x130]
-23bd:  movdqu xmm3,XMMWORD PTR [r14]                    | 454e:  movdqa XMMWORD PTR [rsp+0x90],xmm0
-23c2:  pcmpeqb xmm3,xmm1                                | 4557:  mov    QWORD PTR [rsp+0xa0],r13
-23c6:  movdqu xmm1,XMMWORD PTR [r14+0x10]               | 455f:  cmp    BYTE PTR [rsp+0x88],0x1
-23cc:  pcmpeqb xmm1,xmm2                                | 4567:  jne    47f8
-23d0:  pand   xmm1,xmm3                                 | 456d:  cmp    BYTE PTR [rsp+0x81],0x1
-23d4:  pmovmskb eax,xmm1                                | 4575:  jne    4707
-23d8:  cmp    eax,0xffff                                | 457b:  mov    rdi,r12
-23dd:  sete   al                                        | 457e:  call   5360 <br_sha224_update>
-23e0:  mov    BYTE PTR [rbx+0x20],al                    | 4583:  jmp    4530
-23e3:  movaps XMMWORD PTR [rsp+0x60],xmm0               | 4585:  cmp    BYTE PTR [rsp+0x88],0x1
-23e8:  movaps XMMWORD PTR [rsp+0x50],xmm0               | 458d:  pxor   xmm0,xmm0
-23ed:  movaps XMMWORD PTR [rsp+0x40],xmm0               | 4591:  movdqa XMMWORD PTR [rsp+0xa0],xmm0
-23f2:  movaps XMMWORD PTR [rsp+0x30],xmm0               | 459a:  movdqa XMMWORD PTR [rsp+0x90],xmm0
-23f7:  movaps XMMWORD PTR [rsp+0x20],xmm0               | 45a3:  mov    QWORD PTR [rsp+0x118],rbp
-23fc:  movaps XMMWORD PTR [rsp+0x10],xmm0               | 45ab:  lea    rax,[rip+0x1c7c]
-2401:  movaps XMMWORD PTR [rsp],xmm0                    | 45b2:  mov    QWORD PTR [rsp+0x120],rax
-2405:  lea    r12,[rip+0x1d74]                          | 45ba:  mov    QWORD PTR [rsp+0x128],r13
-240c:  movzx  eax,BYTE PTR [r12]                        | 45c2:  jne    4808
-2411:  mov    rdi,rsp                                   | 45c8:  cmp    BYTE PTR [rsp+0x81],0x1
-2414:  call   2690 <br_sha256_init>                     | 45d0:  jne    46a0
-2419:  movaps xmm0,XMMWORD PTR [rsp+0x60]               | 45d6:  cmp    QWORD PTR [rsp+0x70],0x20
-241e:  movaps XMMWORD PTR [rsp+0xd0],xmm0               | 45dc:  ja     47c6
-2426:  movaps xmm0,XMMWORD PTR [rsp+0x50]               | 45e2:  cmp    QWORD PTR [rsp+0x78],0x1f
-242b:  movaps XMMWORD PTR [rsp+0xc0],xmm0               | 45e8:  jbe    47c6
-2433:  movaps xmm0,XMMWORD PTR [rsp+0x40]               | 45ee:  mov    rdi,rsp
-2438:  movaps XMMWORD PTR [rsp+0xb0],xmm0               | 45f1:  lea    rsi,[rsp+0x90]
-2440:  movaps xmm0,XMMWORD PTR [rsp]                    | 45f9:  call   5610 <br_sha256_out>
-2444:  movaps xmm1,XMMWORD PTR [rsp+0x10]               | 45fe:  cmp    BYTE PTR [rsp+0x81],0x1
-2449:  movaps xmm2,XMMWORD PTR [rsp+0x20]               | 4606:  jne    4649
-244e:  movaps xmm3,XMMWORD PTR [rsp+0x30]               | 4608:  xor    eax,eax
-2453:  movaps XMMWORD PTR [rsp+0xa0],xmm3               | 460a:  nop    WORD PTR [rax+rax*1+0x0]
-245b:  movaps XMMWORD PTR [rsp+0x90],xmm2               | 4610:  mov    BYTE PTR [rsp+rax*1],0x0
-2463:  movaps XMMWORD PTR [rsp+0x80],xmm1               | 4614:  mov    BYTE PTR [rsp+rax*1+0x1],0x0
-246b:  movaps XMMWORD PTR [rsp+0x70],xmm0               | 4619:  mov    BYTE PTR [rsp+rax*1+0x2],0x0
-2470:  xor    eax,eax                                   | 461e:  mov    BYTE PTR [rsp+rax*1+0x3],0x0
-2472:  data16 data16 data16 data16 cs nop WORD PTR [rax+rax*1+0x0] | 4623:  mov    BYTE PTR [rsp+rax*1+0x4],0x0
-2480:  mov    BYTE PTR [rsp+rax*1],0x0                  | 4628:  mov    BYTE PTR [rsp+rax*1+0x5],0x0
-2484:  mov    BYTE PTR [rsp+rax*1+0x1],0x0              | 462d:  mov    BYTE PTR [rsp+rax*1+0x6],0x0
-2489:  mov    BYTE PTR [rsp+rax*1+0x2],0x0              | 4632:  mov    BYTE PTR [rsp+rax*1+0x7],0x0
-248e:  mov    BYTE PTR [rsp+rax*1+0x3],0x0              | 4637:  add    rax,0x8
-2493:  mov    BYTE PTR [rsp+rax*1+0x4],0x0              | 463b:  cmp    rax,0x70
-2498:  mov    BYTE PTR [rsp+rax*1+0x5],0x0              | 463f:  jne    4610
-249d:  mov    BYTE PTR [rsp+rax*1+0x6],0x0              | 4641:  mov    BYTE PTR [rsp+0x81],0x0
-24a2:  mov    BYTE PTR [rsp+rax*1+0x7],0x0              | 4649:  movdqa xmm0,XMMWORD PTR [rsp+0x90]
-24a7:  add    rax,0x8                                   | 4652:  movdqa xmm1,XMMWORD PTR [rsp+0xa0]
-24ab:  cmp    rax,0x70                                  | 465b:  movdqu XMMWORD PTR [rbx+0x10],xmm1
-24af:  jne    2480                                      | 4660:  movdqu XMMWORD PTR [rbx],xmm0
-24b1:  lea    rdi,[rsp+0x70]                            | 4664:  mov    al,0x1
-24b6:  mov    edx,0x20                                  | 4666:  mov    BYTE PTR [rbx+0x20],al
-24bb:  mov    rsi,r15                                   | 4669:  cmp    BYTE PTR [rsp+0x88],0x1
-24be:  call   2bf0 <br_sha224_update>                   | 4671:  je     4766
-24c3:  test   r14,r14                                   | 4677:  jmp    47b1
-24c6:  je     24da                                      | 467c:  pxor   xmm0,xmm0
-24c8:  lea    rdi,[rsp+0x70]                            | 4680:  movdqa XMMWORD PTR [rsp+0xa0],xmm0
-24cd:  mov    edx,0x20                                  | 4689:  movdqa XMMWORD PTR [rsp+0x90],xmm0
-24d2:  mov    rsi,r14                                   | 4692:  cmp    BYTE PTR [rsp+0x81],0x1
-24d5:  call   2bf0 <br_sha224_update>                   | 469a:  je     45d6
-24da:  lea    rdi,[rsp+0x70]                            | 46a0:  mov    rcx,QWORD PTR [rip+0x4a91]
-24df:  lea    rsi,[rsp+0xe0]                            | 46a7:  shr    rcx,1
-24e7:  call   2ea0 <br_sha256_out>                      | 46aa:  mov    esi,0x9
-24ec:  xor    eax,eax                                   | 46af:  mov    r14d,0x9
-24ee:  xchg   ax,ax                                     | 46b5:  mov    eax,0x3
-24f0:  mov    BYTE PTR [rsp+rax*1+0x70],0x0             | 46ba:  movabs rdx,0x595588bd12bf6fe8
-24f5:  mov    BYTE PTR [rsp+rax*1+0x71],0x0             | 46c4:  cmp    rcx,rdx
-24fa:  mov    BYTE PTR [rsp+rax*1+0x72],0x0             | 46c7:  je     46e1
-24ff:  mov    BYTE PTR [rsp+rax*1+0x73],0x0             | 46c9:  mov    rax,QWORD PTR [rip+0x4a60]
-2504:  mov    BYTE PTR [rsp+rax*1+0x74],0x0             | 46d0:  lea    rdi,[rip+0x4a59]
-2509:  mov    BYTE PTR [rsp+rax*1+0x75],0x0             | 46d7:  call   QWORD PTR [rax+0x30]
-250e:  mov    BYTE PTR [rsp+rax*1+0x76],0x0             | 46da:  movzx  eax,al
-2513:  mov    BYTE PTR [rsp+rax*1+0x77],0x0             | 46dd:  or     rax,0x2
-2518:  add    rax,0x8                                   | 46e1:  mov    QWORD PTR [rbx],r14
-251c:  cmp    rax,0x70                                  | 46e4:  lea    rcx,[rip+0x4a45]
-2520:  jne    24f0                                      | 46eb:  mov    QWORD PTR [rbx+0x8],rcx
-2522:  xorps  xmm0,xmm0                                 | 46ef:  mov    QWORD PTR [rbx+0x10],rax
-2525:  movaps XMMWORD PTR [rsp+0x60],xmm0               | 46f3:  mov    al,0x2
-252a:  movaps XMMWORD PTR [rsp+0x50],xmm0               | 46f5:  mov    BYTE PTR [rbx+0x20],al
-252f:  movaps XMMWORD PTR [rsp+0x40],xmm0               | 46f8:  cmp    BYTE PTR [rsp+0x88],0x1
-2534:  movaps XMMWORD PTR [rsp+0x30],xmm0               | 4700:  je     4766
-2539:  movaps XMMWORD PTR [rsp+0x20],xmm0               | 4702:  jmp    47b1
-253e:  movaps XMMWORD PTR [rsp+0x10],xmm0               | 4707:  mov    rcx,QWORD PTR [rip+0x4a2a]
-2543:  movaps XMMWORD PTR [rsp],xmm0                    | 470e:  shr    rcx,1
-2547:  movzx  eax,BYTE PTR [r12]                        | 4711:  mov    eax,0x3
-254c:  mov    rdi,rsp                                   | 4716:  movabs rdx,0x595588bd12bf6fe8
-254f:  call   2690 <br_sha256_init>                     | 4720:  cmp    rcx,rdx
-2554:  movaps xmm0,XMMWORD PTR [rsp+0x60]               | 4723:  je     4742
-2559:  movaps XMMWORD PTR [rsp+0xd0],xmm0               | 4725:  mov    rax,QWORD PTR [rip+0x4a04]
-2561:  movaps xmm0,XMMWORD PTR [rsp+0x50]               | 472c:  lea    rdi,[rip+0x49fd]
-2566:  movaps XMMWORD PTR [rsp+0xc0],xmm0               | 4733:  mov    esi,0x9
-256e:  movaps xmm0,XMMWORD PTR [rsp+0x40]               | 4738:  call   QWORD PTR [rax+0x30]
-2573:  movaps XMMWORD PTR [rsp+0xb0],xmm0               | 473b:  movzx  eax,al
-257b:  movaps xmm0,XMMWORD PTR [rsp]                    | 473e:  or     rax,0x2
-257f:  movaps xmm1,XMMWORD PTR [rsp+0x10]               | 4742:  mov    QWORD PTR [rbx],0x9
-2584:  movaps xmm2,XMMWORD PTR [rsp+0x20]               | 4749:  lea    rcx,[rip+0x49e0]
-2589:  movaps xmm3,XMMWORD PTR [rsp+0x30]               | 4750:  mov    QWORD PTR [rbx+0x8],rcx
-258e:  movaps XMMWORD PTR [rsp+0xa0],xmm3               | 4754:  mov    QWORD PTR [rbx+0x10],rax
-2596:  movaps XMMWORD PTR [rsp+0x90],xmm2               | 4758:  mov    BYTE PTR [rbx+0x20],0x2
-259e:  movaps XMMWORD PTR [rsp+0x80],xmm1               | 475c:  cmp    BYTE PTR [rsp+0x88],0x1
-25a6:  movaps XMMWORD PTR [rsp+0x70],xmm0               | 4764:  jne    47b1
-25ab:  xor    eax,eax                                   | 4766:  cmp    BYTE PTR [rsp+0x81],0x1
-25ad:  nop    DWORD PTR [rax]                           | 476e:  jne    47b1
-25b0:  mov    BYTE PTR [rsp+rax*1],0x0                  | 4770:  xor    eax,eax
-25b4:  mov    BYTE PTR [rsp+rax*1+0x1],0x0              | 4772:  data16 data16 data16 data16 cs nop WORD PTR [rax+rax*1+0x0]
-25b9:  mov    BYTE PTR [rsp+rax*1+0x2],0x0              | 4780:  mov    BYTE PTR [rsp+rax*1],0x0
-25be:  mov    BYTE PTR [rsp+rax*1+0x3],0x0              | 4784:  mov    BYTE PTR [rsp+rax*1+0x1],0x0
-25c3:  mov    BYTE PTR [rsp+rax*1+0x4],0x0              | 4789:  mov    BYTE PTR [rsp+rax*1+0x2],0x0
-25c8:  mov    BYTE PTR [rsp+rax*1+0x5],0x0              | 478e:  mov    BYTE PTR [rsp+rax*1+0x3],0x0
-25cd:  mov    BYTE PTR [rsp+rax*1+0x6],0x0              | 4793:  mov    BYTE PTR [rsp+rax*1+0x4],0x0
-25d2:  mov    BYTE PTR [rsp+rax*1+0x7],0x0              | 4798:  mov    BYTE PTR [rsp+rax*1+0x5],0x0
-25d7:  add    rax,0x8                                   | 479d:  mov    BYTE PTR [rsp+rax*1+0x6],0x0
-25db:  cmp    rax,0x70                                  | 47a2:  mov    BYTE PTR [rsp+rax*1+0x7],0x0
-25df:  jne    25b0                                      | 47a7:  add    rax,0x8
-25e1:  lea    r14,[rsp+0x70]                            | 47ab:  cmp    rax,0x70
-25e6:  lea    rsi,[rsp+0xe0]                            | 47af:  jne    4780
-25ee:  mov    edx,0x20                                  | 47b1:  mov    rax,rbx
-25f3:  mov    rdi,r14                                   | 47b4:  add    rsp,0x148
-25f6:  call   2bf0 <br_sha224_update>                   | 47bb:  pop    rbx
-25fb:  mov    rdi,r14                                   | 47bc:  pop    r12
-25fe:  mov    rsi,rbx                                   | 47be:  pop    r13
-2601:  call   2ea0 <br_sha256_out>                      | 47c0:  pop    r14
-2606:  xor    eax,eax                                   | 47c2:  pop    r15
-2608:  nop    DWORD PTR [rax+rax*1+0x0]                 | 47c4:  pop    rbp
-2610:  mov    BYTE PTR [rsp+rax*1+0x70],0x0             | 47c5:  ret
-2615:  mov    BYTE PTR [rsp+rax*1+0x71],0x0             | 47c6:  mov    rcx,QWORD PTR [rip+0x496b]
-261a:  mov    BYTE PTR [rsp+rax*1+0x72],0x0             | 47cd:  shr    rcx,1
-261f:  mov    BYTE PTR [rsp+rax*1+0x73],0x0             | 47d0:  mov    esi,0x1
-2624:  mov    BYTE PTR [rsp+rax*1+0x74],0x0             | 47d5:  mov    r14d,0x1
-2629:  mov    BYTE PTR [rsp+rax*1+0x75],0x0             | 47db:  mov    eax,0x3
-262e:  mov    BYTE PTR [rsp+rax*1+0x76],0x0             | 47e0:  movabs rdx,0x595588bd12bf6fe8
-2633:  mov    BYTE PTR [rsp+rax*1+0x77],0x0             | 47ea:  cmp    rcx,rdx
-2638:  add    rax,0x8                                   | 47ed:  jne    46c9
-263c:  cmp    rax,0x70                                  | 47f3:  jmp    46e1
-2640:  jne    2610                                      | 47f8:  mov    rdi,rsp
-2642:  add    rsp,0x108                                 | 47fb:  lea    rsi,[rsp+0x90]
-2649:  pop    rbx                                       | 4803:  call   3110
-264a:  pop    r12                                       | 4808:  mov    rdi,rsp
-264c:  pop    r14                                       | 480b:  lea    rsi,[rsp+0x118]
-264e:  pop    r15                                       | 4813:  call   3110
-2650:  ret                                              | 4818:  mov    rdi,rax
-2651:  cs nop WORD PTR [rax+rax*1+0x0]                  | 481b:  call   2b10
-265b:  nop    DWORD PTR [rax+rax*1+0x0]                 | 4820:  jmp    4832
-                                                        | 4822:  mov    rdi,rax
-                                                        | 4825:  call   2b10
-                                                        | 482a:  mov    rdi,rax
-                                                        | 482d:  call   2b10
-                                                        | 4832:  cmp    BYTE PTR [rsp+0x88],0x1
-                                                        | 483a:  jne    4881
-                                                        | 483c:  cmp    BYTE PTR [rsp+0x81],0x1
-                                                        | 4844:  jne    4881
-                                                        | 4846:  xor    ecx,ecx
-                                                        | 4848:  nop    DWORD PTR [rax+rax*1+0x0]
-                                                        | 4850:  mov    BYTE PTR [rsp+rcx*1],0x0
-                                                        | 4854:  mov    BYTE PTR [rsp+rcx*1+0x1],0x0
-                                                        | 4859:  mov    BYTE PTR [rsp+rcx*1+0x2],0x0
-                                                        | 485e:  mov    BYTE PTR [rsp+rcx*1+0x3],0x0
-                                                        | 4863:  mov    BYTE PTR [rsp+rcx*1+0x4],0x0
-                                                        | 4868:  mov    BYTE PTR [rsp+rcx*1+0x5],0x0
-                                                        | 486d:  mov    BYTE PTR [rsp+rcx*1+0x6],0x0
-                                                        | 4872:  mov    BYTE PTR [rsp+rcx*1+0x7],0x0
-                                                        | 4877:  add    rcx,0x8
-                                                        | 487b:  cmp    rcx,0x70
-                                                        | 487f:  jne    4850
-                                                        | 4881:  mov    rdi,rax
-                                                        | 4884:  call   2170
-                                                        | 4889:  nop    DWORD PTR [rax+0x0]
+226c:  xor    eax,eax                                   | 4390:  push   rbp
+226e:  xchg   ax,ax                                     | 4391:  push   r15
+2270:  mov    BYTE PTR [rsp+rax*1],0x0                  | 4393:  push   r14
+2274:  mov    BYTE PTR [rsp+rax*1+0x1],0x0              | 4395:  push   r13
+2279:  mov    BYTE PTR [rsp+rax*1+0x2],0x0              | 4397:  push   r12
+227e:  mov    BYTE PTR [rsp+rax*1+0x3],0x0              | 4399:  push   rbx
+2283:  mov    BYTE PTR [rsp+rax*1+0x4],0x0              | 439a:  sub    rsp,0x148
+2288:  mov    BYTE PTR [rsp+rax*1+0x5],0x0              | 43a1:  mov    r14,rcx
+228d:  mov    BYTE PTR [rsp+rax*1+0x6],0x0              | 43a4:  mov    r15,rdx
+2292:  mov    BYTE PTR [rsp+rax*1+0x7],0x0              | 43a7:  mov    rbx,rdi
+2297:  add    rax,0x8                                   | 43aa:  xorps  xmm0,xmm0
+229b:  cmp    rax,0x70                                  | 43ad:  movaps XMMWORD PTR [rsp+0x100],xmm0
+229f:  jne    2270                                      | 43b5:  movaps XMMWORD PTR [rsp+0xf0],xmm0
+22a1:  mov    edx,0x20                                  | 43bd:  movaps XMMWORD PTR [rsp+0xe0],xmm0
+22a6:  mov    rdi,r12                                   | 43c5:  movaps XMMWORD PTR [rsp+0xd0],xmm0
+22a9:  lea    rsi,[rsp+0x1f0]                           | 43cd:  movaps XMMWORD PTR [rsp+0xc0],xmm0
+22b1:  call   2bf0 <br_sha224_update>                   | 43d5:  movaps XMMWORD PTR [rsp+0xb0],xmm0
+22b6:  mov    rdi,r12                                   | 43dd:  movaps XMMWORD PTR [rsp+0xa0],xmm0
+22b9:  lea    rsi,[rsp+0x110]                           | 43e5:  movaps XMMWORD PTR [rsp+0x90],xmm0
+22c1:  call   2ea0 <br_sha256_out>                      | 43ed:  mov    WORD PTR [rsp+0x110],0x0
+22c6:  xor    eax,eax                                   | 43f7:  lea    rax,[rip+0x2322]
+22c8:  nop    DWORD PTR [rax+rax*1+0x0]                 | 43fe:  movzx  eax,BYTE PTR [rax]
+22d0:  mov    BYTE PTR [rsp+rax*1+0x70],0x0             | 4401:  lea    rdi,[rsp+0x90]
+22d5:  mov    BYTE PTR [rsp+rax*1+0x71],0x0             | 4409:  call   4e20 <br_sha256_init>
+22da:  mov    BYTE PTR [rsp+rax*1+0x72],0x0             | 440e:  mov    QWORD PTR [rsp+0x100],0x20
+22df:  mov    BYTE PTR [rsp+rax*1+0x73],0x0             | 441a:  mov    QWORD PTR [rsp+0x108],0x20
+22e4:  mov    BYTE PTR [rsp+rax*1+0x74],0x0             | 4426:  mov    WORD PTR [rsp+0x110],0x100
+22e9:  mov    BYTE PTR [rsp+rax*1+0x75],0x0             | 4430:  movaps xmm0,XMMWORD PTR [rsp+0x90]
+22ee:  mov    BYTE PTR [rsp+rax*1+0x76],0x0             | 4438:  movdqa xmm1,XMMWORD PTR [rsp+0xa0]
+22f3:  mov    BYTE PTR [rsp+rax*1+0x77],0x0             | 4441:  movaps xmm2,XMMWORD PTR [rsp+0xb0]
+22f8:  add    rax,0x8                                   | 4449:  movaps xmm3,XMMWORD PTR [rsp+0xc0]
+22fc:  cmp    rax,0x70                                  | 4451:  movaps XMMWORD PTR [rsp],xmm0
+2300:  jne    22d0                                      | 4455:  movdqa XMMWORD PTR [rsp+0x10],xmm1
+2302:  movdqa xmm0,XMMWORD PTR [rsp+0x110]              | 445b:  movaps XMMWORD PTR [rsp+0x20],xmm2
+230b:  movdqa xmm1,XMMWORD PTR [rsp+0x120]              | 4460:  movaps XMMWORD PTR [rsp+0x30],xmm3
+2314:  movdqa XMMWORD PTR [rsp+0xe0],xmm0               | 4465:  movaps xmm0,XMMWORD PTR [rsp+0xd0]
+231d:  movdqa XMMWORD PTR [rsp+0xf0],xmm1               | 446d:  movaps XMMWORD PTR [rsp+0x40],xmm0
+2326:  movzx  eax,BYTE PTR [rsp+0x130]                  | 4472:  movaps xmm0,XMMWORD PTR [rsp+0xe0]
+232e:  mov    BYTE PTR [rsp+0x100],al                   | 447a:  movaps XMMWORD PTR [rsp+0x50],xmm0
+2335:  inc    r13                                       | 447f:  movdqa xmm0,XMMWORD PTR [rsp+0xf0]
+2338:  mov    rsi,QWORD PTR [rsp+0x158]                 | 4488:  movdqa XMMWORD PTR [rsp+0x60],xmm0
+2340:  inc    rsi                                       | 448e:  mov    QWORD PTR [rsp+0x70],0x20
+2343:  jmp    1d10                                      | 4497:  mov    QWORD PTR [rsp+0x78],0x20
+2348:  xor    eax,eax                                   | 44a0:  mov    WORD PTR [rsp+0x80],0x100
+234a:  jmp    2368                                      | 44aa:  xor    eax,eax
+234c:  lea    rsi,[rsp+0x1c3]                           | 44ac:  nop    DWORD PTR [rax+0x0]
+2354:  mov    rdi,rsp                                   | 44b0:  mov    BYTE PTR [rsp+rax*1+0x90],0x0
+2357:  lea    rdx,[rsp+0x70]                            | 44b8:  mov    BYTE PTR [rsp+rax*1+0x91],0x0
+235c:  xor    ecx,ecx                                   | 44c0:  mov    BYTE PTR [rsp+rax*1+0x92],0x0
+235e:  call   2380                                      | 44c8:  mov    BYTE PTR [rsp+rax*1+0x93],0x0
+2363:  mov    eax,0x2                                   | 44d0:  mov    BYTE PTR [rsp+rax*1+0x94],0x0
+2368:  add    rsp,0x238                                 | 44d8:  mov    BYTE PTR [rsp+rax*1+0x95],0x0
+236f:  pop    rbx                                       | 44e0:  mov    BYTE PTR [rsp+rax*1+0x96],0x0
+2370:  pop    r12                                       | 44e8:  mov    BYTE PTR [rsp+rax*1+0x97],0x0
+2372:  pop    r13                                       | 44f0:  add    rax,0x8
+2374:  pop    r14                                       | 44f4:  cmp    rax,0x70
+2376:  pop    r15                                       | 44f8:  jne    44b0
+2378:  pop    rbp                                       | 44fa:  mov    BYTE PTR [rsp+0x88],0x1
+2379:  ret                                              | 4502:  test   r14,r14
+237a:  nop    WORD PTR [rax+rax*1+0x0]                  | 4505:  je     469c
+[join]                                                  | 450b:  shl    r14,0x4
+2380:  push   r15                                       | 450f:  add    r14,r15
+2382:  push   r14                                       | 4512:  lea    rax,[rip+0x1d15]
+2384:  push   r12                                       | 4519:  movq   xmm0,rax
+2386:  push   rbx                                       | 451e:  lea    rbp,[rip+0x1c7a]
+2387:  sub    rsp,0x108                                 | 4525:  movq   xmm1,rbp
+238e:  mov    r14,rdx                                   | 452a:  punpcklqdq xmm1,xmm0
+2391:  mov    r15,rsi                                   | 452e:  movdqa XMMWORD PTR [rsp+0x130],xmm1
+2394:  mov    rbx,rdi                                   | 4537:  movabs r13,0x1100000144
+2397:  xorps  xmm0,xmm0                                 | 4541:  mov    r12,rsp
+239a:  movups XMMWORD PTR [rdi+0x10],xmm0               | 4544:  jmp    4559
+239e:  movups XMMWORD PTR [rdi],xmm0                    | 4546:  cs nop WORD PTR [rax+rax*1+0x0]
+23a1:  mov    al,0x1                                    | 4550:  add    r15,0x10
+23a3:  cmp    BYTE PTR [rsi+0x20],0x0                   | 4554:  cmp    r15,r14
+23a7:  jne    23e0                                      | 4557:  je     45a5
+23a9:  movzx  eax,BYTE PTR [r14+0x20]                   | 4559:  mov    rdx,QWORD PTR [r15+0x8]
+23ae:  or     cl,al                                     | 455d:  test   rdx,rdx
+23b0:  jne    23e0                                      | 4560:  je     4550
+23b2:  movdqu xmm1,XMMWORD PTR [r15]                    | 4562:  mov    rsi,QWORD PTR [r15]
+23b7:  movdqu xmm2,XMMWORD PTR [r15+0x10]               | 4565:  movdqa xmm0,XMMWORD PTR [rsp+0x130]
+23bd:  movdqu xmm3,XMMWORD PTR [r14]                    | 456e:  movdqa XMMWORD PTR [rsp+0x90],xmm0
+23c2:  pcmpeqb xmm3,xmm1                                | 4577:  mov    QWORD PTR [rsp+0xa0],r13
+23c6:  movdqu xmm1,XMMWORD PTR [r14+0x10]               | 457f:  cmp    BYTE PTR [rsp+0x88],0x1
+23cc:  pcmpeqb xmm1,xmm2                                | 4587:  jne    4818
+23d0:  pand   xmm1,xmm3                                 | 458d:  cmp    BYTE PTR [rsp+0x81],0x1
+23d4:  pmovmskb eax,xmm1                                | 4595:  jne    4727
+23d8:  cmp    eax,0xffff                                | 459b:  mov    rdi,r12
+23dd:  sete   al                                        | 459e:  call   5380 <br_sha224_update>
+23e0:  mov    BYTE PTR [rbx+0x20],al                    | 45a3:  jmp    4550
+23e3:  movaps XMMWORD PTR [rsp+0x60],xmm0               | 45a5:  cmp    BYTE PTR [rsp+0x88],0x1
+23e8:  movaps XMMWORD PTR [rsp+0x50],xmm0               | 45ad:  pxor   xmm0,xmm0
+23ed:  movaps XMMWORD PTR [rsp+0x40],xmm0               | 45b1:  movdqa XMMWORD PTR [rsp+0xa0],xmm0
+23f2:  movaps XMMWORD PTR [rsp+0x30],xmm0               | 45ba:  movdqa XMMWORD PTR [rsp+0x90],xmm0
+23f7:  movaps XMMWORD PTR [rsp+0x20],xmm0               | 45c3:  mov    QWORD PTR [rsp+0x118],rbp
+23fc:  movaps XMMWORD PTR [rsp+0x10],xmm0               | 45cb:  lea    rax,[rip+0x1c5c]
+2401:  movaps XMMWORD PTR [rsp],xmm0                    | 45d2:  mov    QWORD PTR [rsp+0x120],rax
+2405:  lea    r12,[rip+0x1d74]                          | 45da:  mov    QWORD PTR [rsp+0x128],r13
+240c:  movzx  eax,BYTE PTR [r12]                        | 45e2:  jne    4828
+2411:  mov    rdi,rsp                                   | 45e8:  cmp    BYTE PTR [rsp+0x81],0x1
+2414:  call   2690 <br_sha256_init>                     | 45f0:  jne    46c0
+2419:  movaps xmm0,XMMWORD PTR [rsp+0x60]               | 45f6:  cmp    QWORD PTR [rsp+0x70],0x20
+241e:  movaps XMMWORD PTR [rsp+0xd0],xmm0               | 45fc:  ja     47e6
+2426:  movaps xmm0,XMMWORD PTR [rsp+0x50]               | 4602:  cmp    QWORD PTR [rsp+0x78],0x1f
+242b:  movaps XMMWORD PTR [rsp+0xc0],xmm0               | 4608:  jbe    47e6
+2433:  movaps xmm0,XMMWORD PTR [rsp+0x40]               | 460e:  mov    rdi,rsp
+2438:  movaps XMMWORD PTR [rsp+0xb0],xmm0               | 4611:  lea    rsi,[rsp+0x90]
+2440:  movaps xmm0,XMMWORD PTR [rsp]                    | 4619:  call   5630 <br_sha256_out>
+2444:  movaps xmm1,XMMWORD PTR [rsp+0x10]               | 461e:  cmp    BYTE PTR [rsp+0x81],0x1
+2449:  movaps xmm2,XMMWORD PTR [rsp+0x20]               | 4626:  jne    4669
+244e:  movaps xmm3,XMMWORD PTR [rsp+0x30]               | 4628:  xor    eax,eax
+2453:  movaps XMMWORD PTR [rsp+0xa0],xmm3               | 462a:  nop    WORD PTR [rax+rax*1+0x0]
+245b:  movaps XMMWORD PTR [rsp+0x90],xmm2               | 4630:  mov    BYTE PTR [rsp+rax*1],0x0
+2463:  movaps XMMWORD PTR [rsp+0x80],xmm1               | 4634:  mov    BYTE PTR [rsp+rax*1+0x1],0x0
+246b:  movaps XMMWORD PTR [rsp+0x70],xmm0               | 4639:  mov    BYTE PTR [rsp+rax*1+0x2],0x0
+2470:  xor    eax,eax                                   | 463e:  mov    BYTE PTR [rsp+rax*1+0x3],0x0
+2472:  data16 data16 data16 data16 cs nop WORD PTR [rax+rax*1+0x0] | 4643:  mov    BYTE PTR [rsp+rax*1+0x4],0x0
+2480:  mov    BYTE PTR [rsp+rax*1],0x0                  | 4648:  mov    BYTE PTR [rsp+rax*1+0x5],0x0
+2484:  mov    BYTE PTR [rsp+rax*1+0x1],0x0              | 464d:  mov    BYTE PTR [rsp+rax*1+0x6],0x0
+2489:  mov    BYTE PTR [rsp+rax*1+0x2],0x0              | 4652:  mov    BYTE PTR [rsp+rax*1+0x7],0x0
+248e:  mov    BYTE PTR [rsp+rax*1+0x3],0x0              | 4657:  add    rax,0x8
+2493:  mov    BYTE PTR [rsp+rax*1+0x4],0x0              | 465b:  cmp    rax,0x70
+2498:  mov    BYTE PTR [rsp+rax*1+0x5],0x0              | 465f:  jne    4630
+249d:  mov    BYTE PTR [rsp+rax*1+0x6],0x0              | 4661:  mov    BYTE PTR [rsp+0x81],0x0
+24a2:  mov    BYTE PTR [rsp+rax*1+0x7],0x0              | 4669:  movdqa xmm0,XMMWORD PTR [rsp+0x90]
+24a7:  add    rax,0x8                                   | 4672:  movdqa xmm1,XMMWORD PTR [rsp+0xa0]
+24ab:  cmp    rax,0x70                                  | 467b:  movdqu XMMWORD PTR [rbx+0x10],xmm1
+24af:  jne    2480                                      | 4680:  movdqu XMMWORD PTR [rbx],xmm0
+24b1:  lea    rdi,[rsp+0x70]                            | 4684:  mov    al,0x1
+24b6:  mov    edx,0x20                                  | 4686:  mov    BYTE PTR [rbx+0x20],al
+24bb:  mov    rsi,r15                                   | 4689:  cmp    BYTE PTR [rsp+0x88],0x1
+24be:  call   2bf0 <br_sha224_update>                   | 4691:  je     4786
+24c3:  test   r14,r14                                   | 4697:  jmp    47d1
+24c6:  je     24da                                      | 469c:  pxor   xmm0,xmm0
+24c8:  lea    rdi,[rsp+0x70]                            | 46a0:  movdqa XMMWORD PTR [rsp+0xa0],xmm0
+24cd:  mov    edx,0x20                                  | 46a9:  movdqa XMMWORD PTR [rsp+0x90],xmm0
+24d2:  mov    rsi,r14                                   | 46b2:  cmp    BYTE PTR [rsp+0x81],0x1
+24d5:  call   2bf0 <br_sha224_update>                   | 46ba:  je     45f6
+24da:  lea    rdi,[rsp+0x70]                            | 46c0:  mov    rcx,QWORD PTR [rip+0x4a71]
+24df:  lea    rsi,[rsp+0xe0]                            | 46c7:  shr    rcx,1
+24e7:  call   2ea0 <br_sha256_out>                      | 46ca:  mov    esi,0x9
+24ec:  xor    eax,eax                                   | 46cf:  mov    r14d,0x9
+24ee:  xchg   ax,ax                                     | 46d5:  mov    eax,0x3
+24f0:  mov    BYTE PTR [rsp+rax*1+0x70],0x0             | 46da:  movabs rdx,0x595588bd12bf6fe8
+24f5:  mov    BYTE PTR [rsp+rax*1+0x71],0x0             | 46e4:  cmp    rcx,rdx
+24fa:  mov    BYTE PTR [rsp+rax*1+0x72],0x0             | 46e7:  je     4701
+24ff:  mov    BYTE PTR [rsp+rax*1+0x73],0x0             | 46e9:  mov    rax,QWORD PTR [rip+0x4a40]
+2504:  mov    BYTE PTR [rsp+rax*1+0x74],0x0             | 46f0:  lea    rdi,[rip+0x4a39]
+2509:  mov    BYTE PTR [rsp+rax*1+0x75],0x0             | 46f7:  call   QWORD PTR [rax+0x30]
+250e:  mov    BYTE PTR [rsp+rax*1+0x76],0x0             | 46fa:  movzx  eax,al
+2513:  mov    BYTE PTR [rsp+rax*1+0x77],0x0             | 46fd:  or     rax,0x2
+2518:  add    rax,0x8                                   | 4701:  mov    QWORD PTR [rbx],r14
+251c:  cmp    rax,0x70                                  | 4704:  lea    rcx,[rip+0x4a25]
+2520:  jne    24f0                                      | 470b:  mov    QWORD PTR [rbx+0x8],rcx
+2522:  xorps  xmm0,xmm0                                 | 470f:  mov    QWORD PTR [rbx+0x10],rax
+2525:  movaps XMMWORD PTR [rsp+0x60],xmm0               | 4713:  mov    al,0x2
+252a:  movaps XMMWORD PTR [rsp+0x50],xmm0               | 4715:  mov    BYTE PTR [rbx+0x20],al
+252f:  movaps XMMWORD PTR [rsp+0x40],xmm0               | 4718:  cmp    BYTE PTR [rsp+0x88],0x1
+2534:  movaps XMMWORD PTR [rsp+0x30],xmm0               | 4720:  je     4786
+2539:  movaps XMMWORD PTR [rsp+0x20],xmm0               | 4722:  jmp    47d1
+253e:  movaps XMMWORD PTR [rsp+0x10],xmm0               | 4727:  mov    rcx,QWORD PTR [rip+0x4a0a]
+2543:  movaps XMMWORD PTR [rsp],xmm0                    | 472e:  shr    rcx,1
+2547:  movzx  eax,BYTE PTR [r12]                        | 4731:  mov    eax,0x3
+254c:  mov    rdi,rsp                                   | 4736:  movabs rdx,0x595588bd12bf6fe8
+254f:  call   2690 <br_sha256_init>                     | 4740:  cmp    rcx,rdx
+2554:  movaps xmm0,XMMWORD PTR [rsp+0x60]               | 4743:  je     4762
+2559:  movaps XMMWORD PTR [rsp+0xd0],xmm0               | 4745:  mov    rax,QWORD PTR [rip+0x49e4]
+2561:  movaps xmm0,XMMWORD PTR [rsp+0x50]               | 474c:  lea    rdi,[rip+0x49dd]
+2566:  movaps XMMWORD PTR [rsp+0xc0],xmm0               | 4753:  mov    esi,0x9
+256e:  movaps xmm0,XMMWORD PTR [rsp+0x40]               | 4758:  call   QWORD PTR [rax+0x30]
+2573:  movaps XMMWORD PTR [rsp+0xb0],xmm0               | 475b:  movzx  eax,al
+257b:  movaps xmm0,XMMWORD PTR [rsp]                    | 475e:  or     rax,0x2
+257f:  movaps xmm1,XMMWORD PTR [rsp+0x10]               | 4762:  mov    QWORD PTR [rbx],0x9
+2584:  movaps xmm2,XMMWORD PTR [rsp+0x20]               | 4769:  lea    rcx,[rip+0x49c0]
+2589:  movaps xmm3,XMMWORD PTR [rsp+0x30]               | 4770:  mov    QWORD PTR [rbx+0x8],rcx
+258e:  movaps XMMWORD PTR [rsp+0xa0],xmm3               | 4774:  mov    QWORD PTR [rbx+0x10],rax
+2596:  movaps XMMWORD PTR [rsp+0x90],xmm2               | 4778:  mov    BYTE PTR [rbx+0x20],0x2
+259e:  movaps XMMWORD PTR [rsp+0x80],xmm1               | 477c:  cmp    BYTE PTR [rsp+0x88],0x1
+25a6:  movaps XMMWORD PTR [rsp+0x70],xmm0               | 4784:  jne    47d1
+25ab:  xor    eax,eax                                   | 4786:  cmp    BYTE PTR [rsp+0x81],0x1
+25ad:  nop    DWORD PTR [rax]                           | 478e:  jne    47d1
+25b0:  mov    BYTE PTR [rsp+rax*1],0x0                  | 4790:  xor    eax,eax
+25b4:  mov    BYTE PTR [rsp+rax*1+0x1],0x0              | 4792:  data16 data16 data16 data16 cs nop WORD PTR [rax+rax*1+0x0]
+25b9:  mov    BYTE PTR [rsp+rax*1+0x2],0x0              | 47a0:  mov    BYTE PTR [rsp+rax*1],0x0
+25be:  mov    BYTE PTR [rsp+rax*1+0x3],0x0              | 47a4:  mov    BYTE PTR [rsp+rax*1+0x1],0x0
+25c3:  mov    BYTE PTR [rsp+rax*1+0x4],0x0              | 47a9:  mov    BYTE PTR [rsp+rax*1+0x2],0x0
+25c8:  mov    BYTE PTR [rsp+rax*1+0x5],0x0              | 47ae:  mov    BYTE PTR [rsp+rax*1+0x3],0x0
+25cd:  mov    BYTE PTR [rsp+rax*1+0x6],0x0              | 47b3:  mov    BYTE PTR [rsp+rax*1+0x4],0x0
+25d2:  mov    BYTE PTR [rsp+rax*1+0x7],0x0              | 47b8:  mov    BYTE PTR [rsp+rax*1+0x5],0x0
+25d7:  add    rax,0x8                                   | 47bd:  mov    BYTE PTR [rsp+rax*1+0x6],0x0
+25db:  cmp    rax,0x70                                  | 47c2:  mov    BYTE PTR [rsp+rax*1+0x7],0x0
+25df:  jne    25b0                                      | 47c7:  add    rax,0x8
+25e1:  lea    r14,[rsp+0x70]                            | 47cb:  cmp    rax,0x70
+25e6:  lea    rsi,[rsp+0xe0]                            | 47cf:  jne    47a0
+25ee:  mov    edx,0x20                                  | 47d1:  mov    rax,rbx
+25f3:  mov    rdi,r14                                   | 47d4:  add    rsp,0x148
+25f6:  call   2bf0 <br_sha224_update>                   | 47db:  pop    rbx
+25fb:  mov    rdi,r14                                   | 47dc:  pop    r12
+25fe:  mov    rsi,rbx                                   | 47de:  pop    r13
+2601:  call   2ea0 <br_sha256_out>                      | 47e0:  pop    r14
+2606:  xor    eax,eax                                   | 47e2:  pop    r15
+2608:  nop    DWORD PTR [rax+rax*1+0x0]                 | 47e4:  pop    rbp
+2610:  mov    BYTE PTR [rsp+rax*1+0x70],0x0             | 47e5:  ret
+2615:  mov    BYTE PTR [rsp+rax*1+0x71],0x0             | 47e6:  mov    rcx,QWORD PTR [rip+0x494b]
+261a:  mov    BYTE PTR [rsp+rax*1+0x72],0x0             | 47ed:  shr    rcx,1
+261f:  mov    BYTE PTR [rsp+rax*1+0x73],0x0             | 47f0:  mov    esi,0x1
+2624:  mov    BYTE PTR [rsp+rax*1+0x74],0x0             | 47f5:  mov    r14d,0x1
+2629:  mov    BYTE PTR [rsp+rax*1+0x75],0x0             | 47fb:  mov    eax,0x3
+262e:  mov    BYTE PTR [rsp+rax*1+0x76],0x0             | 4800:  movabs rdx,0x595588bd12bf6fe8
+2633:  mov    BYTE PTR [rsp+rax*1+0x77],0x0             | 480a:  cmp    rcx,rdx
+2638:  add    rax,0x8                                   | 480d:  jne    46e9
+263c:  cmp    rax,0x70                                  | 4813:  jmp    4701
+2640:  jne    2610                                      | 4818:  mov    rdi,rsp
+2642:  add    rsp,0x108                                 | 481b:  lea    rsi,[rsp+0x90]
+2649:  pop    rbx                                       | 4823:  call   3130
+264a:  pop    r12                                       | 4828:  mov    rdi,rsp
+264c:  pop    r14                                       | 482b:  lea    rsi,[rsp+0x118]
+264e:  pop    r15                                       | 4833:  call   3130
+2650:  ret                                              | 4838:  mov    rdi,rax
+2651:  cs nop WORD PTR [rax+rax*1+0x0]                  | 483b:  call   2b10
+265b:  nop    DWORD PTR [rax+rax*1+0x0]                 | 4840:  jmp    4852
+                                                        | 4842:  mov    rdi,rax
+                                                        | 4845:  call   2b10
+                                                        | 484a:  mov    rdi,rax
+                                                        | 484d:  call   2b10
+                                                        | 4852:  cmp    BYTE PTR [rsp+0x88],0x1
+                                                        | 485a:  jne    48a1
+                                                        | 485c:  cmp    BYTE PTR [rsp+0x81],0x1
+                                                        | 4864:  jne    48a1
+                                                        | 4866:  xor    ecx,ecx
+                                                        | 4868:  nop    DWORD PTR [rax+rax*1+0x0]
+                                                        | 4870:  mov    BYTE PTR [rsp+rcx*1],0x0
+                                                        | 4874:  mov    BYTE PTR [rsp+rcx*1+0x1],0x0
+                                                        | 4879:  mov    BYTE PTR [rsp+rcx*1+0x2],0x0
+                                                        | 487e:  mov    BYTE PTR [rsp+rcx*1+0x3],0x0
+                                                        | 4883:  mov    BYTE PTR [rsp+rcx*1+0x4],0x0
+                                                        | 4888:  mov    BYTE PTR [rsp+rcx*1+0x5],0x0
+                                                        | 488d:  mov    BYTE PTR [rsp+rcx*1+0x6],0x0
+                                                        | 4892:  mov    BYTE PTR [rsp+rcx*1+0x7],0x0
+                                                        | 4897:  add    rcx,0x8
+                                                        | 489b:  cmp    rcx,0x70
+                                                        | 489f:  jne    4870
+                                                        | 48a1:  mov    rdi,rax
+                                                        | 48a4:  call   2170
+                                                        | 48a9:  nop    DWORD PTR [rax+0x0]
                                                         | [final_root]
-                                                        | 49c0:  push   rbp
-                                                        | 49c1:  push   r15
-                                                        | 49c3:  push   r14
-                                                        | 49c5:  push   r13
-                                                        | 49c7:  push   r12
-                                                        | 49c9:  push   rbx
-                                                        | 49ca:  sub    rsp,0x118
-                                                        | 49d1:  mov    rbx,rdi
-                                                        | 49d4:  mov    rdi,QWORD PTR [rsi+0x10]
-                                                        | 49d8:  test   rdi,rdi
-                                                        | 49db:  je     4a78
-                                                        | 49e1:  tzcnt  r15,rdi
-                                                        | 49e6:  cmp    r15,QWORD PTR [rsi+0x8]
-                                                        | 49ea:  jae    4c54
-                                                        | 49f0:  mov    r13,rcx
-                                                        | 49f3:  mov    rax,QWORD PTR [rsi]
-                                                        | 49f6:  mov    ecx,r15d
-                                                        | 49f9:  shl    ecx,0x5
-                                                        | 49fc:  lea    rcx,[rcx+r15*2]
-                                                        | 4a00:  cmp    BYTE PTR [rax+rcx*1+0x21],0x0
-                                                        | 4a05:  je     4c54
-                                                        | 4a0b:  add    rax,rcx
-                                                        | 4a0e:  movzx  ecx,BYTE PTR [rax+0x20]
-                                                        | 4a12:  mov    BYTE PTR [rsp+0x30],cl
-                                                        | 4a16:  movups xmm0,XMMWORD PTR [rax]
-                                                        | 4a19:  movups xmm1,XMMWORD PTR [rax+0x10]
-                                                        | 4a1d:  movaps XMMWORD PTR [rsp+0x20],xmm1
-                                                        | 4a22:  movaps XMMWORD PTR [rsp+0x10],xmm0
-                                                        | 4a27:  mov    BYTE PTR [rsp+0x31],0x1
-                                                        | 4a2c:  bsr    rax,rdi
-                                                        | 4a30:  cmp    r15d,eax
-                                                        | 4a33:  jae    4cbe
-                                                        | 4a39:  xor    rax,0x3f
-                                                        | 4a3d:  lea    r14,[r15+0x1]
-                                                        | 4a41:  mov    ebp,0x40
-                                                        | 4a46:  sub    rbp,rax
-                                                        | 4a49:  lea    r12,[rsp+0x90]
-                                                        | 4a51:  mov    QWORD PTR [rsp+0xc0],rdx
-                                                        | 4a59:  mov    QWORD PTR [rsp+0xe8],rsi
-                                                        | 4a61:  mov    QWORD PTR [rsp+0xc8],rbp
-                                                        | 4a69:  mov    QWORD PTR [rsp+0xe0],rdi
-                                                        | 4a71:  mov    QWORD PTR [rsp+0x8],rbx
-                                                        | 4a76:  jmp    4a9c
-                                                        | 4a78:  xorps  xmm0,xmm0
-                                                        | 4a7b:  movups XMMWORD PTR [rbx+0x10],xmm0
-                                                        | 4a7f:  movups XMMWORD PTR [rbx],xmm0
-                                                        | 4a82:  mov    BYTE PTR [rbx+0x20],0x0
-                                                        | 4a86:  mov    BYTE PTR [rbx+0x28],0x1
-                                                        | 4a8a:  jmp    4ca9
-                                                        | 4a8f:  nop
-                                                        | 4a90:  inc    r14
-                                                        | 4a93:  cmp    r14,rbp
-                                                        | 4a96:  je     4cbe
-                                                        | 4a9c:  bt     rdi,r14
-                                                        | 4aa0:  jae    4a90
-                                                        | 4aa2:  cmp    r14,QWORD PTR [rsi+0x8]
-                                                        | 4aa6:  jae    4c54
-                                                        | 4aac:  mov    rcx,QWORD PTR [rsi]
-                                                        | 4aaf:  mov    rax,r14
-                                                        | 4ab2:  shl    rax,0x5
-                                                        | 4ab6:  lea    rax,[rax+r14*2]
-                                                        | 4aba:  cmp    BYTE PTR [rcx+rax*1+0x21],0x1
-                                                        | 4abf:  jne    4c54
-                                                        | 4ac5:  cmp    r15,r14
-                                                        | 4ac8:  jae    4bd4
-                                                        | 4ace:  mov    QWORD PTR [rsp+0xd0],rax
-                                                        | 4ad6:  mov    QWORD PTR [rsp+0xd8],rcx
-                                                        | 4ade:  movzx  eax,BYTE PTR [rsp+0x30]
-                                                        | 4ae3:  mov    BYTE PTR [rsp+0x7],al
-                                                        | 4ae7:  nop    WORD PTR [rax+rax*1+0x0]
-                                                        | 4af0:  mov    rbp,r13
-                                                        | 4af3:  mov    r13,QWORD PTR [r13+0x0]
-                                                        | 4af7:  lea    rax,[rsp+0x10]
-                                                        | 4afc:  mov    QWORD PTR [rsp+0x40],rax
-                                                        | 4b01:  mov    QWORD PTR [rsp+0x48],0x20
-                                                        | 4b0a:  mov    QWORD PTR [rsp+0x50],rax
-                                                        | 4b0f:  mov    QWORD PTR [rsp+0x58],0x20
-                                                        | 4b18:  mov    ecx,0x2
-                                                        | 4b1d:  mov    rdi,r12
-                                                        | 4b20:  mov    rsi,r13
-                                                        | 4b23:  lea    rbx,[rsp+0x40]
-                                                        | 4b28:  mov    rdx,rbx
-                                                        | 4b2b:  call   4370
-                                                        | 4b30:  movzx  eax,BYTE PTR [rsp+0xb0]
-                                                        | 4b38:  cmp    al,0x1
-                                                        | 4b3a:  jne    4cdc
-                                                        | 4b40:  mov    QWORD PTR [rsp+0x40],r12
-                                                        | 4b45:  mov    QWORD PTR [rsp+0x48],0x20
-                                                        | 4b4e:  mov    ecx,0x1
-                                                        | 4b53:  lea    rdi,[rsp+0x60]
-                                                        | 4b58:  mov    rsi,r13
-                                                        | 4b5b:  mov    rdx,rbx
-                                                        | 4b5e:  call   4370
-                                                        | 4b63:  movzx  eax,BYTE PTR [rsp+0x80]
-                                                        | 4b6b:  cmp    al,0x1
-                                                        | 4b6d:  jne    4cfc
-                                                        | 4b73:  movaps xmm0,XMMWORD PTR [rsp+0x60]
-                                                        | 4b78:  movaps xmm1,XMMWORD PTR [rsp+0x70]
-                                                        | 4b7d:  movaps XMMWORD PTR [rsp+0x10],xmm0
-                                                        | 4b82:  movaps XMMWORD PTR [rsp+0x20],xmm1
-                                                        | 4b87:  movzx  eax,BYTE PTR [rsp+0x7]
-                                                        | 4b8c:  mov    BYTE PTR [rsp+0x30],al
-                                                        | 4b90:  mov    BYTE PTR [rsp+0x31],0x1
-                                                        | 4b95:  inc    r15
-                                                        | 4b98:  cmp    r14,r15
-                                                        | 4b9b:  mov    r13,rbp
-                                                        | 4b9e:  lea    r12,[rsp+0x90]
-                                                        | 4ba6:  jne    4af0
-                                                        | 4bac:  mov    r15,r14
-                                                        | 4baf:  mov    rdx,QWORD PTR [rsp+0xc0]
-                                                        | 4bb7:  mov    rbp,QWORD PTR [rsp+0xc8]
-                                                        | 4bbf:  mov    rbx,QWORD PTR [rsp+0x8]
-                                                        | 4bc4:  mov    rcx,QWORD PTR [rsp+0xd8]
-                                                        | 4bcc:  mov    rax,QWORD PTR [rsp+0xd0]
-                                                        | 4bd4:  add    rcx,rax
-                                                        | 4bd7:  mov    QWORD PTR [rsp+0x60],r15
-                                                        | 4bdc:  mov    rsi,QWORD PTR [rdx]
-                                                        | 4bdf:  mov    rdi,r12
-                                                        | 4be2:  lea    rdx,[rsp+0x60]
-                                                        | 4be7:  lea    r8,[rsp+0x10]
-                                                        | 4bec:  call   4200
-                                                        | 4bf1:  movzx  eax,BYTE PTR [rsp+0xb8]
-                                                        | 4bf9:  cmp    al,0x1
-                                                        | 4bfb:  jne    4d8e
-                                                        | 4c01:  movzx  eax,BYTE PTR [rsp+0xb0]
-                                                        | 4c09:  mov    BYTE PTR [rsp+0x30],al
-                                                        | 4c0d:  movups xmm0,XMMWORD PTR [rsp+0x90]
-                                                        | 4c15:  movups xmm1,XMMWORD PTR [rsp+0xa0]
-                                                        | 4c1d:  movaps XMMWORD PTR [rsp+0x20],xmm1
-                                                        | 4c22:  movaps XMMWORD PTR [rsp+0x10],xmm0
-                                                        | 4c27:  mov    BYTE PTR [rsp+0x31],0x1
-                                                        | 4c2c:  inc    r15
-                                                        | 4c2f:  mov    rdx,QWORD PTR [rsp+0xc0]
-                                                        | 4c37:  mov    rsi,QWORD PTR [rsp+0xe8]
-                                                        | 4c3f:  lea    r12,[rsp+0x90]
-                                                        | 4c47:  mov    rdi,QWORD PTR [rsp+0xe0]
-                                                        | 4c4f:  jmp    4a90
-                                                        | 4c54:  mov    rcx,QWORD PTR [rip+0x44a5]
-                                                        | 4c5b:  shr    rcx,1
-                                                        | 4c5e:  mov    eax,0x3
-                                                        | 4c63:  movabs rdx,0x595588bd12bf6fe8
-                                                        | 4c6d:  cmp    rcx,rdx
-                                                        | 4c70:  je     4c8f
-                                                        | 4c72:  mov    rax,QWORD PTR [rip+0x447f]
-                                                        | 4c79:  lea    rdi,[rip+0x4478]
-                                                        | 4c80:  mov    esi,0x3
-                                                        | 4c85:  call   QWORD PTR [rax+0x30]
-                                                        | 4c88:  movzx  eax,al
-                                                        | 4c8b:  or     rax,0x2
-                                                        | 4c8f:  mov    QWORD PTR [rbx],0x3
-                                                        | 4c96:  lea    rcx,[rip+0x445b]
-                                                        | 4c9d:  mov    QWORD PTR [rbx+0x8],rcx
-                                                        | 4ca1:  mov    QWORD PTR [rbx+0x10],rax
-                                                        | 4ca5:  mov    BYTE PTR [rbx+0x28],0x2
-                                                        | 4ca9:  mov    rax,rbx
-                                                        | 4cac:  add    rsp,0x118
-                                                        | 4cb3:  pop    rbx
-                                                        | 4cb4:  pop    r12
-                                                        | 4cb6:  pop    r13
-                                                        | 4cb8:  pop    r14
-                                                        | 4cba:  pop    r15
-                                                        | 4cbc:  pop    rbp
-                                                        | 4cbd:  ret
-                                                        | 4cbe:  movzx  eax,BYTE PTR [rsp+0x30]
-                                                        | 4cc3:  mov    BYTE PTR [rbx+0x20],al
-                                                        | 4cc6:  movaps xmm0,XMMWORD PTR [rsp+0x10]
-                                                        | 4ccb:  movaps xmm1,XMMWORD PTR [rsp+0x20]
-                                                        | 4cd0:  movups XMMWORD PTR [rbx+0x10],xmm1
-                                                        | 4cd4:  movups XMMWORD PTR [rbx],xmm0
-                                                        | 4cd7:  jmp    4a86
-                                                        | 4cdc:  cmp    al,0x2
-                                                        | 4cde:  jne    4d1e
-                                                        | 4ce0:  mov    rax,QWORD PTR [rsp+0xa0]
-                                                        | 4ce8:  mov    QWORD PTR [rsp+0x50],rax
-                                                        | 4ced:  movups xmm0,XMMWORD PTR [rsp+0x90]
-                                                        | 4cf5:  movaps XMMWORD PTR [rsp+0x40],xmm0
-                                                        | 4cfa:  jmp    4d2f
+                                                        | 49e0:  push   rbp
+                                                        | 49e1:  push   r15
+                                                        | 49e3:  push   r14
+                                                        | 49e5:  push   r13
+                                                        | 49e7:  push   r12
+                                                        | 49e9:  push   rbx
+                                                        | 49ea:  sub    rsp,0x118
+                                                        | 49f1:  mov    rbx,rdi
+                                                        | 49f4:  mov    rdi,QWORD PTR [rsi+0x10]
+                                                        | 49f8:  test   rdi,rdi
+                                                        | 49fb:  je     4a98
+                                                        | 4a01:  tzcnt  r15,rdi
+                                                        | 4a06:  cmp    r15,QWORD PTR [rsi+0x8]
+                                                        | 4a0a:  jae    4c74
+                                                        | 4a10:  mov    r13,rcx
+                                                        | 4a13:  mov    rax,QWORD PTR [rsi]
+                                                        | 4a16:  mov    ecx,r15d
+                                                        | 4a19:  shl    ecx,0x5
+                                                        | 4a1c:  lea    rcx,[rcx+r15*2]
+                                                        | 4a20:  cmp    BYTE PTR [rax+rcx*1+0x21],0x0
+                                                        | 4a25:  je     4c74
+                                                        | 4a2b:  add    rax,rcx
+                                                        | 4a2e:  movzx  ecx,BYTE PTR [rax+0x20]
+                                                        | 4a32:  mov    BYTE PTR [rsp+0x30],cl
+                                                        | 4a36:  movups xmm0,XMMWORD PTR [rax]
+                                                        | 4a39:  movups xmm1,XMMWORD PTR [rax+0x10]
+                                                        | 4a3d:  movaps XMMWORD PTR [rsp+0x20],xmm1
+                                                        | 4a42:  movaps XMMWORD PTR [rsp+0x10],xmm0
+                                                        | 4a47:  mov    BYTE PTR [rsp+0x31],0x1
+                                                        | 4a4c:  bsr    rax,rdi
+                                                        | 4a50:  cmp    r15d,eax
+                                                        | 4a53:  jae    4cde
+                                                        | 4a59:  xor    rax,0x3f
+                                                        | 4a5d:  lea    r14,[r15+0x1]
+                                                        | 4a61:  mov    ebp,0x40
+                                                        | 4a66:  sub    rbp,rax
+                                                        | 4a69:  lea    r12,[rsp+0x90]
+                                                        | 4a71:  mov    QWORD PTR [rsp+0xc0],rdx
+                                                        | 4a79:  mov    QWORD PTR [rsp+0xe8],rsi
+                                                        | 4a81:  mov    QWORD PTR [rsp+0xc8],rbp
+                                                        | 4a89:  mov    QWORD PTR [rsp+0xe0],rdi
+                                                        | 4a91:  mov    QWORD PTR [rsp+0x8],rbx
+                                                        | 4a96:  jmp    4abc
+                                                        | 4a98:  xorps  xmm0,xmm0
+                                                        | 4a9b:  movups XMMWORD PTR [rbx+0x10],xmm0
+                                                        | 4a9f:  movups XMMWORD PTR [rbx],xmm0
+                                                        | 4aa2:  mov    BYTE PTR [rbx+0x20],0x0
+                                                        | 4aa6:  mov    BYTE PTR [rbx+0x28],0x1
+                                                        | 4aaa:  jmp    4cc9
+                                                        | 4aaf:  nop
+                                                        | 4ab0:  inc    r14
+                                                        | 4ab3:  cmp    r14,rbp
+                                                        | 4ab6:  je     4cde
+                                                        | 4abc:  bt     rdi,r14
+                                                        | 4ac0:  jae    4ab0
+                                                        | 4ac2:  cmp    r14,QWORD PTR [rsi+0x8]
+                                                        | 4ac6:  jae    4c74
+                                                        | 4acc:  mov    rcx,QWORD PTR [rsi]
+                                                        | 4acf:  mov    rax,r14
+                                                        | 4ad2:  shl    rax,0x5
+                                                        | 4ad6:  lea    rax,[rax+r14*2]
+                                                        | 4ada:  cmp    BYTE PTR [rcx+rax*1+0x21],0x1
+                                                        | 4adf:  jne    4c74
+                                                        | 4ae5:  cmp    r15,r14
+                                                        | 4ae8:  jae    4bf4
+                                                        | 4aee:  mov    QWORD PTR [rsp+0xd0],rax
+                                                        | 4af6:  mov    QWORD PTR [rsp+0xd8],rcx
+                                                        | 4afe:  movzx  eax,BYTE PTR [rsp+0x30]
+                                                        | 4b03:  mov    BYTE PTR [rsp+0x7],al
+                                                        | 4b07:  nop    WORD PTR [rax+rax*1+0x0]
+                                                        | 4b10:  mov    rbp,r13
+                                                        | 4b13:  mov    r13,QWORD PTR [r13+0x0]
+                                                        | 4b17:  lea    rax,[rsp+0x10]
+                                                        | 4b1c:  mov    QWORD PTR [rsp+0x40],rax
+                                                        | 4b21:  mov    QWORD PTR [rsp+0x48],0x20
+                                                        | 4b2a:  mov    QWORD PTR [rsp+0x50],rax
+                                                        | 4b2f:  mov    QWORD PTR [rsp+0x58],0x20
+                                                        | 4b38:  mov    ecx,0x2
+                                                        | 4b3d:  mov    rdi,r12
+                                                        | 4b40:  mov    rsi,r13
+                                                        | 4b43:  lea    rbx,[rsp+0x40]
+                                                        | 4b48:  mov    rdx,rbx
+                                                        | 4b4b:  call   4390
+                                                        | 4b50:  movzx  eax,BYTE PTR [rsp+0xb0]
+                                                        | 4b58:  cmp    al,0x1
+                                                        | 4b5a:  jne    4cfc
+                                                        | 4b60:  mov    QWORD PTR [rsp+0x40],r12
+                                                        | 4b65:  mov    QWORD PTR [rsp+0x48],0x20
+                                                        | 4b6e:  mov    ecx,0x1
+                                                        | 4b73:  lea    rdi,[rsp+0x60]
+                                                        | 4b78:  mov    rsi,r13
+                                                        | 4b7b:  mov    rdx,rbx
+                                                        | 4b7e:  call   4390
+                                                        | 4b83:  movzx  eax,BYTE PTR [rsp+0x80]
+                                                        | 4b8b:  cmp    al,0x1
+                                                        | 4b8d:  jne    4d1c
+                                                        | 4b93:  movaps xmm0,XMMWORD PTR [rsp+0x60]
+                                                        | 4b98:  movaps xmm1,XMMWORD PTR [rsp+0x70]
+                                                        | 4b9d:  movaps XMMWORD PTR [rsp+0x10],xmm0
+                                                        | 4ba2:  movaps XMMWORD PTR [rsp+0x20],xmm1
+                                                        | 4ba7:  movzx  eax,BYTE PTR [rsp+0x7]
+                                                        | 4bac:  mov    BYTE PTR [rsp+0x30],al
+                                                        | 4bb0:  mov    BYTE PTR [rsp+0x31],0x1
+                                                        | 4bb5:  inc    r15
+                                                        | 4bb8:  cmp    r14,r15
+                                                        | 4bbb:  mov    r13,rbp
+                                                        | 4bbe:  lea    r12,[rsp+0x90]
+                                                        | 4bc6:  jne    4b10
+                                                        | 4bcc:  mov    r15,r14
+                                                        | 4bcf:  mov    rdx,QWORD PTR [rsp+0xc0]
+                                                        | 4bd7:  mov    rbp,QWORD PTR [rsp+0xc8]
+                                                        | 4bdf:  mov    rbx,QWORD PTR [rsp+0x8]
+                                                        | 4be4:  mov    rcx,QWORD PTR [rsp+0xd8]
+                                                        | 4bec:  mov    rax,QWORD PTR [rsp+0xd0]
+                                                        | 4bf4:  add    rcx,rax
+                                                        | 4bf7:  mov    QWORD PTR [rsp+0x60],r15
+                                                        | 4bfc:  mov    rsi,QWORD PTR [rdx]
+                                                        | 4bff:  mov    rdi,r12
+                                                        | 4c02:  lea    rdx,[rsp+0x60]
+                                                        | 4c07:  lea    r8,[rsp+0x10]
+                                                        | 4c0c:  call   4220
+                                                        | 4c11:  movzx  eax,BYTE PTR [rsp+0xb8]
+                                                        | 4c19:  cmp    al,0x1
+                                                        | 4c1b:  jne    4dae
+                                                        | 4c21:  movzx  eax,BYTE PTR [rsp+0xb0]
+                                                        | 4c29:  mov    BYTE PTR [rsp+0x30],al
+                                                        | 4c2d:  movups xmm0,XMMWORD PTR [rsp+0x90]
+                                                        | 4c35:  movups xmm1,XMMWORD PTR [rsp+0xa0]
+                                                        | 4c3d:  movaps XMMWORD PTR [rsp+0x20],xmm1
+                                                        | 4c42:  movaps XMMWORD PTR [rsp+0x10],xmm0
+                                                        | 4c47:  mov    BYTE PTR [rsp+0x31],0x1
+                                                        | 4c4c:  inc    r15
+                                                        | 4c4f:  mov    rdx,QWORD PTR [rsp+0xc0]
+                                                        | 4c57:  mov    rsi,QWORD PTR [rsp+0xe8]
+                                                        | 4c5f:  lea    r12,[rsp+0x90]
+                                                        | 4c67:  mov    rdi,QWORD PTR [rsp+0xe0]
+                                                        | 4c6f:  jmp    4ab0
+                                                        | 4c74:  mov    rcx,QWORD PTR [rip+0x4485]
+                                                        | 4c7b:  shr    rcx,1
+                                                        | 4c7e:  mov    eax,0x3
+                                                        | 4c83:  movabs rdx,0x595588bd12bf6fe8
+                                                        | 4c8d:  cmp    rcx,rdx
+                                                        | 4c90:  je     4caf
+                                                        | 4c92:  mov    rax,QWORD PTR [rip+0x445f]
+                                                        | 4c99:  lea    rdi,[rip+0x4458]
+                                                        | 4ca0:  mov    esi,0x3
+                                                        | 4ca5:  call   QWORD PTR [rax+0x30]
+                                                        | 4ca8:  movzx  eax,al
+                                                        | 4cab:  or     rax,0x2
+                                                        | 4caf:  mov    QWORD PTR [rbx],0x3
+                                                        | 4cb6:  lea    rcx,[rip+0x443b]
+                                                        | 4cbd:  mov    QWORD PTR [rbx+0x8],rcx
+                                                        | 4cc1:  mov    QWORD PTR [rbx+0x10],rax
+                                                        | 4cc5:  mov    BYTE PTR [rbx+0x28],0x2
+                                                        | 4cc9:  mov    rax,rbx
+                                                        | 4ccc:  add    rsp,0x118
+                                                        | 4cd3:  pop    rbx
+                                                        | 4cd4:  pop    r12
+                                                        | 4cd6:  pop    r13
+                                                        | 4cd8:  pop    r14
+                                                        | 4cda:  pop    r15
+                                                        | 4cdc:  pop    rbp
+                                                        | 4cdd:  ret
+                                                        | 4cde:  movzx  eax,BYTE PTR [rsp+0x30]
+                                                        | 4ce3:  mov    BYTE PTR [rbx+0x20],al
+                                                        | 4ce6:  movaps xmm0,XMMWORD PTR [rsp+0x10]
+                                                        | 4ceb:  movaps xmm1,XMMWORD PTR [rsp+0x20]
+                                                        | 4cf0:  movups XMMWORD PTR [rbx+0x10],xmm1
+                                                        | 4cf4:  movups XMMWORD PTR [rbx],xmm0
+                                                        | 4cf7:  jmp    4aa6
                                                         | 4cfc:  cmp    al,0x2
-                                                        | 4cfe:  mov    rbx,QWORD PTR [rsp+0x8]
-                                                        | 4d03:  je     4d48
-                                                        | 4d05:  xorps  xmm0,xmm0
-                                                        | 4d08:  movaps XMMWORD PTR [rsp+0x90],xmm0
-                                                        | 4d10:  mov    QWORD PTR [rsp+0xa0],0x0
-                                                        | 4d1c:  jmp    4d62
-                                                        | 4d1e:  xorps  xmm0,xmm0
-                                                        | 4d21:  movaps XMMWORD PTR [rsp+0x40],xmm0
-                                                        | 4d26:  mov    QWORD PTR [rsp+0x50],0x0
-                                                        | 4d2f:  mov    rbx,QWORD PTR [rsp+0x8]
-                                                        | 4d34:  mov    rax,QWORD PTR [rsp+0x50]
-                                                        | 4d39:  mov    QWORD PTR [rsp+0x70],rax
-                                                        | 4d3e:  movaps xmm0,XMMWORD PTR [rsp+0x40]
-                                                        | 4d43:  movaps XMMWORD PTR [rsp+0x60],xmm0
-                                                        | 4d48:  mov    rax,QWORD PTR [rsp+0x70]
-                                                        | 4d4d:  mov    QWORD PTR [rsp+0xa0],rax
-                                                        | 4d55:  movaps xmm0,XMMWORD PTR [rsp+0x60]
-                                                        | 4d5a:  movaps XMMWORD PTR [rsp+0x90],xmm0
-                                                        | 4d62:  mov    rax,QWORD PTR [rsp+0xa0]
-                                                        | 4d6a:  mov    QWORD PTR [rsp+0x100],rax
-                                                        | 4d72:  movaps xmm0,XMMWORD PTR [rsp+0x90]
-                                                        | 4d7a:  movaps XMMWORD PTR [rsp+0xf0],xmm0
-                                                        | 4d82:  mov    QWORD PTR [rbx+0x10],rax
-                                                        | 4d86:  movups XMMWORD PTR [rbx],xmm0
-                                                        | 4d89:  jmp    4ca5
-                                                        | 4d8e:  cmp    al,0x2
-                                                        | 4d90:  jne    4dae
-                                                        | 4d92:  mov    rax,QWORD PTR [rsp+0xa0]
-                                                        | 4d9a:  mov    QWORD PTR [rsp+0x70],rax
-                                                        | 4d9f:  movups xmm0,XMMWORD PTR [rsp+0x90]
-                                                        | 4da7:  movaps XMMWORD PTR [rsp+0x60],xmm0
-                                                        | 4dac:  jmp    4dbf
-                                                        | 4dae:  xorps  xmm0,xmm0
-                                                        | 4db1:  movaps XMMWORD PTR [rsp+0x60],xmm0
-                                                        | 4db6:  mov    QWORD PTR [rsp+0x70],0x0
-                                                        | 4dbf:  mov    rax,QWORD PTR [rsp+0x70]
-                                                        | 4dc4:  mov    QWORD PTR [rbx+0x10],rax
-                                                        | 4dc8:  movaps xmm0,XMMWORD PTR [rsp+0x60]
-                                                        | 4dcd:  jmp    4d86
-                                                        | 4dcf:  nop
+                                                        | 4cfe:  jne    4d3e
+                                                        | 4d00:  mov    rax,QWORD PTR [rsp+0xa0]
+                                                        | 4d08:  mov    QWORD PTR [rsp+0x50],rax
+                                                        | 4d0d:  movups xmm0,XMMWORD PTR [rsp+0x90]
+                                                        | 4d15:  movaps XMMWORD PTR [rsp+0x40],xmm0
+                                                        | 4d1a:  jmp    4d4f
+                                                        | 4d1c:  cmp    al,0x2
+                                                        | 4d1e:  mov    rbx,QWORD PTR [rsp+0x8]
+                                                        | 4d23:  je     4d68
+                                                        | 4d25:  xorps  xmm0,xmm0
+                                                        | 4d28:  movaps XMMWORD PTR [rsp+0x90],xmm0
+                                                        | 4d30:  mov    QWORD PTR [rsp+0xa0],0x0
+                                                        | 4d3c:  jmp    4d82
+                                                        | 4d3e:  xorps  xmm0,xmm0
+                                                        | 4d41:  movaps XMMWORD PTR [rsp+0x40],xmm0
+                                                        | 4d46:  mov    QWORD PTR [rsp+0x50],0x0
+                                                        | 4d4f:  mov    rbx,QWORD PTR [rsp+0x8]
+                                                        | 4d54:  mov    rax,QWORD PTR [rsp+0x50]
+                                                        | 4d59:  mov    QWORD PTR [rsp+0x70],rax
+                                                        | 4d5e:  movaps xmm0,XMMWORD PTR [rsp+0x40]
+                                                        | 4d63:  movaps XMMWORD PTR [rsp+0x60],xmm0
+                                                        | 4d68:  mov    rax,QWORD PTR [rsp+0x70]
+                                                        | 4d6d:  mov    QWORD PTR [rsp+0xa0],rax
+                                                        | 4d75:  movaps xmm0,XMMWORD PTR [rsp+0x60]
+                                                        | 4d7a:  movaps XMMWORD PTR [rsp+0x90],xmm0
+                                                        | 4d82:  mov    rax,QWORD PTR [rsp+0xa0]
+                                                        | 4d8a:  mov    QWORD PTR [rsp+0x100],rax
+                                                        | 4d92:  movaps xmm0,XMMWORD PTR [rsp+0x90]
+                                                        | 4d9a:  movaps XMMWORD PTR [rsp+0xf0],xmm0
+                                                        | 4da2:  mov    QWORD PTR [rbx+0x10],rax
+                                                        | 4da6:  movups XMMWORD PTR [rbx],xmm0
+                                                        | 4da9:  jmp    4cc5
+                                                        | 4dae:  cmp    al,0x2
+                                                        | 4db0:  jne    4dce
+                                                        | 4db2:  mov    rax,QWORD PTR [rsp+0xa0]
+                                                        | 4dba:  mov    QWORD PTR [rsp+0x70],rax
+                                                        | 4dbf:  movups xmm0,XMMWORD PTR [rsp+0x90]
+                                                        | 4dc7:  movaps XMMWORD PTR [rsp+0x60],xmm0
+                                                        | 4dcc:  jmp    4ddf
+                                                        | 4dce:  xorps  xmm0,xmm0
+                                                        | 4dd1:  movaps XMMWORD PTR [rsp+0x60],xmm0
+                                                        | 4dd6:  mov    QWORD PTR [rsp+0x70],0x0
+                                                        | 4ddf:  mov    rax,QWORD PTR [rsp+0x70]
+                                                        | 4de4:  mov    QWORD PTR [rbx+0x10],rax
+                                                        | 4de8:  movaps xmm0,XMMWORD PTR [rsp+0x60]
+                                                        | 4ded:  jmp    4da6
+                                                        | 4def:  nop

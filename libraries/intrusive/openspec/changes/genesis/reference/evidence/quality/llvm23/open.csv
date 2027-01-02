@@ -1,0 +1,5 @@
+unit,source,line,column,check,message
+algorithm_forest.cpp,source/test/algorithm_forest.cpp,141,31,misc-explicit-constructor,'operator optional' must be marked explicit to avoid unintentional implicit conversions
+algorithm_forest.cpp,source/test/algorithm_forest.cpp,149,31,misc-explicit-constructor,'operator optional' must be marked explicit to avoid unintentional implicit conversions
+succinct.cpp,source/include/webcpp/intrusive/succinct.hpp,1124,48,readability-redundant-parentheses,redundant parentheses around expression
+succinct.cpp,source/include/webcpp/intrusive/succinct.hpp,1207,24,readability-redundant-parentheses,redundant parentheses around expression

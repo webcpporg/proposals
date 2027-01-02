@@ -13,6 +13,7 @@
 #include <webcpp/intrusive/error.hpp>
 #include <webcpp/intrusive/trees/iterator.hpp>
 #include <webcpp/intrusive/trees/operations.hpp>
+#include <webcpp/intrusive/trees/options.hpp>
 
 #include <boost/assert.hpp>
 #include <boost/intrusive/options.hpp>
@@ -42,11 +43,11 @@ struct sparse_frame {
     /// Pending replacement before publication.
     std::optional<T> candidate;
     /// Previous position in the traversal.
-    Index previous;
+    Index previous{};
     /// Right child position.
-    bool right;
+    bool right{};
     /// Whether this position has a live record.
-    bool occupied;
+    bool occupied{};
 };
 }  // namespace detail
 
@@ -351,7 +352,7 @@ private:
     [[nodiscard]] static bool live(Store& node_store, std::size_t slot_index,
                                    bool leaves_only) noexcept {
         using records = storage_traits<Store>;
-        if (!records::value(node_store, slot_index)) {
+        if (!records::value(node_store, slot_index).has_value()) {
             return false;
         }
         if (!leaves_only) {
@@ -415,17 +416,6 @@ struct sparse_storage_option {
     };
 };
 
-/// Select the key orientation.
-template <class Bits>
-struct sparse_bits_option {
-    /// Extend the previously resolved options.
-    template <class Base>
-    struct pack : Base {
-        /// Selected key orientation.
-        using path_type = Bits;
-    };
-};
-
 /// Select the empty commitment operation.
 template <class Empty>
 struct sparse_empty_option {
@@ -468,16 +458,6 @@ using sparse_depth = detail::sparse_depth_option<Depth>;
 */
 template <class Store>
 using sparse_storage = detail::sparse_storage_option<Store>;
-
-/** Select the key type and root-first decision function.
-
-    Depth zero is the first decision from the root. Use the same operation for editing and
-    for independent verification. The default visits low bits first within each byte.
-
-    @tparam Bits A function object with key_type and a Boolean call taking a key and depth.
-*/
-template <class Bits>
-using sparse_bits = detail::sparse_bits_option<Bits>;
 
 /** Select a canonical empty commitment for each height.
 
@@ -544,7 +524,11 @@ template <class T, std::size_t Depth, class Store, class Bits, class Empty, clas
 class sparse_impl {
 public:
     /** Commitment stored at every live position. */
-    using value_type = T;
+    using stored_type = T;
+    /** Value of each occupied prefix or leaf. */
+    using value_type = std::remove_cv_t<stored_type>;
+    /** Number of materialized positions. */
+    using size_type = std::size_t;
     /** Storage handle, borrowed exclusively. */
     using storage_type = Store;
     /** Index in the backing store. */
@@ -581,7 +565,7 @@ private:
             return empty_at_(std::move(node_height));
         }
         auto const& node_slot = records::value(store_, node_id);
-        if (!node_slot) {
+        if (!node_slot.has_value()) {
             return error::invalid_state;
         }
         return *node_slot;
@@ -613,7 +597,7 @@ private:
             return error::insufficient_capacity;
         }
         auto empty_leaf = std::as_const(empty_at_)(std::size_t{0});
-        if (!empty_leaf) {
+        if (!empty_leaf.has_value()) {
             return empty_leaf.error();
         }
         if (keep_leaf && *leaf_value == *empty_leaf) {
@@ -630,7 +614,7 @@ private:
                 addresses::child(store_, parent_frame.previous, !parent_frame.right);
             parent_frame.occupied = child_frame.occupied || sibling_id != absent;
             auto sibling_value = read(sibling_id, Depth - node_depth);
-            if (!sibling_value) {
+            if (!sibling_value.has_value()) {
                 return sibling_value.error();
             }
             // The terminal leaf or the previous ascent step staged this value.
@@ -639,7 +623,7 @@ private:
             auto const& other_value = *sibling_value;
             auto combined_value = trees::reduction_traits<linked_layout>::parent(
                 combine_, Depth - node_depth + 1, parent_frame.right, child_value, other_value);
-            if (!combined_value) {
+            if (!combined_value.has_value()) {
                 return combined_value.error();
             }
             parent_frame.candidate.emplace(std::move(*combined_value));
@@ -742,6 +726,12 @@ public:
     using const_iterator = tree_iterator<node_access>;
     /** Mutating the binding still requires the checked editing operations. */
     using iterator = const_iterator;
+    /** Signed distance between occupied positions. */
+    using difference_type = std::iter_difference_t<const_iterator>;
+    /** Read-only reference to a stored commitment. */
+    using reference = std::iter_reference_t<iterator>;
+    /** A constant binding exposes the same commitments. */
+    using const_reference = reference;
     /** Reverse traversal of the same elements. */
     using const_reverse_iterator = std::reverse_iterator<const_iterator>;
     /** Read-only traversal in reverse order. */
@@ -865,7 +855,7 @@ public:
             bool const take_right = decisions::right(bit_at_, leaf_key, node_depth);
             auto const node_height = Depth - 1 - node_depth;
             auto sibling_value = read(addresses::child(store_, node_id, !take_right), node_height);
-            if (!sibling_value) {
+            if (!sibling_value.has_value()) {
                 return sibling_value.error();
             }
             proof_out[node_height] = std::move(*sibling_value);

@@ -4,6 +4,8 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
+#include "support/iterator_laws.hpp"
+
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -249,6 +251,10 @@ void backward_slots(model const& fixed, level_table const& slots, model::iterato
 }
 
 void thirteen_leaves(model const& f) {
+    webcpp::test::check_iterator_laws(f);
+    webcpp::test::check_iterator_laws(f.roots());
+    BOOST_TEST(f.crbegin().base() == f.cend());
+    BOOST_TEST(f.crend().base() == f.cbegin());
     BOOST_TEST(f.size() == 3 && f.capacity() == 8 && f.max_size() == 8);
     BOOST_TEST(f.leaf_count() == 13 && f.leaf_capacity() == 255);
     BOOST_TEST(std::ranges::equal(f, std::array{36u, 42u, 13u}));
@@ -258,6 +264,8 @@ void iterators() {
     level_table slots{};
     model f(slots);
     auto const& fixed = f;
+    webcpp::test::check_iterator_laws(f);
+    webcpp::test::check_iterator_laws(fixed.roots());
     BOOST_TEST(f.cbegin() == f.end() && f.crbegin() == f.rend());
     for (unsigned i = 1; i <= 255; ++i) {
         if (!BOOST_TEST(f.append(i))) {
@@ -277,6 +285,7 @@ void iterators() {
     BOOST_TEST(f.full() && f.append(1u).error() == wi::error::insufficient_capacity);
     f.clear();
     BOOST_TEST(f.empty() && f.begin() == f.end());
+    webcpp::test::check_iterator_laws(fixed);
     forest::storage_for<4> peaks{};
     forest multiple(peaks);
     BOOST_TEST(multiple.append_range(std::array{1u, 2u, 3u}));

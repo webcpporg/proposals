@@ -20,15 +20,21 @@
 #include <boost/intrusive/list_hook.hpp>
 #include <boost/intrusive/options.hpp>
 #include <boost/iterator/counting_iterator.hpp>
+#include <boost/iterator/iterator_adaptor.hpp>
+#include <boost/iterator/iterator_categories.hpp>
+#include <boost/iterator/iterator_facade.hpp>
 #include <boost/iterator/transform_iterator.hpp>
+#include <boost/stl_interfaces/iterator_interface.hpp>
 #include <boost/system/result.hpp>
 
 #include <array>
 #include <concepts>
 #include <cstddef>
+#include <functional>
 #include <iterator>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <span>
 #include <utility>
 
@@ -109,12 +115,79 @@ public:
 };
 
 namespace detail {
-/** Return a stable descriptor without copying the edge or the hook. */
-struct edge_address {
-    /** Obtain the descriptor by taking the address of the connected record. */
-    graph_edge const* operator()(graph_edge const& edge_value) const noexcept {
-        return std::addressof(edge_value);
+/** A loop contributes two incidences. Validate before changing either list. */
+[[nodiscard]] constexpr std::optional<error> connection_error(std::size_t vertex_count,
+                                                              std::size_t source_id,
+                                                              std::size_t target_id,
+                                                              bool already_linked,
+                                                              std::size_t edge_count) noexcept {
+    if (source_id >= vertex_count || target_id >= vertex_count) {
+        return error::invalid_parameters;
     }
+    if (already_linked) {
+        return error::already_linked;
+    }
+    if (edge_count >= std::numeric_limits<std::size_t>::max() / 2) {
+        return error::overflow;
+    }
+    return {};
+}
+
+/** A signed distance and a copied descriptor, including the arrow proxy. */
+using vertex_counter =
+    boost::counting_iterator<std::size_t, boost::random_access_traversal_tag, std::ptrdiff_t>;
+/** Explicit value projection prevents a reverse cursor from borrowing its temporary counter. */
+using vertex_values =
+    boost::transform_iterator<std::identity, vertex_counter, std::size_t, std::size_t const>;
+
+/** STLInterfaces supplies indexing with exactly the reference type of dereference. */
+class vertex_cursor : public boost::stl_interfaces::v1::iterator_interface<
+                          vertex_cursor, std::random_access_iterator_tag, std::size_t, std::size_t,
+                          vertex_values::pointer> {
+    friend struct boost::stl_interfaces::access;
+    /** Independent position of this cursor. */
+    vertex_values position_{};
+
+    /** Provide movement to the interface. */
+    [[nodiscard]] vertex_values& base_reference() noexcept { return position_; }
+
+    /** Provide comparisons and a by-value read to the interface. */
+    [[nodiscard]] vertex_values const& base_reference() const noexcept { return position_; }
+
+public:
+    /** Preserve Boost random access and legacy input semantics for copied descriptors. */
+    using iterator_category = vertex_values::iterator_category;
+    /** Singular cursor. */
+    vertex_cursor() = default;
+
+    /** Start at a vertex or at the past-the-end index. */
+    explicit vertex_cursor(std::size_t vertex_id) : position_(vertex_counter(vertex_id)) {}
+
+    /** Keep the arrow overloads supplied by the Boost interface visible. */
+    using iterator_interface::operator->;
+
+    /** A saved arrow result owns its descriptor through subsequent movement. */
+    [[nodiscard]] pointer operator->() const { return position_.operator->(); }
+};
+
+/** Project stable edge addresses while retaining the list's two-way traversal. */
+template <class Iter>
+class edge_cursor
+    : public boost::iterator_adaptor<edge_cursor<Iter>, Iter, graph_edge const* const,
+                                     boost::bidirectional_traversal_tag, graph_edge const*> {
+    friend class boost::iterator_core_access;
+
+    /** Never copy the record or its hooks. */
+    [[nodiscard]] graph_edge const* dereference() const { return std::addressof(*this->base()); }
+
+public:
+    /** Legacy algorithms see an input category for a by-value descriptor. */
+    using iterator_concept = std::bidirectional_iterator_tag;
+    /** Singular cursor. */
+    edge_cursor() = default;
+
+    /** Borrow an incoming or outgoing list position. */
+    explicit edge_cursor(Iter edge_pos) : edge_cursor::iterator_adaptor_(edge_pos) {}
 };
 
 /** Support local bidirectional incidence and global vertex enumeration. */
@@ -123,10 +196,7 @@ struct linked_traversal : boost::bidirectional_graph_tag, boost::vertex_list_gra
 /** Return the interval of record addresses of an external list. */
 template <class List>
 auto edge_range(List const& edge_list) {
-    return std::pair{
-        boost::make_transform_iterator(edge_list.begin(), edge_address{}),
-        boost::make_transform_iterator(edge_list.end(), edge_address{}),
-    };
+    return std::pair{edge_cursor(edge_list.begin()), edge_cursor(edge_list.end())};
 }
 }  // namespace detail
 
@@ -164,14 +234,12 @@ public:
     using edge_parallel_category = boost::allow_parallel_edge_tag;
     /** Boost.Graph traversal categories for vertex enumeration and both incidence directions. */
     using traversal_category = detail::linked_traversal;
-    /** Counting iterator over consecutive indices of bound vertices. */
-    using vertex_iterator = boost::counting_iterator<std::size_t>;
+    /** Random-access iterator returning vertex indices by value. */
+    using vertex_iterator = detail::vertex_cursor;
     /** Iterator yielding outgoing edge addresses in connection order. */
-    using out_edge_iterator =
-        boost::transform_iterator<detail::edge_address, graph_vertex::outgoing::const_iterator>;
+    using out_edge_iterator = detail::edge_cursor<graph_vertex::outgoing::const_iterator>;
     /** Iterator yielding incoming edge addresses in connection order. */
-    using in_edge_iterator =
-        boost::transform_iterator<detail::edge_address, graph_vertex::incoming::const_iterator>;
+    using in_edge_iterator = detail::edge_cursor<graph_vertex::incoming::const_iterator>;
     /** The type of a vertex count. */
     using vertices_size_type = std::size_t;
     /** The type of an incidence count. */
@@ -251,14 +319,9 @@ public:
     [[nodiscard]] boost::system::result<void> connect(vertex_descriptor source_id,
                                                       vertex_descriptor target_id,
                                                       graph_edge& edge_value) {
-        if (source_id >= vertices_.size() || target_id >= vertices_.size()) {
-            return error::invalid_parameters;
-        }
-        if (edge_value.owner_ != nullptr) {
-            return error::already_linked;
-        }
-        if (count_ == std::numeric_limits<size_type>::max() / 2) {
-            return error::overflow;
+        if (auto const failure = detail::connection_error(vertices_.size(), source_id, target_id,
+                                                          edge_value.owner_ != nullptr, count_)) {
+            return *failure;
         }
         edge_value.owner_ = this;
         edge_value.from_ = source_id;
@@ -455,47 +518,36 @@ private:
 namespace detail {
 /** A self-contained pair of edge descriptors, independent of view lifetime. */
 template <class Vertex>
-class binary_edges {
+class binary_edges
+    : public boost::iterator_facade<binary_edges<Vertex>, std::pair<Vertex, Vertex> const,
+                                    boost::forward_traversal_tag, std::pair<Vertex, Vertex>> {
+    friend class boost::iterator_core_access;
     using edge_type = std::pair<Vertex, Vertex>;
     std::array<edge_type, 2> edges_{};
     std::size_t offset_{};
 
+    /** Copy a descriptor so it survives movement or destruction of the cursor. */
+    [[nodiscard]] edge_type dereference() const { return edges_[offset_]; }
+
+    /** Advance to the next outgoing edge or the range boundary. */
+    void increment() { ++offset_; }
+
+    /** Equal offsets must also refer to the same pair of edges. */
+    [[nodiscard]] bool equal(binary_edges const& other_pos) const {
+        return offset_ == other_pos.offset_ && edges_ == other_pos.edges_;
+    }
+
 public:
-    /** Legacy iteration category. */
-    using iterator_category = std::forward_iterator_tag;
-    /** Signed distance between iterator positions. */
-    using difference_type = std::ptrdiff_t;
-    /** Value exposed by the iterator. */
-    using value_type = edge_type;
-    /** Edge descriptor returned by value on dereference. */
-    using reference = edge_type;
-    /** No pointer type is needed for a descriptor returned by value. */
-    using pointer = void;
+    /** Copies advance independently and yield the same descriptors at equal positions. */
+    using iterator_concept = std::forward_iterator_tag;
+    /** Legacy forward iteration would require a reference to a persistent descriptor. */
+    using iterator_category = std::input_iterator_tag;
     /** Construct a singular incidence iterator. */
     binary_edges() = default;
 
     /** Store both possible edges and the initial cursor offset. */
     binary_edges(edge_type first_edge, edge_type second_edge, std::size_t edge_index)
         : edges_{first_edge, second_edge}, offset_(edge_index) {}
-
-    /** Return the current edge descriptor by value. */
-    edge_type operator*() const { return edges_[offset_]; }
-
-    /** Move to the next outgoing edge or the range boundary. */
-    binary_edges& operator++() {
-        ++offset_;
-        return *this;
-    }
-
-    /** Advance while preserving a copy of the previous position. */
-    binary_edges operator++(int) {
-        auto prior_pos = *this;
-        ++*this;
-        return prior_pos;
-    }
-
-    /** Compare iterator positions. */
-    bool operator==(binary_edges const&) const = default;
 };
 }  // namespace detail
 
@@ -571,7 +623,7 @@ public:
         auto const& tree_value = *graph_view.tree_;
         std::array<edge_descriptor, 2> edge_slots{};
         std::size_t edge_count = 0;
-        auto append_child = [&](auto child_id) {
+        auto const append_child = [&](auto child_id) {
             if (!child_id) {
                 return;
             }
@@ -603,7 +655,7 @@ public:
     */
     [[nodiscard]] friend degree_size_type out_degree(Vertex vertex_id,
                                                      binary_graph_view const& graph_view) {
-        auto edge_pair = out_edges(vertex_id, graph_view);
+        auto const edge_pair = out_edges(vertex_id, graph_view);
         return static_cast<degree_size_type>(std::distance(edge_pair.first, edge_pair.second));
     }
 

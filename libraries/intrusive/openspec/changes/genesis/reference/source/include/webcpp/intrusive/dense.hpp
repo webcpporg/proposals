@@ -9,6 +9,7 @@
 #define WEBCPP_INTRUSIVE_DENSE_HPP
 #include <webcpp/intrusive/config.hpp>
 
+#include <array>
 #include <bit>
 #include <boost/assert.hpp>
 #include <boost/system/result.hpp>
@@ -259,7 +260,7 @@ struct materialization_traits<all_nodes, Order> {
     template <class T>
     [[nodiscard]] static constexpr T const* read(
         intrusive::detail::dense_reference<T> node_slot) noexcept {
-        if (node_slot.dirty || !node_slot.value) {
+        if (node_slot.dirty || !node_slot.value.has_value()) {
             return nullptr;
         }
         return std::addressof(*node_slot.value);
@@ -413,7 +414,8 @@ struct reduction_traits<Order> {
      @param tree_shape Enclosing perfect tree.
      @param node_access Access to its records.
      @param parent_hash Callback receiving a logical position and two child values.
-     @pre The shape and all its record offsets are valid.
+     @pre The shape and all its record offsets are valid. Keep the slots stable throughout
+        the walk. Only this operation may modify their values or flags during the walk.
      @return Success, a missing node error or the callback's error.
     */
     template <class Access, class Parent>
@@ -421,35 +423,70 @@ struct reduction_traits<Order> {
                                                                      Access node_access,
                                                                      Parent& parent_hash) {
         using retained = materialization_traits<all_nodes, Order>;
-        // Each child halves the extent, bounding depth by the value bits of size_t.
-        // NOLINTNEXTLINE(misc-no-recursion)
-        auto const refresh_node = [&](auto&& self_call,
-                                      std::size_t node_id) -> boost::system::result<void> {
-            auto const node_slot = node_access(node_id);
-            if (!node_slot.dirty) {
-                return node_slot.value ? boost::system::result<void>{} : error::missing_node;
+        auto node_id = tree_shape.root();
+        auto const root_slot = node_access(node_id);
+        if (!root_slot.dirty) {
+            return root_slot.value ? boost::system::result<void>{} : error::missing_node;
+        }
+        using slot_type = std::remove_cv_t<decltype(root_slot)>;
+        using optional_type = std::remove_reference_t<decltype(root_slot.value)>;
+
+        struct frame {
+            std::size_t parent_id;
+            std::size_t right_id;
+            optional_type* value;
+            bool* dirty;
+            optional_type::value_type const* left;
+        };
+
+        // A valid shape has at most digits - 1 internal levels. Only dirty parents
+        // need frames. Each push initializes the full frame before the first read.
+        std::array<frame, std::numeric_limits<std::size_t>::digits - 1> pending{};
+        std::size_t depth = 0;
+        for (;;) {
+            auto const node_slot = depth == 0 ? root_slot : node_access(node_id);
+            if (node_slot.dirty) {
+                auto const child_ids = tree_shape.children(node_id);
+                if (!child_ids) {
+                    return error::missing_node;
+                }
+                pending[depth++] = {
+                    .parent_id = node_id,
+                    .right_id = child_ids->right,
+                    .value = std::addressof(node_slot.value),
+                    .dirty = std::addressof(node_slot.dirty),
+                    .left = nullptr,
+                };
+                node_id = child_ids->left;
+                continue;
             }
-            auto const left_id = tree_shape.left(node_id);
-            auto const right_id = tree_shape.right(node_id);
-            if (!left_id || !right_id) {
+            auto const* completed = retained::read(node_slot);
+            if (!completed) {
                 return error::missing_node;
             }
-            if (auto const left_result = self_call(self_call, *left_id); !left_result) {
-                return left_result.error();
+            // A completed right subtree also completes its parent. Keep climbing
+            // until an unfinished right subtree or the root ends the ascent.
+            while (depth != 0) {
+                auto& branch = pending[depth - 1];
+                if (!branch.left) {
+                    branch.left = completed;
+                    node_id = branch.right_id;
+                    break;
+                }
+                auto node_value =
+                    std::invoke(parent_hash, branch.parent_id, *branch.left, *completed);
+                if (!node_value.has_value()) {
+                    return node_value.error();
+                }
+                slot_type const parent_slot{*branch.value, *branch.dirty};
+                retained::publish(parent_slot, std::move(*node_value));
+                completed = retained::read(parent_slot);
+                --depth;
             }
-            if (auto const right_result = self_call(self_call, *right_id); !right_result) {
-                return right_result.error();
+            if (depth == 0) {
+                return {};
             }
-            auto node_value =
-                std::invoke(parent_hash, node_id, *retained::read(node_access(*left_id)),
-                            *retained::read(node_access(*right_id)));
-            if (!node_value) {
-                return node_value.error();
-            }
-            retained::publish(node_slot, std::move(*node_value));
-            return {};
-        };
-        return refresh_node(refresh_node, tree_shape.root());
+        }
     }
 };
 }  // namespace trees
@@ -539,13 +576,23 @@ class dense_view {
           domain_(domain_id) {}
 
 public:
-    /// The stored commitment.
-    using value_type = T;
+    /** Commitment accepted by edits and borrowed through find and root. */
+    using stored_type = T;
+    /** A logical in-order position, including when its commitment is unavailable. */
+    using value_type = position_access::reference;
 
     /** Read-only iterator into the primary sequence. */
     using const_iterator = detail::tree_iterator<position_access>;
     /** Mutating the binding still requires the checked editing operations. */
     using iterator = const_iterator;
+    /** Count elements in the primary sequence independently of the leaf count. */
+    using size_type = std::size_t;
+    /** Signed distance between positions in this sequence. */
+    using difference_type = std::iter_difference_t<iterator>;
+    /** Dereferencing returns a position by value. */
+    using reference = std::iter_reference_t<iterator>;
+    /** Const traversal returns the same read-only element. */
+    using const_reference = reference;
     /** Reverse traversal of the same elements. */
     using const_reverse_iterator = std::reverse_iterator<const_iterator>;
     /** Read-only traversal in reverse order. */
@@ -801,16 +848,15 @@ public:
                 return error::missing_node;
             }
             if (node_id % 2) {
-                auto const left_id = shape_.left(node_id);
-                auto const right_id = shape_.right(node_id);
-                BOOST_ASSERT(left_id.has_value() && right_id.has_value());
-                auto const* left_value = find(*left_id);
-                auto const* right_value = find(*right_id);
+                auto const child_ids = shape_.children(node_id);
+                BOOST_ASSERT(child_ids.has_value());
+                auto const* left_value = find(child_ids->left);
+                auto const* right_value = find(child_ids->right);
                 if (!left_value || !right_value) {
                     return error::missing_node;
                 }
                 auto new_value = std::invoke(parent_hash, node_id, *left_value, *right_value);
-                if (!new_value) {
+                if (!new_value.has_value()) {
                     return new_value.error();
                 }
                 if (*new_value != *node_value) {
@@ -914,7 +960,10 @@ public:
     /// Share the live table with a reader.
     ///
     /// Creating this handle copies only the binding. It may outlive the writer object if the
-    /// caller keeps the table alive. Synchronize reads with mutations externally.
+    /// caller keeps the table alive and in place. After the writer is destroyed, the caller
+    /// can change individual values and flags between reads. Reacquire pointers after
+    /// changes and use `validate_hashes` to check the restored table. Synchronize all access
+    /// externally.
     ///
     /// @return A read-only view of the same slots.
     [[nodiscard]] base_type view() const noexcept { return static_cast<base_type const&>(*this); }
@@ -966,7 +1015,8 @@ public:
     ///
     /// A missing child produces `missing_node`. A failed callback leaves the unfinished
     /// ancestors dirty and the root unavailable. Earlier successes remain readable. Correct
-    /// the cause and retry. Recursion uses at most the number of value bits in `std::size_t`.
+    /// the cause and retry. The iterative walk visits each required slot once and uses at
+    /// most one fixed-size frame per internal level, bounded by the width of `std::size_t`.
     ///
     /// @tparam Parent Function combining ordered child commitments.
     /// @param parent_hash Operation computing an ordered parent commitment.

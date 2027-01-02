@@ -1,0 +1,10 @@
+entry size=24 align=8 key=0 value=16 pad=0
+bucket index=2 size=48 align=8 symbols=0 count=32 parent=40 first=42 symbol=44 branch=45 pad=2
+radix bytes=17 index=2 key_size=32 key_align=8 data=0 bits=24 key_pad=7 aos=48 row_align=8 prefix=0 links=32 record=40 row_pad=4 soa=44
+radix bytes=128 index=2 key_size=136 key_align=8 data=0 bits=128 key_pad=0 aos=152 row_align=8 prefix=0 links=136 record=144 row_pad=4 soa=148
+bucket index=4 size=56 align=8 symbols=0 count=32 parent=40 first=44 symbol=48 branch=49 pad=6
+radix bytes=17 index=4 key_size=32 key_align=8 data=0 bits=24 key_pad=7 aos=48 row_align=8 prefix=0 links=32 record=40 row_pad=0 soa=48
+radix bytes=128 index=4 key_size=136 key_align=8 data=0 bits=128 key_pad=0 aos=152 row_align=8 prefix=0 links=136 record=144 row_pad=0 soa=152
+bucket index=8 size=64 align=8 symbols=0 count=32 parent=40 first=48 symbol=56 branch=57 pad=6
+radix bytes=17 index=8 key_size=32 key_align=8 data=0 bits=24 key_pad=7 aos=56 row_align=8 prefix=0 links=32 record=48 row_pad=0 soa=56
+radix bytes=128 index=8 key_size=136 key_align=8 data=0 bits=128 key_pad=0 aos=160 row_align=8 prefix=0 links=136 record=152 row_pad=0 soa=160

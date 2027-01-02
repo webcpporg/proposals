@@ -11,6 +11,11 @@ container to that storage, or pass an existing table to the free algorithms.
 Select how to combine records in your own code. The headers in `include/`
 require WebCPP.Config and Boost. They work without a cryptographic provider.
 
+[Choose a container](doc/catalog.adoc) compares streams, materialized trees,
+history, sparse keys, prefix dictionaries, versions, caches and graphs.
+The table distinguishes configuration aliases, borrowed views and stored
+state. The 13-input example shows what survives each insertion.
+
 ## Read the guide
 
 Begin with [four records and one root](doc/introduction.adoc). The
@@ -23,7 +28,7 @@ connects those choices to textbooks, papers, specifications and source code.
 Build the [complete guide](doc/intrusive.adoc) as described below to follow
 the links from the tables to declarations extracted by MrDocs.
 
-[Choose a tree](doc/trees.adoc) explains the four aliases, the checked
+[Choose a tree](doc/trees.adoc) explains the original four aliases, the checked
 capability matrix and the lifetime of the backing records. Follow the selector
 from an option pack to its operational traits, change a dense table from
 records to columns and trace the paths shared by two sparse keys. Follow a Bitcoin
@@ -102,3 +107,13 @@ the public `/webcpp/hash//hash` target. Normal tests use local data. The larger
 corpora have a separate opt-in runner in the proposal.
 
 Distributed under the [Boost Software License 1.0](LICENSE_1_0.txt).
+
+## Experimental prefix indexes
+
+Start with [a binary label](example/intrusive/examples/radix/radix_quick.cpp).
+The [prefix guide](doc/prefix.adoc) explains copied labels, slot planning and
+the difference between matching ancestors and enumerating completions.
+For authenticated paths see [path compression](doc/compact.adoc). Byte-oriented
+clients can choose [burst and hash buckets](doc/buckets.adoc) or
+[static dictionaries](doc/succinct.adoc). The protocol examples supply their
+own hash operations. These additions are under evaluation.

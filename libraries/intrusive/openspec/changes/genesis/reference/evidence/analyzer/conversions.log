@@ -1,0 +1,15 @@
+g++ original compiled
+g++ const& mutation rejected by static assertion
+g++ && mutation rejected by static assertion
+clang++ original compiled
+clang++ const& mutation rejected by static assertion
+clang++ && mutation rejected by static assertion
+wasm32-wasip2-clang++ original compiled
+wasm32-wasip2-clang++ const& mutation rejected by static assertion
+wasm32-wasip2-clang++ && mutation rejected by static assertion
+wasm32-wasip3-clang++ original compiled
+wasm32-wasip3-clang++ const& mutation rejected by static assertion
+wasm32-wasip3-clang++ && mutation rejected by static assertion
+em++ original compiled
+em++ const& mutation rejected by static assertion
+em++ && mutation rejected by static assertion

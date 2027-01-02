@@ -1,0 +1,82 @@
+-std=c++23 -O3 -DNDEBUG -fno-rtti -ffunction-sections -Wall -Wextra -Werror -fno-lto -fexceptions
+GNU objdump (GNU Binutils for Debian) 2.44
+g++ (Debian 14.2.0-19) 14.2.0
+gcc iterator_comparison before Boost 109300
+cursor bytes forward bidi legacy_forward noexcept_deref noexcept_pre noexcept_post void_pointer
+intrusive 16 1 1 0 1 1 1 1
+facade 16 0 0 0 0 0 0 0
+facade_tagged 16 1 1 0 0 0 0 0
+stl_interfaces_v2 16 1 1 0 1 1 0 1
+128 extents passed
+gcc iterator_comparison after Boost 109300
+cursor bytes forward bidi legacy_forward noexcept_deref noexcept_pre noexcept_post void_pointer
+intrusive 16 1 1 0 0 0 0 0
+facade 16 0 0 0 0 0 0 0
+facade_tagged 16 1 1 0 0 0 0 0
+stl_interfaces_v2 16 1 1 0 1 1 0 1
+128 extents passed
+gcc iterator_comparison plain Boost 109300
+cursor bytes forward bidi legacy_forward noexcept_deref noexcept_pre noexcept_post void_pointer
+intrusive 16 1 1 0 0 0 0 0
+facade 16 0 0 0 0 0 0 0
+facade_tagged 16 1 1 0 0 0 0 0
+stl_interfaces_v2 16 1 1 0 1 1 0 1
+128 extents passed
+gcc iterator_comparison tagged Boost 109300
+cursor bytes forward bidi legacy_forward noexcept_deref noexcept_pre noexcept_post void_pointer
+intrusive 16 1 1 0 0 0 0 0
+facade 16 0 0 0 0 0 0 0
+facade_tagged 16 1 1 0 0 0 0 0
+stl_interfaces_v2 16 1 1 0 1 1 0 1
+128 extents passed
+gcc iterator_comparison projected Boost 109300
+cursor bytes forward bidi legacy_forward noexcept_deref noexcept_pre noexcept_post void_pointer
+intrusive 16 1 1 0 0 0 0 0
+facade 16 0 0 0 0 0 0 0
+facade_tagged 16 1 1 0 0 0 0 0
+stl_interfaces_v2 16 1 1 0 1 1 0 1
+128 extents passed
+gcc graph_iterators before vertex 8 outgoing 8 incoming 8
+gcc graph_iterators after vertex 8 outgoing 8 incoming 8
+gcc layout_assembly before 40 24 32 72 56
+gcc layout_assembly after 40 24 32 72 56
+clang version 24.0.0git (https:/github.com/llvm/llvm-project f718ebe873411a562ef6e5c27da36d75b7aaec98)
+clang iterator_comparison before Boost 109300
+cursor bytes forward bidi legacy_forward noexcept_deref noexcept_pre noexcept_post void_pointer
+intrusive 16 1 1 0 1 1 1 1
+facade 16 0 0 0 0 0 0 0
+facade_tagged 16 1 1 0 0 0 0 0
+stl_interfaces_v2 16 1 1 0 1 1 0 1
+128 extents passed
+clang iterator_comparison after Boost 109300
+cursor bytes forward bidi legacy_forward noexcept_deref noexcept_pre noexcept_post void_pointer
+intrusive 16 1 1 0 0 0 0 0
+facade 16 0 0 0 0 0 0 0
+facade_tagged 16 1 1 0 0 0 0 0
+stl_interfaces_v2 16 1 1 0 1 1 0 1
+128 extents passed
+clang iterator_comparison plain Boost 109300
+cursor bytes forward bidi legacy_forward noexcept_deref noexcept_pre noexcept_post void_pointer
+intrusive 16 1 1 0 0 0 0 0
+facade 16 0 0 0 0 0 0 0
+facade_tagged 16 1 1 0 0 0 0 0
+stl_interfaces_v2 16 1 1 0 1 1 0 1
+128 extents passed
+clang iterator_comparison tagged Boost 109300
+cursor bytes forward bidi legacy_forward noexcept_deref noexcept_pre noexcept_post void_pointer
+intrusive 16 1 1 0 0 0 0 0
+facade 16 0 0 0 0 0 0 0
+facade_tagged 16 1 1 0 0 0 0 0
+stl_interfaces_v2 16 1 1 0 1 1 0 1
+128 extents passed
+clang iterator_comparison projected Boost 109300
+cursor bytes forward bidi legacy_forward noexcept_deref noexcept_pre noexcept_post void_pointer
+intrusive 16 1 1 0 0 0 0 0
+facade 16 0 0 0 0 0 0 0
+facade_tagged 16 1 1 0 0 0 0 0
+stl_interfaces_v2 16 1 1 0 1 1 0 1
+128 extents passed
+clang graph_iterators before vertex 8 outgoing 8 incoming 8
+clang graph_iterators after vertex 8 outgoing 8 incoming 8
+clang layout_assembly before 40 24 32 72 56
+clang layout_assembly after 40 24 32 72 56

@@ -50,7 +50,7 @@ class ExampleTest(unittest.TestCase):
                 install.check_targets(wrong)
 
     def test_nested_programs(self):
-        self.assertEqual(len(install.programs()), 12)
+        self.assertEqual(len(install.programs()), 31)
         self.assertEqual(install.client_path("tree"), "consumer/intrusive/examples/trees/tree.cpp")
         self.assertEqual(install.client_path("linked_mls"),
                          "consumer/intrusive/examples/mls/linked_mls.cpp")

@@ -1,0 +1,11 @@
+scenario_id,test_file,check,evidence,expectation
+ELM-001,source/test/individual_traits.cpp,describe,members.csv,Thirteen bindings agree on primary elements and ranges
+ELM-002,source/test/tree_test.cpp,positions,gcc.log,Editing values does not create or remove logical dense positions
+ELM-003,source/test/linked_test.cpp,check_positions,gcc.log,Const conversion and independent traversal preserve record identity
+ELM-004,source/test/individual_traits.cpp,level_growth,gcc.log,Failed carry leaves old levels available for retry
+ELM-004,source/test/individual_traits.cpp,postorder_growth,clang.log,Failed publication discards staged history
+ELM-005,source/test/graph_test.cpp,projections,clang.log,Descriptors survive increments and reverse traversal
+ELM-006,controls/iterator_snapshots.cpp,retain,snapshots.log,Read the saved value before touching another cursor
+ELM-007,source/test/support/iterator_laws.hpp,check_iterator_laws,sanitizers.log,Independent positions and reverse steps agree with sequence length
+ELM-007,controls/iterator_faults.py,CASES,faults.log,Reject each of four temporary faults
+ELM-008,controls/member_review.py,validate_anchors,members.log,Reject missing instantiation or runtime evidence and untested overloads

@@ -17,7 +17,8 @@ single definitions. A source using `diff<T>` for two dense views still works.
 
 ## Comparing snapshots
 
-A `commitment_view` names its `value_type`, reports the real leaf count as
+A `commitment_view` names its `value_type` and declares `stored_type` when the
+commitment differs from the primary element. It reports the real leaf count as
 `std::size_t`, identifies the commitment domain and returns a pointer to a
 constant value from `find`. Both domains must agree on the ordered tree,
 padding, hash rules and relevant context. Missing or dirty commitments return

@@ -1,0 +1,10 @@
+Before coordinate isolation
+source/test/algorithm_proofs.cpp(56): test 'out[0] == 1 && out[1] == 11' failed in function 'void {anonymous}::reader_coordinates()'
+1 error detected.
+
+After coordinate isolation
+No errors detected.
+
+Injected exception, expected one failed test
+source/test/support/checked_main.hpp(24): probe in function 'int webcpp::test::checked_main(Tests) [with Tests = main()::<lambda()>]'
+1 error detected.

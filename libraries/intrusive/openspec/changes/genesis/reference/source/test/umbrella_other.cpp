@@ -9,6 +9,7 @@
 #include <webcpp/intrusive/algorithm.hpp>
 #include <webcpp/intrusive/geometry.hpp>
 
-boost::system::error_category const* other_category() {
+// The second translation unit compares the addresses of the same category.
+extern boost::system::error_category const* other_category() {
     return &webcpp::intrusive::category();
 }

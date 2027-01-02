@@ -9,13 +9,13 @@
 #define WEBCPP_INTRUSIVE_CURSOR_HPP
 #include <webcpp/intrusive/config.hpp>
 
+#include <boost/assert.hpp>
 #include <boost/system/error_code.hpp>
 #include <boost/system/result.hpp>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -113,6 +113,13 @@ class depth_first_cursor {
         ++active_;
     }
 
+    // push_node constructs the handle before including its slot in the active prefix.
+    [[nodiscard]] static Handle const& active_handle(
+        walk_frame<Handle> const& frame_slot) noexcept {
+        BOOST_ASSERT(frame_slot.vertex.has_value());
+        return *frame_slot.vertex;
+    }
+
     // Deliver entry or exit while the callback can still borrow the current handle.
     template <class Visitor>
     void visit_frame(walk_frame<Handle>& current_frame, Visitor& visit_node) {
@@ -123,7 +130,7 @@ class depth_first_cursor {
             }
             --remaining_;
         }
-        auto const& current_id = std::as_const(*current_frame.vertex);
+        auto const& current_id = active_handle(current_frame);
         auto visit_result = std::invoke(visit_node, current_id, !current_frame.entered);
         if (state_ == walk_state::cancelled) {
             return;
@@ -149,12 +156,12 @@ class depth_first_cursor {
     // A missing record suspends lookup at the same ordinal.
     template <class Lookup>
     void read_child(walk_frame<Handle>& current_frame, Lookup& child_at) {
-        auto const& current_id = std::as_const(*current_frame.vertex);
+        auto const& current_id = active_handle(current_frame);
         auto next_child = std::invoke(child_at, current_id, std::as_const(current_frame.ordinal));
         if (state_ == walk_state::cancelled) {
             return;
         }
-        if (!next_child) {
+        if (!next_child.has_value()) {
             if (next_child.error() == error::missing_node) {
                 state_ = walk_state::waiting;
             } else {
@@ -162,26 +169,24 @@ class depth_first_cursor {
             }
             return;
         }
-        if (!*next_child) {
+        auto& child_value = *next_child;
+        if (!child_value.has_value()) {
             current_frame.leaving = true;
             return;
         }
         for (std::size_t stack_id = 0; stack_id < active_; ++stack_id) {
-            if (*slots_[stack_id].vertex == **next_child) {
+            if (active_handle(slots_[stack_id]) == *child_value) {
                 fail_with(error::cycle);
                 return;
             }
         }
-        if (active_ == slots_.size()) {
-            fail_with(error::insufficient_capacity);
+        if (auto const failure =
+                detail::child_limit(current_frame.ordinal, active_, slots_.size())) {
+            fail_with(*failure);
             return;
         }
-        if (current_frame.ordinal == std::numeric_limits<std::size_t>::max()) {
-            fail_with(error::overflow);
-            return;
-        }
+        push_node(std::move(*child_value));
         ++current_frame.ordinal;
-        push_node(std::move(**next_child));
     }
 
 public:
@@ -236,7 +241,7 @@ public:
     */
     [[nodiscard]] Handle const* pending_parent() const noexcept {
         return (active_ != 0u) && state_ == walk_state::waiting
-                   ? std::addressof(*slots_[active_ - 1].vertex)
+                   ? std::addressof(active_handle(slots_[active_ - 1]))
                    : nullptr;
     }
 
@@ -355,7 +360,9 @@ public:
                     cursor_ref.release_all();
                 }
             }
-        } step_guard{*this};
+        };
+
+        step_scope const step_guard{*this};
 
         stepping_ = true;
         while (active_ != 0 && call_quota != 0) {

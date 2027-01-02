@@ -12,9 +12,10 @@
 
 #include <bit>
 #include <boost/assert.hpp>
+#include <boost/iterator/iterator_categories.hpp>
+#include <boost/iterator/iterator_facade.hpp>
 #include <cstddef>
 #include <iterator>
-#include <memory>
 #include <optional>
 #include <type_traits>
 #include <webcpp/intrusive/frontier_traits.hpp>
@@ -95,7 +96,11 @@ namespace webcpp::intrusive::detail {
     @tparam Count Unsigned leaf counter whose bits identify occupied heights.
 */
 template <class T, peak_count Count>
-class peak_iterator {
+class peak_iterator
+    : public boost::iterator_facade<peak_iterator<T, Count>, T const,
+                                    boost::bidirectional_traversal_tag, T const&, std::ptrdiff_t> {
+    friend class boost::iterator_core_access;
+
     /** Navigate the captured mask without consulting the values. */
     using navigation_type = trees::traversal_traits<subtree_roots, level_layout>;
     /** Keeps bitwise arithmetic unsigned even for a narrow count. */
@@ -107,19 +112,30 @@ class peak_iterator {
     /** Holds the current height or minus one for the past-the-end position. */
     int level_ = -1;
 
+    /** Borrow the current commitment from its occupied slot. */
+    [[nodiscard]] T const& dereference() const noexcept {
+        auto const& peak_slot = slots_[level_];
+        BOOST_ASSERT(peak_slot.has_value());
+        return *peak_slot;
+    }
+
+    /** Advance to the next smaller completed subtree in input order. */
+    void increment() noexcept { level_ = navigation_type::next(occupied_, level_); }
+
+    /** Retreat to a larger peak or select the smallest peak from the end. */
+    void decrement() noexcept { level_ = navigation_type::previous(occupied_, level_); }
+
+    /** Compare the table, captured occupancy and level. */
+    [[nodiscard]] bool equal(peak_iterator const& other_cursor) const noexcept {
+        return slots_ == other_cursor.slots_ && occupied_ == other_cursor.occupied_ &&
+               level_ == other_cursor.level_;
+    }
+
 public:
     /** Names the value of one completed subtree. */
-    using value_type = T;
-    /** Represents signed distances of at most the counter width. */
-    using difference_type = std::ptrdiff_t;
-    /** Borrows a read-only commitment without exposing its optional slot. */
-    using reference = T const&;
-    /** Points to the read-only commitment of the current peak. */
-    using pointer = T const*;
-    /** Reports bidirectional traversal to iterator-based algorithms. */
-    using iterator_category = std::bidirectional_iterator_tag;
+    using value_type = std::remove_cv_t<T>;
     /** Reports bidirectional traversal to ranges algorithms. */
-    using iterator_concept = iterator_category;
+    using iterator_concept = std::bidirectional_iterator_tag;
 
     /** Creates a singular iterator for later assignment or comparison. */
     peak_iterator() noexcept = default;
@@ -134,80 +150,6 @@ public:
     */
     peak_iterator(std::optional<T> const* slot_data, Count leaf_total, int peak_level) noexcept
         : slots_(slot_data), occupied_(leaf_total), level_(peak_level) {}
-
-    /**
-        Borrows the commitment for the current subtree.
-
-        @pre The cursor is dereferenceable and the table has not changed.
-        @return A const reference to the value inside the occupied slot.
-    */
-    [[nodiscard]] reference operator*() const noexcept {
-        auto const& peak_slot = slots_[level_];
-        BOOST_ASSERT(peak_slot.has_value());
-        return *peak_slot;
-    }
-
-    /**
-        Provides member access without copying the current commitment.
-
-        @pre The cursor is dereferenceable.
-        @return The address of the same object as dereference.
-    */
-    [[nodiscard]] pointer operator->() const noexcept { return std::addressof(**this); }
-
-    /**
-        Advances to the next smaller completed subtree in input order.
-
-        @pre The cursor is dereferenceable.
-        @return This cursor after moving to the next occupied height or the end.
-    */
-    peak_iterator& operator++() noexcept {
-        level_ = navigation_type::next(occupied_, level_);
-        return *this;
-    }
-
-    /**
-        Saves the current position before advancing one peak.
-
-        @pre The cursor is dereferenceable.
-        @return An independent copy at the preceding position.
-    */
-    peak_iterator operator++(int) noexcept {
-        auto prior_cursor = *this;
-        ++*this;
-        return prior_cursor;
-    }
-
-    /**
-        Moves to the preceding peak in input order.
-
-        @pre The cursor has a predecessor. The end cursor of a nonempty range
-        has the smallest completed subtree as its predecessor.
-        @return This cursor after moving to the preceding occupied height.
-    */
-    peak_iterator& operator--() noexcept {
-        level_ = navigation_type::previous(occupied_, level_);
-        return *this;
-    }
-
-    /**
-        Saves the current position before moving to the preceding peak.
-
-        @pre The cursor has a predecessor.
-        @return An independent copy at the original position.
-    */
-    peak_iterator operator--(int) noexcept {
-        auto prior_cursor = *this;
-        --*this;
-        return prior_cursor;
-    }
-
-    /**
-        Compares two cursor positions in the same unmodified range.
-
-        @return True when the table pointer, captured occupancy and level match.
-    */
-    friend bool operator==(peak_iterator const&, peak_iterator const&) noexcept = default;
 };
 }  // namespace webcpp::intrusive::detail
 #endif

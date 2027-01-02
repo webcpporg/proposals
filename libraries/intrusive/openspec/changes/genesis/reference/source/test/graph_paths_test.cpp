@@ -26,20 +26,20 @@
 #include <boost/graph/visitors.hpp>
 #include <boost/pending/queue.hpp>
 #include <boost/property_map/property_map.hpp>
+#include "support/checked_main.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <limits>
 #include <utility>
 #include <vector>
 
 namespace {
 namespace wi = webcpp::intrusive;
 using cost = std::int32_t;
-constexpr auto infinity = (std::numeric_limits<cost>::max)();
+constexpr cost infinity = INT32_MAX;
 
 // TOP-ALG-001. The caller owns the two maps, queue and sources.
 void multi_source() {
@@ -55,7 +55,7 @@ void multi_source() {
     std::array<cost, 6> distances{0, infinity, infinity, infinity, 0, infinity};
     std::array<wi::graph_edge const*, 6> via{};
     std::array<boost::default_color_type, 6> colors{};
-    auto visitor = boost::make_bfs_visitor(
+    auto const visitor = boost::make_bfs_visitor(
         std::pair{boost::record_distances(distances.data(), boost::on_tree_edge{}),
                   boost::record_edge_predecessors(via.data(), boost::on_tree_edge{})});
     boost::queue<std::size_t> queue;
@@ -82,8 +82,9 @@ struct enabled {
 
 struct safe_add {
     cost operator()(cost left, cost right) const {
-        if (left == infinity || right == infinity || left > infinity - right)
+        if (left == infinity || right == infinity || left > infinity - right) {
             return infinity;
+        }
         return left + right;
     }
 };
@@ -91,21 +92,22 @@ struct safe_add {
 // TOP-ALG-002, TOP-ALG-010, TOP-APP-006. Nonnegative base fees in a fixed snapshot.
 void routes() {
     network graph(4);
-    auto direct = add_edge(0, 1, channel{10, 1, true}, graph).first;
-    auto backup = add_edge(0, 1, channel{11, 6, true}, graph).first;
-    auto first = add_edge(0, 2, channel{12, 1, true}, graph).first;
-    auto last = add_edge(2, 1, channel{13, 2, true}, graph).first;
-    auto reverse = add_edge(1, 0, channel{10, 7, true}, graph).first;
+    auto const direct = add_edge(0, 1, channel{.id = 10, .base = 1, .enabled = true}, graph).first;
+    auto const backup = add_edge(0, 1, channel{.id = 11, .base = 6, .enabled = true}, graph).first;
+    auto const first = add_edge(0, 2, channel{.id = 12, .base = 1, .enabled = true}, graph).first;
+    auto const last = add_edge(2, 1, channel{.id = 13, .base = 2, .enabled = true}, graph).first;
+    auto const reverse = add_edge(1, 0, channel{.id = 10, .base = 7, .enabled = true}, graph).first;
     auto view = boost::make_filtered_graph(graph, enabled{&graph});
     auto weights = get(&channel::base, graph);
     std::array<cost, 4> distance{};
     std::array<network::edge_descriptor, 4> predecessor{};
     auto recorder = boost::record_edge_predecessors(predecessor.data(), boost::on_edge_relaxed{});
-    auto search = [&](std::size_t source) {
-        auto pair = edges(view);
+    auto const search = [&](std::size_t source) {
+        auto const pair = edges(view);
         if (!std::all_of(pair.first, pair.second,
-                         [&](auto edge) { return get(weights, edge) >= 0; }))
+                         [&](auto edge) { return get(weights, edge) >= 0; })) {
             return false;
+        }
         boost::dijkstra_shortest_paths(view, source,
                                        boost::weight_map(weights)
                                            .distance_map(distance.data())
@@ -146,13 +148,13 @@ void routes() {
     BOOST_TEST_EQ(distance[2], infinity - 1);
     BOOST_TEST_EQ(safe_add{}(infinity - 1, 2), infinity);
     graph[first].base = -1;
-    auto before = distance;
+    auto const before = distance;
     BOOST_TEST(!search(0));
     BOOST_TEST(before == distance);
     // Independent consumer calculation in millisatoshis on this bounded amount.
     constexpr std::uint64_t amount = 200000;
     constexpr std::uint64_t ppm = 250;
-    BOOST_TEST_EQ(static_cast<std::uint64_t>(graph[backup].base) + amount * ppm / 1000000, 56U);
+    BOOST_TEST_EQ(static_cast<std::uint64_t>(graph[backup].base) + (amount * ppm / 1000000), 56U);
 }
 
 using weighted =
@@ -167,11 +169,12 @@ void signed_costs() {
     add_edge(0, 2, 3, graph);
     add_edge(2, 3, 1, graph);
     std::array<cost, 5> distance{};
-    auto params = boost::root_vertex(std::size_t{}).distance_map(distance.data());
+    auto const params = boost::root_vertex(std::size_t{}).distance_map(distance.data());
     BOOST_TEST(boost::bellman_ford_shortest_paths(graph, 5, params));
     BOOST_TEST((distance == std::array<cost, 5>{0, 4, 1, 2, infinity}));
     using matrix = std::array<std::array<cost, 5>, 5>;
-    matrix johnson{}, floyd{};
+    matrix johnson{};
+    matrix floyd{};
     BOOST_TEST(boost::johnson_all_pairs_shortest_paths(graph, johnson));
     BOOST_TEST(boost::floyd_warshall_all_pairs_shortest_paths(
         graph, floyd, boost::weight_map(get(boost::edge_weight, graph))));
@@ -183,11 +186,14 @@ void signed_costs() {
     add_edge(3, 1, -1, graph);
     BOOST_TEST(!boost::bellman_ford_shortest_paths(graph, 5, params));
 }
-}  // namespace
 
-int main() {
+void run_tests() {
     multi_source();
     routes();
     signed_costs();
-    return boost::report_errors();
+}
+}  // namespace
+
+int main() {
+    return webcpp::test::checked_main(run_tests);
 }

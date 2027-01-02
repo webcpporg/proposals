@@ -51,6 +51,13 @@ The https://docs.grin.mw/wiki/chain-state/merkle-mountain-range/[Grin overview]
 shows this geometry and a separate convention for hashing positions and
 combining peaks. Choose those rules explicitly when that profile applies.
 
+The numbering base selects where counting starts. Its enum converts to
+its underlying integer, then the calculation widens that value to 64 bits.
+An application can decode a large position on wasm32 without allocating
+a tree that large. For example, the final peak of a perfect tree with
+2^62^ leaves has number 2^63^ − 2 when counting from zero, or 2^63^ − 1
+when counting from one.
+
 Utreexo uses similar carries but stores peak commitments in decreasing
 height order. A deletion can promote one child or leave a vacant peak.
 The historical counter stays unchanged. A vacant slot is a disengaged
@@ -60,6 +67,21 @@ Use `forest_decode` for a row-major label and `forest_encode` for the inverse.
 The pinned Rust JSON counts rows up to the ceiling of log2 of the allocation
 count. The Go and Rust proof APIs also use a fixed row ceiling of 63.
 Never interpret one numbering system as another by copying the integer.
+
+==== Can an occupied peak contain zero?
+
+Yes. An optional separates the presence of a record from the bits in
+its commitment. The difference matters even when your commitment type
+offers an implicit conversion to an optional. Such a conversion might
+treat zero as absent for another application. When storing a known
+commitment, construct the stored object directly. Reserve an empty
+optional for a vacant slot.
+
+The forest regression checks both a named constant and a temporary.
+Copy initialization can select separate conversions for these two
+inputs. Both must keep their meaning. Constant evaluation checks the
+resulting presence flag and payload. Merely checking that conversion
+is possible would miss a change in overload selection.
 
 === Append Utreexo leaves and build a multiproof
 
@@ -88,6 +110,7 @@ in ascending row order and checks each reconstructed peak at its own slot.
 
 [source,cpp]
 ----
+include::{examples}/intrusive/examples/utreexo/utreexo.cpp[tag=fixture-node,indent=0]
 include::{examples}/intrusive/examples/utreexo/utreexo.cpp[tag=prove,indent=0]
 ----
 

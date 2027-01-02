@@ -1,4 +1,4 @@
-PASS algorithm.hpp includes all 14 algorithm headers
+PASS algorithm.hpp includes all 15 algorithm headers
 PASS algorithm/append.hpp other algorithms []
 PASS algorithm/assign_range.hpp other algorithms ['algorithm/append.hpp']
 PASS algorithm/compute_root.hpp other algorithms ['algorithm/append.hpp', 'algorithm/assign_range.hpp', 'algorithm/root.hpp']
@@ -9,6 +9,7 @@ PASS algorithm/for_each_out_edge.hpp other algorithms []
 PASS algorithm/forest.hpp other algorithms []
 PASS algorithm/mmr.hpp other algorithms ['algorithm/forest.hpp']
 PASS algorithm/multiproof.hpp other algorithms []
+PASS algorithm/prefix.hpp other algorithms []
 PASS algorithm/root.hpp other algorithms []
 PASS algorithm/sequence.hpp other algorithms ['algorithm/append.hpp']
 PASS algorithm/sparse.hpp other algorithms []

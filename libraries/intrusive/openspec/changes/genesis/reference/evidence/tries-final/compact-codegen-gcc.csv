@@ -1,0 +1,7 @@
+operation,bytes,instructions,calls,indirect_calls,jumps,memory_rhs,memory_lhs,stack_bytes,median_ns,p95_ns,cpu_median_ns,cpu_p95_ns
+direct_lift,175,50,1,0,3,9,13,112,520387.812,1190022.312,269875.0,685125.0
+trait_lift,1707,313,2,0,28,77,100,432,534526.562,1086673.875,267562.5,540875.0
+direct_replace,627,131,1,0,13,42,43,272,526030.75,1917438.875,261312.5,329875.0
+generic_replace,4948,911,4,0,105,232,285,608,519710.562,1026710.0,277937.5,499375.0
+manual,1548,289,2,0,29,68,96,416,,,,
+digest,2571,535,8,0,71,72,156,464,,,,

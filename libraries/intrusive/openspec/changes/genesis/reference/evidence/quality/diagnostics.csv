@@ -1,0 +1,397 @@
+id,scope,source,line,column,check,units,change,outcome
+QLT-D001,changed,source/include/webcpp/intrusive/graph.hpp,149,5,bugprone-derived-method-shadowing-base-method,graph_test.cpp individual_traits.cpp,Use STLInterfaces indexed access over a Boost by-value projection,absent on replay
+QLT-D002,changed,source/test/geometry_test.cpp,40,17,bugprone-inc-dec-in-conditions,geometry_test.cpp,Separate advancement from the observation,absent on replay
+QLT-D003,changed,source/test/geometry_test.cpp,41,17,bugprone-inc-dec-in-conditions,geometry_test.cpp,Separate advancement from the observation,absent on replay
+QLT-D004,changed,source/test/geometry_test.cpp,50,30,modernize-use-designated-initializers,geometry_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D005,changed,source/test/geometry_test.cpp,51,31,modernize-use-designated-initializers,geometry_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D006,changed,source/test/geometry_test.cpp,52,29,modernize-use-designated-initializers,geometry_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D007,changed,source/test/geometry_test.cpp,53,17,bugprone-inc-dec-in-conditions,geometry_test.cpp,Separate advancement from the observation,absent on replay
+QLT-D008,changed,source/test/geometry_test.cpp,54,17,bugprone-inc-dec-in-conditions,geometry_test.cpp,Separate advancement from the observation,absent on replay
+QLT-D009,changed,source/test/geometry_test.cpp,120,22,bugprone-unchecked-optional-access,geometry_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D010,changed,source/test/geometry_test.cpp,120,43,bugprone-unchecked-optional-access,geometry_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D011,changed,source/test/geometry_test.cpp,120,62,readability-math-missing-parentheses,geometry_test.cpp,State operation precedence,absent on replay
+QLT-D012,changed,source/test/geometry_test.cpp,120,67,bugprone-unchecked-optional-access,geometry_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D013,changed,source/test/graph_test.cpp,88,16,bugprone-inc-dec-in-conditions,graph_test.cpp,Separate advancement from the observation,absent on replay
+QLT-D014,changed,source/test/graph_test.cpp,90,16,bugprone-inc-dec-in-conditions,graph_test.cpp,Separate advancement from the observation,absent on replay
+QLT-D015,changed,source/test/graph_test.cpp,133,5,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D016,changed,source/test/graph_test.cpp,141,57,readability-container-data-pointer,graph_test.cpp,Use the container data pointer,absent on replay
+QLT-D017,changed,source/test/graph_test.cpp,145,68,readability-container-data-pointer,graph_test.cpp,Use the container data pointer,absent on replay
+QLT-D018,changed,source/test/individual_traits.cpp,132,17,readability-redundant-typename,individual_traits.cpp,Remove redundant type disambiguation,absent on replay
+QLT-D019,changed,source/test/individual_traits.cpp,159,29,readability-redundant-typename,individual_traits.cpp,Remove redundant type disambiguation,absent on replay
+QLT-D020,changed,source/test/linked_test.cpp,130,35,bugprone-inc-dec-in-conditions,linked_test.cpp,Separate advancement from the observation,absent on replay
+QLT-D021,changed,source/test/linked_test.cpp,144,5,misc-const-correctness,linked_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D022,changed,source/test/support/iterator_laws.hpp,38,6,readability-function-cognitive-complexity,bucket_tree.cpp compressed_sparse.cpp dense_test.cpp forest_test.cpp frontier.cpp frontier_container.cpp graph_test.cpp mmr_test.cpp radix_test.cpp radix_tree.cpp sparse_test.cpp succinct.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D023,changed,source/test/support/iterator_laws.hpp,44,5,misc-const-correctness,bucket_tree.cpp compressed_sparse.cpp dense_test.cpp forest_test.cpp frontier.cpp frontier_container.cpp graph_test.cpp mmr_test.cpp radix_test.cpp radix_tree.cpp sparse_test.cpp succinct.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D024,changed,source/test/support/iterator_laws.hpp,44,5,readability-isolate-declaration,bucket_tree.cpp compressed_sparse.cpp dense_test.cpp forest_test.cpp frontier.cpp frontier_container.cpp graph_test.cpp mmr_test.cpp radix_test.cpp radix_tree.cpp sparse_test.cpp succinct.cpp,Declare the local variables separately,absent on replay
+QLT-D025,changed,source/test/support/iterator_laws.hpp,51,9,misc-const-correctness,bucket_tree.cpp compressed_sparse.cpp dense_test.cpp forest_test.cpp frontier.cpp frontier_container.cpp graph_test.cpp mmr_test.cpp radix_test.cpp radix_tree.cpp sparse_test.cpp succinct.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D026,changed,source/test/support/iterator_laws.hpp,56,40,bugprone-inc-dec-in-conditions,bucket_tree.cpp compressed_sparse.cpp dense_test.cpp forest_test.cpp frontier.cpp frontier_container.cpp graph_test.cpp mmr_test.cpp radix_test.cpp radix_tree.cpp sparse_test.cpp succinct.cpp,Separate advancement from the observation,absent on replay
+QLT-D027,changed,source/test/support/iterator_laws.hpp,62,39,bugprone-inc-dec-in-conditions,bucket_tree.cpp compressed_sparse.cpp dense_test.cpp forest_test.cpp frontier.cpp frontier_container.cpp graph_test.cpp mmr_test.cpp radix_test.cpp radix_tree.cpp sparse_test.cpp succinct.cpp,Separate advancement from the observation,absent on replay
+QLT-D028,changed,source/test/support/iterator_laws.hpp,65,13,misc-const-correctness,dense_test.cpp forest_test.cpp graph_test.cpp mmr_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D029,changed,source/test/tree_test.cpp,272,5,modernize-use-nodiscard,tree_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D030,changed,source/test/tree_test.cpp,272,21,readability-convert-member-functions-to-static,tree_test.cpp,Remove dependence on the helper object,absent on replay
+QLT-D031,changed,source/test/tree_test.cpp,274,5,modernize-use-nodiscard,tree_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D032,changed,source/test/tree_test.cpp,274,21,readability-convert-member-functions-to-static,tree_test.cpp,Remove dependence on the helper object,absent on replay
+QLT-D033,changed,source/test/tree_test.cpp,276,5,modernize-use-nodiscard,tree_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D034,changed,source/test/tree_test.cpp,277,5,modernize-use-nodiscard,tree_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D035,changed,source/test/tree_test.cpp,278,5,modernize-use-nodiscard,tree_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D036,changed,source/test/tree_test.cpp,279,5,modernize-use-nodiscard,tree_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D037,changed,source/test/tree_test.cpp,296,5,modernize-use-nodiscard,tree_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D038,changed,source/test/tree_test.cpp,297,5,modernize-use-nodiscard,tree_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D039,changed,source/test/tree_test.cpp,298,5,modernize-use-nodiscard,tree_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D040,changed,source/test/tree_test.cpp,310,6,readability-function-cognitive-complexity,tree_test.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D041,changed,source/test/tree_test.cpp,317,5,misc-const-correctness,tree_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D042,changed,source/test/tree_test.cpp,321,9,misc-const-correctness,tree_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D043,changed,source/test/tree_test.cpp,343,5,misc-const-correctness,tree_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D044,changed,source/test/tree_test.cpp,360,5,misc-const-correctness,tree_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D045,changed,source/test/tree_test.cpp,371,37,bugprone-unchecked-optional-access,tree_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D046,changed,source/test/tree_test.cpp,393,5,misc-const-correctness,tree_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D047,changed,source/test/tree_test.cpp,394,5,misc-const-correctness,tree_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D048,changed,source/test/tree_test.cpp,394,35,modernize-use-designated-initializers,tree_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D049,unchanged,source/include/webcpp/intrusive/cache.hpp,153,38,bugprone-unchecked-optional-access,cache_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D050,unchanged,source/include/webcpp/intrusive/cursor.hpp,125,49,bugprone-unchecked-optional-access,cursor_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D051,unchanged,source/include/webcpp/intrusive/cursor.hpp,151,49,bugprone-unchecked-optional-access,cursor_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D052,unchanged,source/include/webcpp/intrusive/cursor.hpp,169,18,bugprone-unchecked-optional-access,cursor_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D053,unchanged,source/include/webcpp/intrusive/cursor.hpp,169,46,bugprone-unchecked-optional-access,cursor_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D054,unchanged,source/include/webcpp/intrusive/cursor.hpp,179,30,bugprone-unchecked-optional-access,cursor_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D055,unchanged,source/include/webcpp/intrusive/cursor.hpp,235,38,bugprone-unchecked-optional-access,cursor_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D056,unchanged,source/include/webcpp/intrusive/cursor.hpp,345,9,misc-const-correctness,cursor_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D057,unchanged,source/include/webcpp/intrusive/graph.hpp,620,9,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D058,unchanged,source/include/webcpp/intrusive/graph.hpp,652,9,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D059,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,158,42,performance-unnecessary-value-param,linked_test.cpp,Borrow stable inputs by const reference,absent on replay
+QLT-D060,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,163,36,performance-unnecessary-value-param,linked_test.cpp,Borrow stable inputs by const reference,absent on replay
+QLT-D061,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,163,77,performance-unnecessary-value-param,linked_test.cpp,Borrow stable inputs by const reference,absent on replay
+QLT-D062,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,172,5,modernize-use-nodiscard,linked_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D063,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,172,58,performance-unnecessary-value-param,linked_test.cpp,Borrow stable inputs by const reference,absent on replay
+QLT-D064,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,177,13,misc-const-correctness,linked_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D065,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,207,17,misc-const-correctness,linked_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D066,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,212,17,misc-const-correctness,linked_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D067,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,217,13,misc-const-correctness,linked_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D068,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,225,21,misc-const-correctness,linked_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D069,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,236,37,performance-unnecessary-value-param,linked_test.cpp,Borrow stable inputs by const reference,absent on replay
+QLT-D070,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,242,13,misc-const-correctness,linked_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D071,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,243,13,misc-const-correctness,graph_test.cpp individual_traits.cpp linked_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D072,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,247,9,misc-const-correctness,graph_test.cpp individual_traits.cpp linked_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D073,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,250,13,misc-const-correctness,linked_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D074,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,270,54,performance-unnecessary-value-param,linked_test.cpp,Borrow stable inputs by const reference,absent on replay
+QLT-D075,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,409,16,readability-redundant-parentheses,graph_test.cpp linked_test.cpp,Remove redundant grouping,absent on replay
+QLT-D076,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,474,9,misc-const-correctness,linked_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D077,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,512,9,misc-const-correctness,linked_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D078,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,513,9,misc-const-correctness,linked_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D079,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,515,17,readability-suspicious-call-argument,graph_test.cpp linked_test.cpp,Clarify the relationship between argument names and positions,absent on replay
+QLT-D080,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,674,5,modernize-use-nodiscard,graph_test.cpp individual_traits.cpp linked_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D081,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,676,5,modernize-use-nodiscard,graph_test.cpp individual_traits.cpp linked_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D082,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,678,5,modernize-use-nodiscard,graph_test.cpp individual_traits.cpp linked_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D083,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,680,5,modernize-use-nodiscard,graph_test.cpp individual_traits.cpp linked_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D084,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,682,5,modernize-use-nodiscard,graph_test.cpp individual_traits.cpp linked_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D085,unchanged,source/include/webcpp/intrusive/linked_tree.hpp,684,5,modernize-use-nodiscard,graph_test.cpp individual_traits.cpp linked_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D086,unchanged,source/include/webcpp/intrusive/snapshot.hpp,216,31,bugprone-unchecked-optional-access,snapshot_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D087,unchanged,source/include/webcpp/intrusive/snapshot.hpp,245,13,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D088,unchanged,source/include/webcpp/intrusive/snapshot.hpp,248,9,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D089,unchanged,source/include/webcpp/intrusive/snapshot.hpp,281,13,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D090,unchanged,source/include/webcpp/intrusive/snapshot.hpp,284,9,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D091,unchanged,source/include/webcpp/intrusive/snapshot.hpp,285,42,bugprone-unchecked-optional-access,snapshot_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D092,unchanged,source/include/webcpp/intrusive/snapshot.hpp,285,61,bugprone-unchecked-optional-access,snapshot_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D093,unchanged,source/include/webcpp/intrusive/snapshot.hpp,325,13,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D094,unchanged,source/include/webcpp/intrusive/snapshot.hpp,328,9,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D095,unchanged,source/include/webcpp/intrusive/snapshot.hpp,340,39,bugprone-unchecked-optional-access,snapshot_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D096,unchanged,source/include/webcpp/intrusive/snapshot.hpp,341,40,bugprone-unchecked-optional-access,snapshot_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D097,unchanged,source/include/webcpp/intrusive/snapshot.hpp,350,44,bugprone-unchecked-optional-access,snapshot_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D098,unchanged,source/include/webcpp/intrusive/snapshot.hpp,354,43,bugprone-unchecked-optional-access,snapshot_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D099,unchanged,source/include/webcpp/intrusive/snapshot.hpp,409,22,bugprone-unchecked-optional-access,snapshot_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D100,unchanged,source/include/webcpp/intrusive/snapshot.hpp,409,44,bugprone-unchecked-optional-access,snapshot_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D101,unchanged,source/include/webcpp/intrusive/snapshot.hpp,410,21,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D102,unchanged,source/include/webcpp/intrusive/snapshot.hpp,411,53,bugprone-unchecked-optional-access,snapshot_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D103,unchanged,source/include/webcpp/intrusive/snapshot.hpp,411,73,bugprone-unchecked-optional-access,snapshot_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D104,unchanged,source/include/webcpp/intrusive/snapshot.hpp,447,9,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D105,unchanged,source/include/webcpp/intrusive/snapshot.hpp,448,14,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D106,unchanged,source/include/webcpp/intrusive/snapshot.hpp,454,9,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D107,unchanged,source/include/webcpp/intrusive/snapshot.hpp,463,14,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D108,unchanged,source/test/cache_test.cpp,52,5,misc-const-correctness,cache_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D109,unchanged,source/test/cache_test.cpp,52,30,modernize-use-designated-initializers,cache_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D110,unchanged,source/test/cache_test.cpp,58,10,misc-const-correctness,cache_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D111,unchanged,source/test/cache_test.cpp,60,92,readability-trailing-comma,cache_test.cpp,Normalize the initializer list,absent on replay
+QLT-D112,unchanged,source/test/cursor_test.cpp,22,6,misc-use-internal-linkage,cursor_test.cpp,Limit helper visibility to the test translation unit,absent on replay
+QLT-D113,unchanged,source/test/cursor_test.cpp,22,6,readability-function-cognitive-complexity,cursor_test.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D114,unchanged,source/test/cursor_test.cpp,34,13,misc-const-correctness,cursor_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D115,unchanged,source/test/cursor_test.cpp,40,45,readability-braces-around-statements,cursor_test.cpp,Make the scope explicit,absent on replay
+QLT-D116,unchanged,source/test/cursor_test.cpp,140,5,readability-function-cognitive-complexity,cursor_test.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D117,unchanged,source/test/cursor_test.cpp,153,32,readability-braces-around-statements,cursor_test.cpp,Make the scope explicit,absent on replay
+QLT-D118,unchanged,source/test/cursor_test.cpp,156,34,readability-braces-around-statements,cursor_test.cpp,Make the scope explicit,absent on replay
+QLT-D119,unchanged,source/test/cursor_test.cpp,160,50,readability-braces-around-statements,cursor_test.cpp,Make the scope explicit,absent on replay
+QLT-D120,unchanged,source/test/cursor_test.cpp,162,30,readability-braces-around-statements,cursor_test.cpp,Make the scope explicit,absent on replay
+QLT-D121,unchanged,source/test/cursor_test.cpp,167,46,readability-braces-around-statements,cursor_test.cpp,Make the scope explicit,absent on replay
+QLT-D122,unchanged,source/test/cursor_test.cpp,170,30,readability-braces-around-statements,cursor_test.cpp,Make the scope explicit,absent on replay
+QLT-D123,unchanged,source/test/cursor_test.cpp,172,46,readability-braces-around-statements,cursor_test.cpp,Make the scope explicit,absent on replay
+QLT-D124,unchanged,source/test/cursor_test.cpp,178,13,misc-const-correctness,cursor_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D125,unchanged,source/test/cursor_test.cpp,179,42,readability-braces-around-statements,cursor_test.cpp,Make the scope explicit,absent on replay
+QLT-D126,unchanged,source/test/cursor_test.cpp,195,13,misc-const-correctness,cursor_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D127,unchanged,source/test/cursor_test.cpp,195,18,performance-unnecessary-copy-initialization,cursor_test.cpp,Borrow the observed value,absent on replay
+QLT-D128,unchanged,source/test/cursor_test.cpp,202,30,readability-braces-around-statements,cursor_test.cpp,Make the scope explicit,absent on replay
+QLT-D129,unchanged,source/test/cursor_test.cpp,204,30,readability-braces-around-statements,cursor_test.cpp,Make the scope explicit,absent on replay
+QLT-D130,unchanged,source/test/cursor_test.cpp,206,30,readability-braces-around-statements,cursor_test.cpp,Make the scope explicit,absent on replay
+QLT-D131,unchanged,source/test/cursor_test.cpp,208,30,readability-braces-around-statements,cursor_test.cpp,Make the scope explicit,absent on replay
+QLT-D132,unchanged,source/test/cursor_test.cpp,210,30,readability-braces-around-statements,cursor_test.cpp,Make the scope explicit,absent on replay
+QLT-D133,unchanged,source/test/cursor_test.cpp,212,30,readability-braces-around-statements,cursor_test.cpp,Make the scope explicit,absent on replay
+QLT-D134,unchanged,source/test/cursor_test.cpp,214,30,readability-braces-around-statements,cursor_test.cpp,Make the scope explicit,absent on replay
+QLT-D135,unchanged,source/test/cursor_test.cpp,220,5,misc-const-correctness,cursor_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D136,unchanged,source/test/dense_test.cpp,24,8,misc-use-internal-linkage,dense_test.cpp,Limit helper visibility to the test translation unit,absent on replay
+QLT-D137,unchanged,source/test/dense_test.cpp,112,5,readability-function-cognitive-complexity,dense_test.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D138,unchanged,source/test/dense_test.cpp,117,5,readability-isolate-declaration,dense_test.cpp,Declare the local variables separately,absent on replay
+QLT-D139,unchanged,source/test/dense_test.cpp,117,36,readability-trailing-comma,dense_test.cpp,Normalize the initializer list,absent on replay
+QLT-D140,unchanged,source/test/dense_test.cpp,120,49,readability-braces-around-statements,dense_test.cpp,Make the scope explicit,absent on replay
+QLT-D141,unchanged,source/test/dense_test.cpp,136,43,readability-braces-around-statements,dense_test.cpp,Make the scope explicit,absent on replay
+QLT-D142,unchanged,source/test/dense_test.cpp,138,27,readability-math-missing-parentheses,dense_test.cpp,State operation precedence,absent on replay
+QLT-D143,unchanged,source/test/dense_test.cpp,141,59,readability-braces-around-statements,dense_test.cpp,Make the scope explicit,absent on replay
+QLT-D144,unchanged,source/test/dense_test.cpp,148,14,misc-const-correctness,dense_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D145,unchanged,source/test/dense_test.cpp,148,55,readability-braces-around-statements,dense_test.cpp,Make the scope explicit,absent on replay
+QLT-D146,unchanged,source/test/dense_test.cpp,149,47,bugprone-unchecked-optional-access,dense_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D147,unchanged,source/test/dense_test.cpp,157,5,misc-const-correctness,dense_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D148,unchanged,source/test/dense_test.cpp,158,5,misc-const-correctness,dense_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D149,unchanged,source/test/dense_test.cpp,160,5,misc-const-correctness,dense_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D150,unchanged,source/test/dense_test.cpp,168,5,misc-const-correctness,dense_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D151,unchanged,source/test/forest_test.cpp,61,6,readability-function-cognitive-complexity,forest_test.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D152,unchanged,source/test/forest_test.cpp,62,46,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D153,unchanged,source/test/forest_test.cpp,65,46,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D154,unchanged,source/test/forest_test.cpp,69,48,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D155,unchanged,source/test/forest_test.cpp,82,6,readability-function-cognitive-complexity,forest_test.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D156,unchanged,source/test/forest_test.cpp,88,83,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D157,unchanged,source/test/forest_test.cpp,92,20,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D158,unchanged,source/test/forest_test.cpp,94,20,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D159,unchanged,source/test/forest_test.cpp,95,29,bugprone-unchecked-optional-access,forest_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D160,unchanged,source/test/forest_test.cpp,97,20,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D161,unchanged,source/test/forest_test.cpp,99,20,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D162,unchanged,source/test/forest_test.cpp,100,29,bugprone-unchecked-optional-access,forest_test.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D163,unchanged,source/test/forest_test.cpp,106,49,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D164,unchanged,source/test/forest_test.cpp,108,64,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D165,unchanged,source/test/forest_test.cpp,109,56,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D166,unchanged,source/test/forest_test.cpp,117,43,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D167,unchanged,source/test/forest_test.cpp,121,5,misc-const-correctness,forest_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D168,unchanged,source/test/forest_test.cpp,126,39,bugprone-signed-bitwise,forest_test.cpp,Use unsigned bit operations,absent on replay
+QLT-D169,unchanged,source/test/forest_test.cpp,130,6,readability-function-cognitive-complexity,forest_test.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D170,unchanged,source/test/forest_test.cpp,139,10,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D171,unchanged,source/test/forest_test.cpp,139,11,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D172,unchanged,source/test/forest_test.cpp,139,32,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D173,unchanged,source/test/forest_test.cpp,139,33,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D174,unchanged,source/test/forest_test.cpp,139,54,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D175,unchanged,source/test/forest_test.cpp,139,55,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D176,unchanged,source/test/forest_test.cpp,139,75,readability-trailing-comma,forest_test.cpp,Normalize the initializer list,absent on replay
+QLT-D177,unchanged,source/test/forest_test.cpp,142,40,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D178,unchanged,source/test/forest_test.cpp,142,47,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D179,unchanged,source/test/forest_test.cpp,144,40,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D180,unchanged,source/test/forest_test.cpp,144,47,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D181,unchanged,source/test/forest_test.cpp,148,5,misc-const-correctness,forest_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D182,unchanged,source/test/forest_test.cpp,149,38,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D183,unchanged,source/test/forest_test.cpp,151,5,misc-const-correctness,forest_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D184,unchanged,source/test/forest_test.cpp,152,5,misc-const-correctness,forest_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D185,unchanged,source/test/forest_test.cpp,165,18,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D186,unchanged,source/test/forest_test.cpp,169,5,misc-const-correctness,forest_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D187,unchanged,source/test/forest_test.cpp,171,19,bugprone-signed-bitwise,forest_test.cpp,Use unsigned bit operations,absent on replay
+QLT-D188,unchanged,source/test/forest_test.cpp,174,19,bugprone-signed-bitwise,forest_test.cpp,Use unsigned bit operations,absent on replay
+QLT-D189,unchanged,source/test/forest_test.cpp,176,32,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D190,unchanged,source/test/forest_test.cpp,176,33,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D191,unchanged,source/test/forest_test.cpp,178,48,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D192,unchanged,source/test/forest_test.cpp,178,75,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D193,unchanged,source/test/forest_test.cpp,180,42,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D194,unchanged,source/test/forest_test.cpp,188,5,misc-const-correctness,forest_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D195,unchanged,source/test/forest_test.cpp,190,5,misc-const-correctness,forest_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D196,unchanged,source/test/forest_test.cpp,191,46,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D197,unchanged,source/test/forest_test.cpp,201,32,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D198,unchanged,source/test/forest_test.cpp,201,33,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D199,unchanged,source/test/forest_test.cpp,201,54,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D200,unchanged,source/test/forest_test.cpp,201,55,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D201,unchanged,source/test/forest_test.cpp,202,45,modernize-use-designated-initializers,forest_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D202,unchanged,source/test/forest_test.cpp,202,63,readability-trailing-comma,forest_test.cpp,Normalize the initializer list,absent on replay
+QLT-D203,unchanged,source/test/forest_test.cpp,203,39,readability-braces-around-statements,forest_test.cpp,Make the scope explicit,absent on replay
+QLT-D204,unchanged,source/test/frontier.cpp,58,55,modernize-avoid-c-style-cast,frontier.cpp,Use the typed C++ conversion,absent on replay
+QLT-D205,unchanged,source/test/frontier.cpp,62,6,cppcoreguidelines-avoid-non-const-global-variables,frontier.cpp,Use test-local state,absent on replay
+QLT-D206,unchanged,source/test/frontier.cpp,63,6,cppcoreguidelines-avoid-non-const-global-variables,frontier.cpp,Use test-local state,absent on replay
+QLT-D207,unchanged,source/test/frontier.cpp,63,15,readability-redundant-lambda-parameter-list,frontier.cpp,Omit the empty lambda parameter list,absent on replay
+QLT-D208,unchanged,source/test/frontier.cpp,77,6,readability-function-cognitive-complexity,frontier.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D209,unchanged,source/test/frontier.cpp,83,38,readability-braces-around-statements,frontier.cpp,Make the scope explicit,absent on replay
+QLT-D210,unchanged,source/test/frontier.cpp,87,5,misc-const-correctness,frontier.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D211,unchanged,source/test/frontier.cpp,88,5,misc-const-correctness,frontier.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D212,unchanged,source/test/frontier.cpp,89,15,readability-braces-around-statements,frontier.cpp,Make the scope explicit,absent on replay
+QLT-D213,unchanged,source/test/frontier.cpp,95,5,misc-const-correctness,frontier.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D214,unchanged,source/test/frontier.cpp,97,38,readability-braces-around-statements,frontier.cpp,Make the scope explicit,absent on replay
+QLT-D215,unchanged,source/test/frontier.cpp,101,58,bugprone-unchecked-optional-access,frontier.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D216,unchanged,source/test/frontier.cpp,101,69,bugprone-unchecked-optional-access,frontier.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D217,unchanged,source/test/frontier.cpp,101,80,bugprone-unchecked-optional-access,frontier.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D218,unchanged,source/test/frontier.cpp,103,47,bugprone-unchecked-optional-access,frontier.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D219,unchanged,source/test/frontier.cpp,103,58,bugprone-unchecked-optional-access,frontier.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D220,unchanged,source/test/frontier.cpp,103,69,bugprone-unchecked-optional-access,frontier.cpp,Validate engagement or assert an established live-slot invariant before access,absent on replay
+QLT-D221,unchanged,source/test/frontier.cpp,109,39,readability-braces-around-statements,frontier.cpp,Make the scope explicit,absent on replay
+QLT-D222,unchanged,source/test/frontier.cpp,161,28,readability-braces-around-statements,frontier.cpp,Make the scope explicit,absent on replay
+QLT-D223,unchanged,source/test/frontier.cpp,163,5,misc-const-correctness,frontier.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D224,unchanged,source/test/frontier.cpp,187,5,misc-const-correctness,frontier.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D225,unchanged,source/test/frontier.cpp,192,16,readability-math-missing-parentheses,frontier.cpp,State operation precedence,absent on replay
+QLT-D226,unchanged,source/test/frontier.cpp,194,57,readability-braces-around-statements,frontier.cpp,Make the scope explicit,absent on replay
+QLT-D227,unchanged,source/test/frontier.cpp,198,41,readability-braces-around-statements,frontier.cpp,Make the scope explicit,absent on replay
+QLT-D228,unchanged,source/test/frontier.cpp,203,55,readability-braces-around-statements,frontier.cpp,Make the scope explicit,absent on replay
+QLT-D229,unchanged,source/test/frontier.cpp,208,9,misc-const-correctness,frontier.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D230,unchanged,source/test/frontier.cpp,225,55,bugprone-signed-bitwise,frontier.cpp,Use unsigned bit operations,absent on replay
+QLT-D231,unchanged,source/test/geometry_test.cpp,18,41,bugprone-signed-bitwise,geometry_test.cpp,Use unsigned bit operations,absent on replay
+QLT-D232,unchanged,source/test/geometry_test.cpp,129,5,readability-function-cognitive-complexity,geometry_test.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D233,unchanged,source/test/geometry_test.cpp,137,9,misc-const-correctness,geometry_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D234,unchanged,source/test/geometry_test.cpp,142,14,misc-const-correctness,geometry_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D235,unchanged,source/test/geometry_test.cpp,155,13,readability-isolate-declaration,geometry_test.cpp,Declare the local variables separately,absent on replay
+QLT-D236,unchanged,source/test/geometry_test.cpp,163,17,readability-implicit-bool-conversion,geometry_test.cpp,Make the predicate explicit,absent on replay
+QLT-D237,unchanged,source/test/geometry_test.cpp,166,49,readability-braces-around-statements,geometry_test.cpp,Make the scope explicit,absent on replay
+QLT-D238,unchanged,source/test/geometry_test.cpp,172,19,readability-braces-around-statements,geometry_test.cpp,Make the scope explicit,absent on replay
+QLT-D239,unchanged,source/test/geometry_test.cpp,172,19,readability-inconsistent-ifelse-braces,geometry_test.cpp,Make conditional scopes explicit,absent on replay
+QLT-D240,unchanged,source/test/geometry_test.cpp,176,5,misc-const-correctness,geometry_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D241,unchanged,source/test/geometry_test.cpp,178,50,modernize-use-designated-initializers,geometry_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D242,unchanged,source/test/geometry_test.cpp,178,58,modernize-use-designated-initializers,geometry_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D243,unchanged,source/test/graph_test.cpp,192,53,readability-named-parameter,graph_test.cpp,Name or document the parameter,absent on replay
+QLT-D244,unchanged,source/test/graph_test.cpp,202,24,readability-named-parameter,graph_test.cpp,Name or document the parameter,absent on replay
+QLT-D245,unchanged,source/test/graph_test.cpp,211,5,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D246,unchanged,source/test/graph_test.cpp,225,5,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D247,unchanged,source/test/graph_test.cpp,229,5,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D248,unchanged,source/test/graph_test.cpp,230,5,readability-isolate-declaration,graph_test.cpp,Declare the local variables separately,absent on replay
+QLT-D249,unchanged,source/test/graph_test.cpp,232,5,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D250,unchanged,source/test/graph_test.cpp,235,5,readability-isolate-declaration,graph_test.cpp,Declare the local variables separately,absent on replay
+QLT-D251,unchanged,source/test/graph_test.cpp,255,5,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D252,unchanged,source/test/graph_test.cpp,271,46,readability-container-data-pointer,graph_test.cpp,Use the container data pointer,absent on replay
+QLT-D253,unchanged,source/test/graph_test.cpp,293,5,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D254,unchanged,source/test/graph_test.cpp,294,5,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D255,unchanged,source/test/graph_test.cpp,295,5,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D256,unchanged,source/test/graph_test.cpp,296,5,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D257,unchanged,source/test/graph_test.cpp,319,5,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D258,unchanged,source/test/graph_test.cpp,324,5,readability-isolate-declaration,graph_test.cpp,Declare the local variables separately,absent on replay
+QLT-D259,unchanged,source/test/graph_test.cpp,328,5,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D260,unchanged,source/test/graph_test.cpp,341,5,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D261,unchanged,source/test/graph_test.cpp,352,58,readability-named-parameter,graph_test.cpp,Name or document the parameter,absent on replay
+QLT-D262,unchanged,source/test/graph_test.cpp,366,5,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D263,unchanged,source/test/graph_test.cpp,375,9,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D264,unchanged,source/test/graph_test.cpp,376,9,misc-const-correctness,graph_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D265,unchanged,source/test/linked_test.cpp,14,2,readability-use-concise-preprocessor-directives,linked_test.cpp,Use a direct configuration test,absent on replay
+QLT-D266,unchanged,source/test/linked_test.cpp,175,46,readability-braces-around-statements,linked_test.cpp,Make the scope explicit,absent on replay
+QLT-D267,unchanged,source/test/linked_test.cpp,197,6,readability-function-cognitive-complexity,linked_test.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D268,unchanged,source/test/linked_test.cpp,198,5,readability-isolate-declaration,linked_test.cpp,Declare the local variables separately,absent on replay
+QLT-D269,unchanged,source/test/linked_test.cpp,199,5,readability-isolate-declaration,linked_test.cpp,Declare the local variables separately,absent on replay
+QLT-D270,unchanged,source/test/linked_test.cpp,223,5,misc-const-correctness,linked_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D271,unchanged,source/test/linked_test.cpp,231,5,misc-const-correctness,linked_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D272,unchanged,source/test/linked_test.cpp,311,5,readability-isolate-declaration,linked_test.cpp,Declare the local variables separately,absent on replay
+QLT-D273,unchanged,source/test/linked_test.cpp,323,5,readability-qualified-auto,linked_test.cpp,Preserve pointer type in deduction,absent on replay
+QLT-D274,unchanged,source/test/linked_test.cpp,323,43,readability-static-accessed-through-instance,linked_test.cpp,Use the declaring type,absent on replay
+QLT-D275,unchanged,source/test/linked_test.cpp,324,5,readability-qualified-auto,linked_test.cpp,Preserve pointer type in deduction,absent on replay
+QLT-D276,unchanged,source/test/linked_test.cpp,324,49,readability-static-accessed-through-instance,linked_test.cpp,Use the declaring type,absent on replay
+QLT-D277,unchanged,source/test/linked_test.cpp,330,2,readability-use-concise-preprocessor-directives,linked_test.cpp,Use a direct configuration test,absent on replay
+QLT-D278,unchanged,source/test/linked_test.cpp,336,5,readability-isolate-declaration,linked_test.cpp,Declare the local variables separately,absent on replay
+QLT-D279,unchanged,source/test/linked_test.cpp,357,42,readability-braces-around-statements,linked_test.cpp,Make the scope explicit,absent on replay
+QLT-D280,unchanged,source/test/mmr_test.cpp,77,6,readability-function-cognitive-complexity,mmr_test.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D281,unchanged,source/test/mmr_test.cpp,83,5,misc-const-correctness,mmr_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D282,unchanged,source/test/mmr_test.cpp,92,68,readability-braces-around-statements,mmr_test.cpp,Make the scope explicit,absent on replay
+QLT-D283,unchanged,source/test/mmr_test.cpp,95,41,readability-math-missing-parentheses,mmr_test.cpp,State operation precedence,absent on replay
+QLT-D284,unchanged,source/test/mmr_test.cpp,105,28,readability-braces-around-statements,mmr_test.cpp,Make the scope explicit,absent on replay
+QLT-D285,unchanged,source/test/mmr_test.cpp,112,49,modernize-use-designated-initializers,mmr_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D286,unchanged,source/test/mmr_test.cpp,112,57,modernize-use-designated-initializers,mmr_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D287,unchanged,source/test/mmr_test.cpp,114,47,modernize-use-designated-initializers,mmr_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D288,unchanged,source/test/mmr_test.cpp,114,55,modernize-use-designated-initializers,mmr_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D289,unchanged,source/test/mmr_test.cpp,126,5,misc-const-correctness,mmr_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D290,unchanged,source/test/mmr_test.cpp,134,6,readability-function-cognitive-complexity,mmr_test.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D291,unchanged,source/test/mmr_test.cpp,136,73,readability-trailing-comma,mmr_test.cpp,Normalize the initializer list,absent on replay
+QLT-D292,unchanged,source/test/mmr_test.cpp,137,10,misc-const-correctness,mmr_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D293,unchanged,source/test/mmr_test.cpp,140,13,misc-const-correctness,mmr_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D294,unchanged,source/test/mmr_test.cpp,140,27,readability-math-missing-parentheses,mmr_test.cpp,State operation precedence,absent on replay
+QLT-D295,unchanged,source/test/mmr_test.cpp,143,55,readability-braces-around-statements,mmr_test.cpp,Make the scope explicit,absent on replay
+QLT-D296,unchanged,source/test/mmr_test.cpp,146,29,readability-braces-around-statements,mmr_test.cpp,Make the scope explicit,absent on replay
+QLT-D297,unchanged,source/test/radix_test.cpp,18,5,readability-function-cognitive-complexity,radix_test.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D298,unchanged,source/test/radix_test.cpp,23,5,readability-isolate-declaration,radix_test.cpp,Declare the local variables separately,absent on replay
+QLT-D299,unchanged,source/test/radix_test.cpp,24,5,readability-isolate-declaration,radix_test.cpp,Declare the local variables separately,absent on replay
+QLT-D300,unchanged,source/test/radix_test.cpp,24,18,modernize-use-designated-initializers,radix_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D301,unchanged,source/test/radix_test.cpp,24,45,modernize-use-designated-initializers,radix_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D302,unchanged,source/test/radix_test.cpp,24,72,modernize-use-designated-initializers,radix_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D303,unchanged,source/test/radix_test.cpp,25,17,modernize-use-designated-initializers,radix_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D304,unchanged,source/test/radix_test.cpp,69,18,bugprone-random-generator-seed,radix_test.cpp,Run the original deterministic sequence and a second seed,absent on replay
+QLT-D305,unchanged,source/test/radix_test.cpp,72,9,misc-const-correctness,radix_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D306,unchanged,source/test/radix_test.cpp,72,21,modernize-use-designated-initializers,radix_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D307,unchanged,source/test/radix_test.cpp,73,13,readability-implicit-bool-conversion,radix_test.cpp,Make the predicate explicit,absent on replay
+QLT-D308,unchanged,source/test/radix_test.cpp,74,13,misc-const-correctness,radix_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D309,unchanged,source/test/radix_test.cpp,77,15,readability-braces-around-statements,radix_test.cpp,Make the scope explicit,absent on replay
+QLT-D310,unchanged,source/test/radix_test.cpp,77,15,readability-inconsistent-ifelse-braces,radix_test.cpp,Make conditional scopes explicit,absent on replay
+QLT-D311,unchanged,source/test/radix_test.cpp,81,32,readability-container-contains,radix_test.cpp,Use the membership observer,absent on replay
+QLT-D312,unchanged,source/test/radix_test.cpp,83,45,readability-braces-around-statements,radix_test.cpp,Make the scope explicit,absent on replay
+QLT-D313,unchanged,source/test/snapshot_test.cpp,24,79,readability-math-missing-parentheses,snapshot_test.cpp,State operation precedence,absent on replay
+QLT-D314,unchanged,source/test/snapshot_test.cpp,62,42,readability-braces-around-statements,snapshot_test.cpp,Make the scope explicit,absent on replay
+QLT-D315,unchanged,source/test/snapshot_test.cpp,64,5,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D316,unchanged,source/test/snapshot_test.cpp,65,9,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D317,unchanged,source/test/snapshot_test.cpp,70,42,readability-braces-around-statements,snapshot_test.cpp,Make the scope explicit,absent on replay
+QLT-D318,unchanged,source/test/snapshot_test.cpp,77,6,readability-function-cognitive-complexity,snapshot_test.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D319,unchanged,source/test/snapshot_test.cpp,80,5,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D320,unchanged,source/test/snapshot_test.cpp,81,9,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D321,unchanged,source/test/snapshot_test.cpp,87,44,readability-braces-around-statements,snapshot_test.cpp,Make the scope explicit,absent on replay
+QLT-D322,unchanged,source/test/snapshot_test.cpp,93,36,readability-braces-around-statements,snapshot_test.cpp,Make the scope explicit,absent on replay
+QLT-D323,unchanged,source/test/snapshot_test.cpp,96,39,readability-braces-around-statements,snapshot_test.cpp,Make the scope explicit,absent on replay
+QLT-D324,unchanged,source/test/snapshot_test.cpp,100,42,readability-braces-around-statements,snapshot_test.cpp,Make the scope explicit,absent on replay
+QLT-D325,unchanged,source/test/snapshot_test.cpp,108,5,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D326,unchanged,source/test/snapshot_test.cpp,113,5,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D327,unchanged,source/test/snapshot_test.cpp,117,19,readability-braces-around-statements,snapshot_test.cpp,Make the scope explicit,absent on replay
+QLT-D328,unchanged,source/test/snapshot_test.cpp,139,5,misc-const-correctness,snapshot_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D329,unchanged,source/test/sparse_test.cpp,56,100,readability-trailing-comma,sparse_test.cpp,Normalize the initializer list,absent on replay
+QLT-D330,unchanged,source/test/sparse_test.cpp,82,41,readability-named-parameter,sparse_test.cpp,Name or document the parameter,absent on replay
+QLT-D331,unchanged,source/test/sparse_test.cpp,89,41,readability-named-parameter,sparse_test.cpp,Name or document the parameter,absent on replay
+QLT-D332,unchanged,source/test/sparse_test.cpp,90,34,readability-braces-around-statements,sparse_test.cpp,Make the scope explicit,absent on replay
+QLT-D333,unchanged,source/test/sparse_test.cpp,92,22,readability-math-missing-parentheses,sparse_test.cpp,State operation precedence,absent on replay
+QLT-D334,unchanged,source/test/sparse_test.cpp,113,6,readability-function-cognitive-complexity,sparse_test.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D335,unchanged,source/test/sparse_test.cpp,125,5,misc-const-correctness,sparse_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D336,unchanged,source/test/sparse_test.cpp,125,30,readability-trailing-comma,sparse_test.cpp,Normalize the initializer list,absent on replay
+QLT-D337,unchanged,source/test/sparse_test.cpp,132,5,readability-isolate-declaration,sparse_test.cpp,Declare the local variables separately,absent on replay
+QLT-D338,unchanged,source/test/sparse_test.cpp,134,41,modernize-use-designated-initializers,sparse_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D339,unchanged,source/test/sparse_test.cpp,135,42,modernize-use-designated-initializers,sparse_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D340,unchanged,source/test/sparse_test.cpp,157,10,misc-const-correctness,sparse_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D341,unchanged,source/test/sparse_test.cpp,157,31,readability-braces-around-statements,sparse_test.cpp,Make the scope explicit,absent on replay
+QLT-D342,unchanged,source/test/sparse_test.cpp,159,5,misc-const-correctness,sparse_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D343,unchanged,source/test/sparse_test.cpp,159,37,modernize-use-designated-initializers,sparse_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D344,unchanged,source/test/sparse_test.cpp,173,6,readability-function-cognitive-complexity,sparse_test.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D345,unchanged,source/test/sparse_test.cpp,176,5,readability-isolate-declaration,sparse_test.cpp,Declare the local variables separately,absent on replay
+QLT-D346,unchanged,source/test/sparse_test.cpp,177,36,modernize-use-designated-initializers,sparse_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D347,unchanged,source/test/sparse_test.cpp,185,41,bugprone-signed-bitwise,sparse_test.cpp,Use unsigned bit operations,absent on replay
+QLT-D348,unchanged,source/test/sparse_test.cpp,187,9,misc-const-correctness,sparse_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D349,unchanged,source/test/sparse_test.cpp,193,13,readability-implicit-bool-conversion,sparse_test.cpp,Make the predicate explicit,absent on replay
+QLT-D350,unchanged,source/test/sparse_test.cpp,193,34,readability-braces-around-statements,sparse_test.cpp,Make the scope explicit,absent on replay
+QLT-D351,unchanged,source/test/sparse_test.cpp,195,13,readability-braces-around-statements,sparse_test.cpp,Make the scope explicit,absent on replay
+QLT-D352,unchanged,source/test/sparse_test.cpp,198,41,readability-braces-around-statements,sparse_test.cpp,Make the scope explicit,absent on replay
+QLT-D353,unchanged,source/test/sparse_test.cpp,199,17,readability-implicit-bool-conversion,sparse_test.cpp,Make the predicate explicit,absent on replay
+QLT-D354,unchanged,source/test/sparse_test.cpp,199,34,readability-braces-around-statements,sparse_test.cpp,Make the scope explicit,absent on replay
+QLT-D355,unchanged,source/test/sparse_test.cpp,200,38,bugprone-signed-bitwise,sparse_test.cpp,Use unsigned bit operations,absent on replay
+QLT-D356,unchanged,source/test/sparse_test.cpp,216,5,readability-isolate-declaration,sparse_test.cpp,Declare the local variables separately,absent on replay
+QLT-D357,unchanged,source/test/sparse_test.cpp,220,16,bugprone-signed-bitwise,sparse_test.cpp,Use unsigned bit operations,absent on replay
+QLT-D358,unchanged,source/test/sparse_test.cpp,230,17,bugprone-signed-bitwise,sparse_test.cpp,Use unsigned bit operations,absent on replay
+QLT-D359,unchanged,source/test/sparse_test.cpp,230,42,readability-math-missing-parentheses,sparse_test.cpp,State operation precedence,absent on replay
+QLT-D360,unchanged,source/test/sparse_test.cpp,237,5,readability-isolate-declaration,sparse_test.cpp,Declare the local variables separately,absent on replay
+QLT-D361,unchanged,source/test/sparse_test.cpp,238,5,readability-isolate-declaration,sparse_test.cpp,Declare the local variables separately,absent on replay
+QLT-D362,unchanged,source/test/sparse_test.cpp,239,5,misc-const-correctness,sparse_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D363,unchanged,source/test/sparse_test.cpp,239,14,modernize-use-designated-initializers,sparse_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D364,unchanged,source/test/sparse_test.cpp,244,45,readability-braces-around-statements,sparse_test.cpp,Make the scope explicit,absent on replay
+QLT-D365,unchanged,source/test/sparse_test.cpp,246,10,misc-const-correctness,sparse_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D366,unchanged,source/test/sparse_test.cpp,247,9,readability-isolate-declaration,sparse_test.cpp,Declare the local variables separately,absent on replay
+QLT-D367,unchanged,source/test/sparse_test.cpp,263,6,readability-function-cognitive-complexity,sparse_test.cpp,Separate observations and setup into named checks,absent on replay
+QLT-D368,unchanged,source/test/sparse_test.cpp,266,46,readability-braces-around-statements,sparse_test.cpp,Make the scope explicit,absent on replay
+QLT-D369,unchanged,source/test/sparse_test.cpp,269,5,misc-const-correctness,sparse_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D370,unchanged,source/test/sparse_test.cpp,270,5,misc-const-correctness,sparse_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D371,unchanged,source/test/sparse_test.cpp,270,5,readability-isolate-declaration,sparse_test.cpp,Declare the local variables separately,absent on replay
+QLT-D372,unchanged,source/test/sparse_test.cpp,270,14,modernize-use-designated-initializers,sparse_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D373,unchanged,source/test/sparse_test.cpp,270,33,modernize-use-designated-initializers,sparse_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D374,unchanged,source/test/sparse_test.cpp,276,42,readability-braces-around-statements,sparse_test.cpp,Make the scope explicit,absent on replay
+QLT-D375,unchanged,source/test/sparse_test.cpp,278,5,misc-const-correctness,sparse_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D376,unchanged,source/test/sparse_test.cpp,281,10,misc-const-correctness,sparse_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D377,unchanged,source/test/sparse_test.cpp,284,43,readability-braces-around-statements,sparse_test.cpp,Make the scope explicit,absent on replay
+QLT-D378,unchanged,source/test/sparse_test.cpp,287,5,readability-isolate-declaration,sparse_test.cpp,Declare the local variables separately,absent on replay
+QLT-D379,unchanged,source/test/sparse_test.cpp,290,5,readability-isolate-declaration,sparse_test.cpp,Declare the local variables separately,absent on replay
+QLT-D380,unchanged,source/test/sparse_test.cpp,292,5,readability-isolate-declaration,sparse_test.cpp,Declare the local variables separately,absent on replay
+QLT-D381,unchanged,source/test/sparse_test.cpp,301,5,misc-const-correctness,sparse_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D382,unchanged,source/test/sparse_test.cpp,301,5,readability-isolate-declaration,sparse_test.cpp,Declare the local variables separately,absent on replay
+QLT-D383,unchanged,source/test/sparse_test.cpp,303,5,readability-isolate-declaration,sparse_test.cpp,Declare the local variables separately,absent on replay
+QLT-D384,unchanged,source/test/sparse_test.cpp,304,34,modernize-use-designated-initializers,sparse_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D385,unchanged,source/test/sparse_test.cpp,304,51,modernize-use-designated-initializers,sparse_test.cpp,Name the aggregate fields explicitly,absent on replay
+QLT-D386,unchanged,source/test/sparse_test.cpp,311,5,readability-isolate-declaration,sparse_test.cpp,Declare the local variables separately,absent on replay
+QLT-D387,unchanged,source/test/sparse_test.cpp,323,5,misc-const-correctness,sparse_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D388,unchanged,source/test/sparse_test.cpp,361,42,readability-braces-around-statements,sparse_test.cpp,Make the scope explicit,absent on replay
+QLT-D389,unchanged,source/test/sparse_test.cpp,364,5,misc-const-correctness,sparse_test.cpp,Make immutable inputs and observations const,absent on replay
+QLT-D390,unchanged,source/test/sparse_test.cpp,383,30,readability-redundant-typename,sparse_test.cpp,Remove redundant type disambiguation,absent on replay
+QLT-D391,unchanged,source/test/sparse_test.cpp,388,48,readability-trailing-comma,sparse_test.cpp,Normalize the initializer list,absent on replay
+QLT-D392,unchanged,source/test/sparse_test.cpp,393,8,misc-use-internal-linkage,sparse_test.cpp,Limit helper visibility to the test translation unit,absent on replay
+QLT-D393,unchanged,source/test/sparse_test.cpp,404,8,misc-use-internal-linkage,sparse_test.cpp,Limit helper visibility to the test translation unit,absent on replay
+QLT-D394,unchanged,source/test/sparse_test.cpp,407,5,modernize-use-nodiscard,sparse_test.cpp,Mark the returned observation nodiscard,absent on replay
+QLT-D395,unchanged,source/test/sparse_test.cpp,410,8,misc-use-internal-linkage,sparse_test.cpp,Limit helper visibility to the test translation unit,absent on replay
+QLT-D396,unchanged,source/test/sparse_test.cpp,412,5,modernize-use-nodiscard,sparse_test.cpp,Mark the returned observation nodiscard,absent on replay

@@ -1,0 +1,8 @@
+scenario_id,test_file,check,evidence,expectation
+QLT-001,source/test/support/iterator_laws.hpp,check_step,diagnostics.csv,Separate movement from checks and retain the old observation
+QLT-002,source/test/graph_test.cpp,random_access_traversal_tag,faults.log,Retain signed indexing and both traversal systems
+QLT-003,controls/quality_tidy.py,collect,tidy.csv,Track each exit and preserve open findings
+QLT-004,controls/review_views.cpp,sequence_identity,gaps.csv,Separate live bindings and preserve missing-root guards
+QLT-005,controls/iterator_comparison.py,compare,asm-on/metrics.csv,Repeat the same clients with both exception policies
+QLT-006,controls/member_review.py,validate_anchors,members.csv,Recompute the member inventory from actual tests
+QLT-007,controls/member_review.py,iterator_control,members.log,Require the Boost bases and reject a standalone definition

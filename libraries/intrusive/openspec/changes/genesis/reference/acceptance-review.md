@@ -136,7 +136,7 @@ are additional controls and are excluded from the record counts above.
 
 ## CUT-010. Independent consumers
 
-[The installation review](install-check.md) binds 12 clients, 47 associations
+[The installation review](install-check.md) binds 31 clients, 74 associations
 between guide excerpts and programs and four host configurations to the
 [installed files](evidence/install-manifest.csv) and [compiler dependencies](evidence/install-deps.csv).
 A second build used the working dependencies. Check each matrix separately.

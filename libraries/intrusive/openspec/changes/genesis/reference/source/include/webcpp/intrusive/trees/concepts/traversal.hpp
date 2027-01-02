@@ -13,8 +13,31 @@
 #include <boost/system/result.hpp>
 #include <concepts>
 #include <ranges>
+#include <type_traits>
 
 namespace webcpp::intrusive::trees {
+namespace detail {
+/** Older external views use one name for both purposes. */
+template <class Tree>
+struct default_element {
+    /** The primary sequence directly exposes the stored values. */
+    using stored_type = Tree::value_type;
+};
+}  // namespace detail
+
+/**
+ Identify the payload accepted by an edit or returned by a lookup.
+
+ Use the explicit stored type for projected sequences such as dense positions.
+ A view declaring only `value_type` retains its original contract.
+
+ @tparam Tree Binding or external view with a value type.
+*/
+template <class Tree>
+    requires requires { typename Tree::value_type; }
+using stored_value_t = std::conditional_t<requires { typename Tree::stored_type; }, Tree,
+                                          detail::default_element<Tree>>::stored_type;
+
 /**
  Describe a tree binding with separate leaf and record counts.
 
@@ -35,12 +58,18 @@ concept readable = requires(Tree const& tree_ref) {
  Visit the primary sequence independently through copies of a const iterator.
 
  Its distance equals `size()`. The sequence can contain positions or references to values.
+ If declared, `value_type` and `const_reference` must describe this sequence.
  Callers must keep the binding and backing records alive until iteration ends.
 
  @tparam Tree Readable binding supporting multipass traversal.
 */
 template <class Tree>
-concept traversable = readable<Tree> && std::ranges::forward_range<Tree const>;
+concept traversable =
+    readable<Tree> && std::ranges::forward_range<Tree const> && (!requires {
+        typename Tree::value_type;
+    } || std::same_as<typename Tree::value_type, std::ranges::range_value_t<Tree const>>) &&
+    (!requires { typename Tree::const_reference; } ||
+     std::same_as<typename Tree::const_reference, std::ranges::range_reference_t<Tree const>>);
 
 /**
  Access retained leaves and nodes separately.
@@ -66,10 +95,10 @@ concept materialized = readable<Tree> && requires(Tree const& tree_ref) {
 */
 template <class Tree>
 concept single_root = readable<Tree> && requires(Tree const& tree_ref) {
-    typename Tree::value_type;
-    requires std::same_as<decltype(tree_ref.root()), typename Tree::value_type const*> ||
+    typename stored_value_t<Tree>;
+    requires std::same_as<decltype(tree_ref.root()), stored_value_t<Tree> const*> ||
                  std::same_as<decltype(tree_ref.root()),
-                              boost::system::result<typename Tree::value_type>>;
+                              boost::system::result<stored_value_t<Tree>>>;
 };
 }  // namespace webcpp::intrusive::trees
 

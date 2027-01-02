@@ -1,0 +1,4 @@
+GCC 14.2 and Clang 24 on Linux x86-64, C++23 -O2 -fno-exceptions -Wall -Wextra -Werror
+No errors detected.
+No errors detected.
+efc15e6556b8c265c3d02b75968edf8a9021ea6f5d54de6c60c4a059d73bd935  controls/bucket_extremes.cpp

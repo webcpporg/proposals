@@ -1,0 +1,560 @@
+clang version 24.0.0git (https:/github.com/llvm/llvm-project f718ebe873411a562ef6e5c27da36d75b7aaec98)
+-std=c++23 -O3 -DNDEBUG -fno-exceptions -fno-rtti -ffunction-sections -Wall -Wextra -Werror
+
+child_link
+direct                                                     | configured
+mov    eax,esi                                             | mov    eax,esi
+imul   rax,rax,0x38                                        | imul   rax,rax,0x38
+add    rax,QWORD PTR [rdi]                                 | add    rax,QWORD PTR [rdi]
+mov    ecx,edx                                             | mov    ecx,edx
+movzx  eax,WORD PTR [rax+rcx*2+0x28]                       | movzx  eax,WORD PTR [rax+rcx*2+0x28]
+ret                                                        | ret
+
+read_index
+direct                                                     | configured
+mov    eax,esi                                             | mov    eax,esi
+shl    rax,0x2                                             | shl    rax,0x2
+add    rax,QWORD PTR [rdi+0x10]                            | add    rax,QWORD PTR [rdi+0x10]
+mov    ecx,edx                                             | mov    ecx,edx
+movzx  eax,WORD PTR [rax+rcx*2]                            | movzx  eax,WORD PTR [rax+rcx*2]
+ret                                                        | ret
+
+compare_prefix
+direct                                                     | configured
+movzx  ecx,BYTE PTR [rdi]                                  | sub    rsp,0x28
+movzx  edx,BYTE PTR [rsi]                                  | mov    rdx,rsi
+cmp    cl,dl                                               | mov    rsi,rdi
+jne    2a2 <compare_prefix+0x2a2>                          | lea    rdi,[rsp+0x8]
+movzx  ecx,BYTE PTR [rdi+0x1]                              | call   14 <compare_prefix+0x14> 10: R_X86_64_PLT32 _ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_-0x4
+movzx  edx,BYTE PTR [rsi+0x1]                              | cmp    BYTE PTR [rsp+0x20],0x1
+mov    r8d,0x8                                             | mov    eax,0x101
+cmp    cl,dl                                               | jne    25 <compare_prefix+0x25>
+jne    2a5 <compare_prefix+0x2a5>                          | mov    rax,QWORD PTR [rsp+0x8]
+movzx  ecx,BYTE PTR [rdi+0x2]                              | add    rsp,0x28
+movzx  edx,BYTE PTR [rsi+0x2]                              | ret
+mov    r8d,0x10                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x3]                              |
+movzx  edx,BYTE PTR [rsi+0x3]                              |
+mov    r8d,0x18                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x4]                              |
+movzx  edx,BYTE PTR [rsi+0x4]                              |
+mov    r8d,0x20                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x5]                              |
+movzx  edx,BYTE PTR [rsi+0x5]                              |
+mov    r8d,0x28                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x6]                              |
+movzx  edx,BYTE PTR [rsi+0x6]                              |
+mov    r8d,0x30                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x7]                              |
+movzx  edx,BYTE PTR [rsi+0x7]                              |
+mov    r8d,0x38                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x8]                              |
+movzx  edx,BYTE PTR [rsi+0x8]                              |
+mov    r8d,0x40                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x9]                              |
+movzx  edx,BYTE PTR [rsi+0x9]                              |
+mov    r8d,0x48                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0xa]                              |
+movzx  edx,BYTE PTR [rsi+0xa]                              |
+mov    r8d,0x50                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0xb]                              |
+movzx  edx,BYTE PTR [rsi+0xb]                              |
+mov    r8d,0x58                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0xc]                              |
+movzx  edx,BYTE PTR [rsi+0xc]                              |
+mov    r8d,0x60                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0xd]                              |
+movzx  edx,BYTE PTR [rsi+0xd]                              |
+mov    r8d,0x68                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0xe]                              |
+movzx  edx,BYTE PTR [rsi+0xe]                              |
+mov    r8d,0x70                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0xf]                              |
+movzx  edx,BYTE PTR [rsi+0xf]                              |
+mov    r8d,0x78                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x10]                             |
+movzx  edx,BYTE PTR [rsi+0x10]                             |
+mov    r8d,0x80                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x11]                             |
+movzx  edx,BYTE PTR [rsi+0x11]                             |
+mov    r8d,0x88                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x12]                             |
+movzx  edx,BYTE PTR [rsi+0x12]                             |
+mov    r8d,0x90                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x13]                             |
+movzx  edx,BYTE PTR [rsi+0x13]                             |
+mov    r8d,0x98                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x14]                             |
+movzx  edx,BYTE PTR [rsi+0x14]                             |
+mov    r8d,0xa0                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x15]                             |
+movzx  edx,BYTE PTR [rsi+0x15]                             |
+mov    r8d,0xa8                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x16]                             |
+movzx  edx,BYTE PTR [rsi+0x16]                             |
+mov    r8d,0xb0                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x17]                             |
+movzx  edx,BYTE PTR [rsi+0x17]                             |
+mov    r8d,0xb8                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x18]                             |
+movzx  edx,BYTE PTR [rsi+0x18]                             |
+mov    r8d,0xc0                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x19]                             |
+movzx  edx,BYTE PTR [rsi+0x19]                             |
+mov    r8d,0xc8                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x1a]                             |
+movzx  edx,BYTE PTR [rsi+0x1a]                             |
+mov    r8d,0xd0                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x1b]                             |
+movzx  edx,BYTE PTR [rsi+0x1b]                             |
+mov    r8d,0xd8                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x1c]                             |
+movzx  edx,BYTE PTR [rsi+0x1c]                             |
+mov    r8d,0xe0                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x1d]                             |
+movzx  edx,BYTE PTR [rsi+0x1d]                             |
+mov    r8d,0xe8                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x1e]                             |
+movzx  edx,BYTE PTR [rsi+0x1e]                             |
+mov    r8d,0xf0                                            |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+movzx  ecx,BYTE PTR [rdi+0x1f]                             |
+movzx  edx,BYTE PTR [rsi+0x1f]                             |
+mov    r8d,0xf8                                            |
+mov    eax,0x100                                           |
+cmp    cl,dl                                               |
+jne    2a5 <compare_prefix+0x2a5>                          |
+ret                                                        |
+xor    r8d,r8d                                             |
+xor    cl,dl                                               |
+movzx  eax,cl                                              |
+bsr    eax,eax                                             |
+xor    eax,0x1f                                            |
+add    eax,0xffffffe8                                      |
+add    rax,r8                                              |
+ret                                                        |
+
+configured helper _ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_
+mov    rax,rdi
+movzx  ecx,BYTE PTR [rsi]
+movzx  edi,BYTE PTR [rdx]
+cmp    cl,dil
+jne    2c6 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c6>
+movzx  ecx,BYTE PTR [rsi+0x1]
+movzx  edi,BYTE PTR [rdx+0x1]
+mov    r8d,0x8
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x2]
+movzx  edi,BYTE PTR [rdx+0x2]
+mov    r8d,0x10
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x3]
+movzx  edi,BYTE PTR [rdx+0x3]
+mov    r8d,0x18
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x4]
+movzx  edi,BYTE PTR [rdx+0x4]
+mov    r8d,0x20
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x5]
+movzx  edi,BYTE PTR [rdx+0x5]
+mov    r8d,0x28
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x6]
+movzx  edi,BYTE PTR [rdx+0x6]
+mov    r8d,0x30
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x7]
+movzx  edi,BYTE PTR [rdx+0x7]
+mov    r8d,0x38
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x8]
+movzx  edi,BYTE PTR [rdx+0x8]
+mov    r8d,0x40
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x9]
+movzx  edi,BYTE PTR [rdx+0x9]
+mov    r8d,0x48
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0xa]
+movzx  edi,BYTE PTR [rdx+0xa]
+mov    r8d,0x50
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0xb]
+movzx  edi,BYTE PTR [rdx+0xb]
+mov    r8d,0x58
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0xc]
+movzx  edi,BYTE PTR [rdx+0xc]
+mov    r8d,0x60
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0xd]
+movzx  edi,BYTE PTR [rdx+0xd]
+mov    r8d,0x68
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0xe]
+movzx  edi,BYTE PTR [rdx+0xe]
+mov    r8d,0x70
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0xf]
+movzx  edi,BYTE PTR [rdx+0xf]
+mov    r8d,0x78
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x10]
+movzx  edi,BYTE PTR [rdx+0x10]
+mov    r8d,0x80
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x11]
+movzx  edi,BYTE PTR [rdx+0x11]
+mov    r8d,0x88
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x12]
+movzx  edi,BYTE PTR [rdx+0x12]
+mov    r8d,0x90
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x13]
+movzx  edi,BYTE PTR [rdx+0x13]
+mov    r8d,0x98
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x14]
+movzx  edi,BYTE PTR [rdx+0x14]
+mov    r8d,0xa0
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x15]
+movzx  edi,BYTE PTR [rdx+0x15]
+mov    r8d,0xa8
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x16]
+movzx  edi,BYTE PTR [rdx+0x16]
+mov    r8d,0xb0
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x17]
+movzx  edi,BYTE PTR [rdx+0x17]
+mov    r8d,0xb8
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x18]
+movzx  edi,BYTE PTR [rdx+0x18]
+mov    r8d,0xc0
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x19]
+movzx  edi,BYTE PTR [rdx+0x19]
+mov    r8d,0xc8
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x1a]
+movzx  edi,BYTE PTR [rdx+0x1a]
+mov    r8d,0xd0
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x1b]
+movzx  edi,BYTE PTR [rdx+0x1b]
+mov    r8d,0xd8
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x1c]
+movzx  edi,BYTE PTR [rdx+0x1c]
+mov    r8d,0xe0
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x1d]
+movzx  edi,BYTE PTR [rdx+0x1d]
+mov    r8d,0xe8
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x1e]
+movzx  edi,BYTE PTR [rdx+0x1e]
+mov    r8d,0xf0
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+movzx  ecx,BYTE PTR [rsi+0x1f]
+movzx  edi,BYTE PTR [rdx+0x1f]
+mov    r8d,0xf8
+mov    edx,0x100
+cmp    cl,dil
+jne    2c9 <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2c9>
+jmp    2db <_ZN6webcpp9intrusive20common_prefix_lengthITkNS0_6detail11bounded_keyESt5arrayIhLm32EETkNS2_11bounded_keyES4_NS0_14high_bit_firstEEEN5boost6system6resultImNS7_10error_codeEEERKT_RKT0_T1_+0x2db>
+xor    r8d,r8d
+xor    cl,dil
+movzx  ecx,cl
+bsr    edx,ecx
+xor    edx,0x1f
+add    edx,0xffffffe8
+add    rdx,r8
+mov    QWORD PTR [rax],rdx
+mov    BYTE PTR [rax+0x18],0x1
+ret
+
+lookup_radix
+direct                                                     | configured
+mov    rdx,QWORD PTR [rsi+0x20]                            | xor    edx,edx
+cmp    rdx,0x100                                           | jmp    7 <lookup_radix+0x7> 3: R_X86_64_PLT32 _ZNK6webcpp9intrusive13radix_bindingIiNS0_9radix_aosIiLm32EtEENS0_14high_bit_firstENS0_6detail8inferredEE6lookupERKNS0_9radix_keyILm32EEEb-0x4
+ja     117 <lookup_radix+0x117>                            |
+movzx  ecx,WORD PTR [rdi+0x10]                             |
+cmp    cx,0xffff                                           |
+je     117 <lookup_radix+0x117>                            |
+push   rbp                                                 |
+push   r14                                                 |
+push   rbx                                                 |
+mov    rdi,QWORD PTR [rdi]                                 |
+mov    r8,QWORD PTR [rsi+0x20]                             |
+xor    eax,eax                                             |
+xor    r11d,r11d                                           |
+nop                                                        |
+movzx  ecx,cx                                              |
+imul   rcx,rcx,0x38                                        |
+lea    r10,[rdi+rcx*1]                                     |
+mov    r9,QWORD PTR [rdi+rcx*1+0x20]                       |
+cmp    r9,rdx                                              |
+mov    rbx,r8                                              |
+cmovb  rbx,r9                                              |
+test   r11b,0x7                                            |
+jne    84 <lookup_radix+0x84>                              |
+mov    rcx,rbx                                             |
+sub    rcx,r11                                             |
+cmp    rcx,0x8                                             |
+jb     84 <lookup_radix+0x84>                              |
+nop    DWORD PTR [rax+0x0]                                 |
+mov    r14,r11                                             |
+shr    r14,0x3                                             |
+movzx  ebp,BYTE PTR [r10+r14*1]                            |
+movzx  r14d,BYTE PTR [rsi+r14*1]                           |
+cmp    bpl,r14b                                            |
+jne    c0 <lookup_radix+0xc0>                              |
+add    r11,0x8                                             |
+add    rcx,0xfffffffffffffff8                              |
+cmp    rcx,0x7                                             |
+ja     60 <lookup_radix+0x60>                              |
+cmp    r11,rbx                                             |
+jae    d3 <lookup_radix+0xd3>                              |
+nop    DWORD PTR [rax+0x0]                                 |
+mov    rcx,r11                                             |
+shr    rcx,0x3                                             |
+movzx  ebp,BYTE PTR [rsi+rcx*1]                            |
+xor    bpl,BYTE PTR [r10+rcx*1]                            |
+movzx  ebp,bpl                                             |
+mov    ecx,r11d                                            |
+and    cl,0x7                                              |
+shl    ebp,cl                                              |
+test   bpl,bpl                                             |
+js     d3 <lookup_radix+0xd3>                              |
+inc    r11                                                 |
+cmp    rbx,r11                                             |
+jne    90 <lookup_radix+0x90>                              |
+mov    r11,rbx                                             |
+jmp    d3 <lookup_radix+0xd3>                              |
+nop    DWORD PTR [rax]                                     |
+xor    r14b,bpl                                            |
+movzx  ecx,r14b                                            |
+bsr    ecx,ecx                                             |
+xor    ecx,0x1f                                            |
+add    ecx,0xffffffe8                                      |
+add    r11,rcx                                             |
+cmp    r11,r9                                              |
+jne    112 <lookup_radix+0x112>                            |
+cmp    r9,rdx                                              |
+je     11a <lookup_radix+0x11a>                            |
+mov    rcx,r9                                              |
+shr    rcx,0x3                                             |
+movzx  ecx,BYTE PTR [rsi+rcx*1]                            |
+mov    r11d,r9d                                            |
+not    r11b                                                |
+movzx  r11d,r11b                                           |
+and    r11d,0x7                                            |
+xor    ebx,ebx                                             |
+bt     ecx,r11d                                            |
+setb   bl                                                  |
+movzx  ecx,WORD PTR [r10+rbx*2+0x28]                       |
+mov    r11,r9                                              |
+cmp    cx,0xffff                                           |
+jne    30 <lookup_radix+0x30>                              |
+pop    rbx                                                 |
+pop    r14                                                 |
+pop    rbp                                                 |
+ret                                                        |
+xor    eax,eax                                             |
+ret                                                        |
+mov    rax,QWORD PTR [r10+0x30]                            |
+pop    rbx                                                 |
+pop    r14                                                 |
+pop    rbp                                                 |
+ret                                                        |
+
+configured helper _ZNK6webcpp9intrusive13radix_bindingIiNS0_9radix_aosIiLm32EtEENS0_14high_bit_firstENS0_6detail8inferredEE6lookupERKNS0_9radix_keyILm32EEEb
+mov    r8,QWORD PTR [rsi+0x20]
+cmp    r8,0x100
+jbe    10 <_ZNK6webcpp9intrusive13radix_bindingIiNS0_9radix_aosIiLm32EtEENS0_14high_bit_firstENS0_6detail8inferredEE6lookupERKNS0_9radix_keyILm32EEEb+0x10>
+xor    eax,eax
+ret
+push   rbp
+push   r14
+push   rbx
+movzx  r10d,WORD PTR [rdi+0x10]
+cmp    r10w,0xffff
+je     140 <_ZNK6webcpp9intrusive13radix_bindingIiNS0_9radix_aosIiLm32EtEENS0_14high_bit_firstENS0_6detail8inferredEE6lookupERKNS0_9radix_keyILm32EEEb+0x140>
+mov    rdi,QWORD PTR [rdi]
+xor    r9d,r9d
+xor    ecx,ecx
+nop    DWORD PTR [rax+0x0]
+mov    rax,r9
+movzx  r9d,r10w
+imul   r10,r9,0x38
+mov    r9,QWORD PTR [rdi+r10*1+0x20]
+cmp    r8,r9
+mov    r11,r9
+cmovb  r11,r8
+add    r10,rdi
+test   al,0x7
+setne  bpl
+mov    rbx,r11
+sub    rbx,rax
+cmp    rbx,0x8
+setb   r14b
+or     r14b,bpl
+jne    94 <_ZNK6webcpp9intrusive13radix_bindingIiNS0_9radix_aosIiLm32EtEENS0_14high_bit_firstENS0_6detail8inferredEE6lookupERKNS0_9radix_keyILm32EEEb+0x94>
+cs nop WORD PTR [rax+rax*1+0x0]
+mov    r14,rax
+shr    r14,0x3
+movzx  ebp,BYTE PTR [r10+r14*1]
+movzx  r14d,BYTE PTR [rsi+r14*1]
+cmp    bpl,r14b
+jne    e0 <_ZNK6webcpp9intrusive13radix_bindingIiNS0_9radix_aosIiLm32EtEENS0_14high_bit_firstENS0_6detail8inferredEE6lookupERKNS0_9radix_keyILm32EEEb+0xe0>
+add    rax,0x8
+add    rbx,0xfffffffffffffff8
+cmp    rbx,0x7
+ja     70 <_ZNK6webcpp9intrusive13radix_bindingIiNS0_9radix_aosIiLm32EtEENS0_14high_bit_firstENS0_6detail8inferredEE6lookupERKNS0_9radix_keyILm32EEEb+0x70>
+cmp    rax,r11
+jae    f6 <_ZNK6webcpp9intrusive13radix_bindingIiNS0_9radix_aosIiLm32EtEENS0_14high_bit_firstENS0_6detail8inferredEE6lookupERKNS0_9radix_keyILm32EEEb+0xf6>
+nop    DWORD PTR [rax+0x0]
+mov    rbx,rax
+shr    rbx,0x3
+mov    ebp,eax
+not    bpl
+movzx  r14d,BYTE PTR [rsi+rbx*1]
+xor    r14b,BYTE PTR [r10+rbx*1]
+movzx  ebx,r14b
+movzx  ebp,bpl
+and    ebp,0x7
+bt     ebx,ebp
+jb     f6 <_ZNK6webcpp9intrusive13radix_bindingIiNS0_9radix_aosIiLm32EtEENS0_14high_bit_firstENS0_6detail8inferredEE6lookupERKNS0_9radix_keyILm32EEEb+0xf6>
+inc    rax
+cmp    r11,rax
+jne    a0 <_ZNK6webcpp9intrusive13radix_bindingIiNS0_9radix_aosIiLm32EtEENS0_14high_bit_firstENS0_6detail8inferredEE6lookupERKNS0_9radix_keyILm32EEEb+0xa0>
+mov    rax,r11
+jmp    f6 <_ZNK6webcpp9intrusive13radix_bindingIiNS0_9radix_aosIiLm32EtEENS0_14high_bit_firstENS0_6detail8inferredEE6lookupERKNS0_9radix_keyILm32EEEb+0xf6>
+data16 data16 data16 data16 cs nop WORD PTR [rax+rax*1+0x0]
+xor    r14b,bpl
+movzx  r11d,r14b
+bsr    r11d,r11d
+xor    r11d,0x1f
+add    r11d,0xffffffe8
+add    rax,r11
+cmp    rax,r9
+jne    142 <_ZNK6webcpp9intrusive13radix_bindingIiNS0_9radix_aosIiLm32EtEENS0_14high_bit_firstENS0_6detail8inferredEE6lookupERKNS0_9radix_keyILm32EEEb+0x142>
+mov    rax,QWORD PTR [r10+0x30]
+test   rax,rax
+cmovne rcx,rax
+cmp    r9,r8
+je     144 <_ZNK6webcpp9intrusive13radix_bindingIiNS0_9radix_aosIiLm32EtEENS0_14high_bit_firstENS0_6detail8inferredEE6lookupERKNS0_9radix_keyILm32EEEb+0x144>
+mov    rax,r9
+shr    rax,0x3
+movzx  eax,BYTE PTR [rsi+rax*1]
+mov    r11d,r9d
+not    r11b
+movzx  r11d,r11b
+and    r11d,0x7
+xor    ebx,ebx
+bt     eax,r11d
+setb   bl
+movzx  r10d,WORD PTR [r10+rbx*2+0x28]
+cmp    r10w,0xffff
+jne    30 <_ZNK6webcpp9intrusive13radix_bindingIiNS0_9radix_aosIiLm32EtEENS0_14high_bit_firstENS0_6detail8inferredEE6lookupERKNS0_9radix_keyILm32EEEb+0x30>
+jmp    142 <_ZNK6webcpp9intrusive13radix_bindingIiNS0_9radix_aosIiLm32EtEENS0_14high_bit_firstENS0_6detail8inferredEE6lookupERKNS0_9radix_keyILm32EEEb+0x142>
+xor    ecx,ecx
+xor    eax,eax
+test   dl,dl
+cmovne rax,rcx
+pop    rbx
+pop    r14
+pop    rbp
+ret

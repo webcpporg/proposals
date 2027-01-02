@@ -1,0 +1,8 @@
+intrusive/algorithm/forest.hpp 627 return error::missing_node;
+intrusive/algorithm/forest.hpp 919 return error::missing_node;
+intrusive/algorithm/multiproof.hpp 197 return error::missing_node;
+intrusive/algorithm/multiproof.hpp 624 return error::missing_node;
+intrusive/succinct.hpp 236 return false;
+intrusive/succinct.hpp 275 return {.failure = error::overflow};
+intrusive/succinct.hpp 304 return {.failure = error::overflow};
+intrusive/succinct.hpp 851 return error::overflow;

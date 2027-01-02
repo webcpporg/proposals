@@ -1,0 +1,34 @@
+Genesis BIT and SUC preimplementation runs, GCC 14, C++23
+Command for each target T from the reference directory
+g++ -std=c++23 -Wall -Wextra -Werror -Isource/include -I"$WEBCPP/libs/config/include" -isystem "$BOOST_INCLUDE" source/test/$T.cpp "$WEBCPP/tools/throw_exception.cpp" -o "$TMPDIR/$T"
+
+bit_vector BIT-001..004
+  red, expected compile failure
+  source/test/bit_vector.cpp:7:10: fatal error: webcpp/intrusive/bit_vector.hpp: No such file or directory
+  declared-red, expected compile failure
+  source/test/bit_vector.cpp:19:30: error: ‘constexpr webcpp::intrusive::bit_vector_view::bit_vector_view(std::span<const long unsigned int>, std::size_t)’ used before its definition
+  source/test/bit_vector.cpp:20:28: error: non-constant condition for static assertion
+  source/test/bit_vector.cpp:20:25: error: ‘constexpr bool webcpp::intrusive::bit_vector_view::valid() const’ used before its definition
+  source/test/bit_vector.cpp:21:45: error: non-constant condition for static assertion
+  source/test/bit_vector.cpp:21:24: error: ‘constexpr bool webcpp::intrusive::bit_vector_view::test(std::size_t) const’ used before its definition
+  source/test/bit_vector.cpp:22:42: error: non-constant condition for static assertion
+
+succinct SUC-001..008
+  red, expected compile failure
+  source/test/succinct.cpp:8:10: fatal error: webcpp/intrusive/succinct.hpp: No such file or directory
+  declared-red, expected compile failure
+  source/test/succinct.cpp:59:60: error: use of ‘consteval auto webcpp::intrusive::make_static_trie() [with const auto& Keys = {anonymous}::methods; bool CompressTails = false]’ before deduction of ‘auto’
+  source/test/succinct.cpp:62:65: error: use of ‘consteval auto webcpp::intrusive::make_static_trie() [with const auto& Keys = {anonymous}::methods; bool CompressTails = true]’ before deduction of ‘auto’
+  source/test/succinct.cpp:65:56: error: use of ‘consteval auto webcpp::intrusive::make_static_trie() [with const auto& Keys = {anonymous}::none; bool CompressTails = false]’ before deduction of ‘auto’
+  source/include/webcpp/intrusive/succinct.hpp:323:44: error: inline function ‘constexpr webcpp::intrusive::basic_succinct_trie_view<T>::const_iterator webcpp::intrusive::basic_succinct_trie_view<T>::begin() const & [with T = std::basic_string_view<char>; const_iterator = webcpp::intrusive::detail::succinct_cursor<std::basic_string_view<char> >]’ used but never defined [-Werror]
+  source/include/webcpp/intrusive/succinct.hpp:327:44: error: inline function ‘constexpr webcpp::intrusive::basic_succinct_trie_view<T>::const_iterator webcpp::intrusive::basic_succinct_trie_view<T>::end() const & [with T = std::basic_string_view<char>; const_iterator = webcpp::intrusive::detail::succinct_cursor<std::basic_string_view<char> >]’ used but never defined [-Werror]
+  source/include/webcpp/intrusive/succinct.hpp:303:38: error: inline function ‘constexpr const T* webcpp::intrusive::basic_succinct_trie_view<T>::longest_prefix(key_type) const [with T = std::basic_string_view<char>; key_type = std::basic_string_view<char>]’ used but never defined [-Werror]
+
+succinct_allocation BIT-003 SUC-001 SUC-003 SUC-005
+  declared-red, expected compile failure
+  source/include/webcpp/intrusive/succinct.hpp:273:45: error: inline function ‘constexpr webcpp::intrusive::succinct_tables webcpp::intrusive::basic_succinct_trie_view<T>::tables() const [with T = std::basic_string_view<char>; webcpp::intrusive::succinct_tables = webcpp::intrusive::basic_succinct_tables<true>]’ used but never defined [-Werror]
+  source/include/webcpp/intrusive/succinct.hpp:298:38: error: inline function ‘constexpr const T* webcpp::intrusive::basic_succinct_trie_view<T>::find(key_type) const [with T = std::basic_string_view<char>; key_type = std::basic_string_view<char>]’ used but never defined [-Werror]
+  source/include/webcpp/intrusive/succinct.hpp:303:38: error: inline function ‘constexpr const T* webcpp::intrusive::basic_succinct_trie_view<T>::longest_prefix(key_type) const [with T = std::basic_string_view<char>; key_type = std::basic_string_view<char>]’ used but never defined [-Werror]
+  source/include/webcpp/intrusive/succinct.hpp:314:40: error: inline function ‘constexpr webcpp::intrusive::basic_succinct_trie_view<T>::range_type webcpp::intrusive::basic_succinct_trie_view<T>::prefix_range(key_type) const & [with T = std::basic_string_view<char>; range_type = std::ranges::subrange<webcpp::intrusive::detail::succinct_cursor<std::basic_string_view<char> >, webcpp::intrusive::detail::succinct_cursor<std::basic_string_view<char> >, std::ranges::subrange_kind::unsized>; key_type = std::basic_string_view<char>]’ used but never defined [-Werror]
+  source/include/webcpp/intrusive/succinct.hpp:192:20: error: inline function ‘constexpr bool webcpp::intrusive::detail::succinct_cursor<T>::operator==(const webcpp::intrusive::detail::succinct_cursor<T>&) const [with T = std::basic_string_view<char>]’ used but never defined [-Werror]
+  source/include/webcpp/intrusive/succinct.hpp:188:32: error: inline function ‘constexpr webcpp::intrusive::detail::succinct_cursor<T>& webcpp::intrusive::detail::succinct_cursor<T>::operator++() [with T = std::basic_string_view<char>]’ used but never defined [-Werror]

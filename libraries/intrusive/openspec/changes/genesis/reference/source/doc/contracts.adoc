@@ -17,8 +17,8 @@ must guarantee.
 === Which tree operations can I use?
 
 Include `<webcpp/intrusive/trees/concepts.hpp>` for both families of
-contracts. The two smaller headers are `trees/concepts/traversal.hpp`
-and `trees/concepts/mutation.hpp`. Use these names in constraints on
+contracts. The smaller headers are `trees/concepts/traversal.hpp`,
+`trees/concepts/mutation.hpp` and `trees/concepts/key.hpp`. Use these names in constraints on
 algorithms that accept a built-in or an external representation.
 
 [cols="2,4",options="header"]
@@ -27,7 +27,7 @@ algorithms that accept a built-in or an external representation.
 |<<webcpp-intrusive-trees-readable,`trees::readable`>>
 |Report size, capacity, leaf count and emptiness on a const binding.
 |<<webcpp-intrusive-trees-traversable,`trees::traversable`>>
-|Also visit its primary sequence through independent copies of a forward iterator.
+|Also visit its primary sequence through independent copies of a const forward iterator. When present, `value_type` and `const_reference` must agree with that range. Its distance equals `size()`.
 |<<webcpp-intrusive-trees-materialized,`trees::materialized`>>
 |Provide separate multipass ranges of leaves and nodes in addition to counts.
 |<<webcpp-intrusive-trees-single_root,`trees::single_root`>>
@@ -36,6 +36,20 @@ algorithms that accept a built-in or an external representation.
 |Publish a completed carry in a level table, or accept a value with a postorder parent operation. Failure preserves the prefix.
 |<<webcpp-intrusive-trees-updatable,`trees::updatable`>>
 |Replace a leaf at a given ordinal. An affected parent may require refresh.
+|<<webcpp-intrusive-trees-key_findable,`trees::key_findable`>>
+|Find a borrowed record by exact key, returning null on a miss.
+|<<webcpp-intrusive-trees-key_readable,`trees::key_readable`>>
+|Read by key through a pointer or a checked commitment.
+|<<webcpp-intrusive-trees-key_erasable,`trees::key_erasable`>>
+|Erase directly or with caller frames.
+|<<webcpp-intrusive-trees-key_insertable,`trees::key_insertable`>>
+|Insert a record or publish a commitment with caller frames.
+|<<webcpp-intrusive-trees-prefix_searchable,`trees::prefix_searchable`>>
+|Enumerate records whose keys extend a prefix.
+|<<webcpp-intrusive-trees-longest_prefix_searchable,`trees::longest_prefix_searchable`>>
+|Find the most specific record matching a query.
+|<<webcpp-intrusive-trees-prefix_enumerable,`trees::prefix_enumerable`>>
+|Enumerate stored prefixes of a query.
 |<<webcpp-intrusive-trees-keyed,`trees::keyed`>>
 |Look up a key on a const binding and erase it using supplied scratch frames.
 |===
@@ -58,7 +72,7 @@ each alias. A type can accept appends even if it exposes no iterators.
 |Appendable access and nonthrowing `clear()`.
 |Releases the live peaks and sets the count to zero. The same table can serve another reduction.
 |<<webcpp-intrusive-commitment_view,`commitment_view`>>
-|`value_type`, `leaf_count()`, `domain()` and const `find(position)`.
+|Declare `value_type`, `leaf_count()`, `domain()` and const `find(position)`. Use `stored_type` for a different lookup payload. `trees::stored_value_t` falls back to `value_type` on a single-type view.
 |Returns a stable pointer to a clean commitment or null if unavailable. Both inputs to `diff` must agree on extent and rules.
 |===
 

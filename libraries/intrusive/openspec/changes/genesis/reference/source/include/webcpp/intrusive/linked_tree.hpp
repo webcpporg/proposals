@@ -17,6 +17,7 @@
 #include <boost/intrusive/bstree_algorithms.hpp>
 #include <boost/intrusive/link_mode.hpp>
 #include <boost/intrusive/options.hpp>
+#include <boost/iterator/iterator_facade.hpp>
 #include <boost/system/result.hpp>
 
 #include <concepts>
@@ -76,6 +77,7 @@ inline constexpr bool link_option<boost::intrusive::size_type<Size>> = true;
 /** Check the resolved configuration after Boost handles repetitions and defaults. */
 template <class Traits, class Size>
 concept safe_binary_links = std::unsigned_integral<Size> && !std::same_as<Size, bool> &&
+                            std::same_as<Size, std::remove_cv_t<Size>> &&
                             Traits::link_mode == boost::intrusive::safe_link &&
                             requires(Traits const& value_map, Traits::value_type& item_value,
                                      Traits::value_type const& const_item) {
@@ -120,8 +122,8 @@ using link_defaults = boost::intrusive::make_bs_set<Value, Options...>::type;
 
     @tparam ValueTraits Boost.Intrusive value traits with safe binary links and mutable and const
         pointer conversions.
-    @tparam Size Unsigned integral count type other than `bool`. Its maximum bounds the number of
-        records.
+    @tparam Size Unqualified unsigned integral count type other than `bool`. Its maximum bounds
+        the number of records.
 */
 template <class ValueTraits, class Size>
     requires detail::safe_binary_links<ValueTraits, Size>
@@ -154,12 +156,13 @@ private:
     node_ptr root_{};
     size_type count_{};
 
-    static auto get_child(const_node_ptr node_pos, child_side node_side) {
+    static auto get_child(const_node_ptr const& node_pos, child_side node_side) {
         return node_side == child_side::left ? node_traits::get_left(node_pos)
                                              : node_traits::get_right(node_pos);
     }
 
-    static void set_child(node_ptr node_pos, child_side node_side, node_ptr child_pos) {
+    static void set_child(node_ptr const& node_pos, child_side node_side,
+                          node_ptr const& child_pos) {
         if (node_side == child_side::left) {
             node_traits::set_left(node_pos, child_pos);
         } else {
@@ -168,16 +171,16 @@ private:
     }
 
     // A count bound also stops ascent through a different tree's sentinel.
-    bool reaches(const_node_ptr node_pos, const_node_ptr target_pos) const {
-        for (auto steps_left = count_; steps_left != 0 && node_pos; --steps_left) {
-            if (node_pos == target_pos) {
+    [[nodiscard]] bool reaches(const_node_ptr start_pos, const_node_ptr const& ancestor_pos) const {
+        for (auto steps_left = count_; steps_left != 0 && start_pos; --steps_left) {
+            if (start_pos == ancestor_pos) {
                 return true;
             }
-            auto parent_pos = node_traits::get_parent(node_pos);
-            if (parent_pos == node_pos) {
+            auto const parent_pos = node_traits::get_parent(start_pos);
+            if (parent_pos == start_pos) {
                 break;
             }
-            node_pos = parent_pos;
+            start_pos = parent_pos;
         }
         return false;
     }
@@ -203,17 +206,17 @@ private:
     template <class Position>
     static Position next_node(Position node_pos, walk_order node_order) {
         if (node_order == walk_order::preorder) {
-            if (auto child_pos = node_traits::get_left(node_pos)) {
+            if (auto const child_pos = node_traits::get_left(node_pos)) {
                 return child_pos;
             }
         }
         if (node_order != walk_order::postorder) {
-            if (auto child_pos = node_traits::get_right(node_pos)) {
+            if (auto const child_pos = node_traits::get_right(node_pos)) {
                 return first_node(child_pos, node_order);
             }
         }
         for (;;) {
-            auto parent_pos = node_traits::get_parent(node_pos);
+            auto const parent_pos = node_traits::get_parent(node_pos);
             if (parent_pos == node_pos) {
                 return {};
             }
@@ -221,7 +224,7 @@ private:
                 if (node_order == walk_order::inorder) {
                     return parent_pos;
                 }
-                if (auto sibling_pos = node_traits::get_right(parent_pos)) {
+                if (auto const sibling_pos = node_traits::get_right(parent_pos)) {
                     return first_node(sibling_pos, node_order);
                 }
             }
@@ -232,21 +235,20 @@ private:
         }
     }
 
-    size_type reset_branch(node_ptr branch_root) {
+    size_type reset_branch(node_ptr const& branch_root) {
         if (branch_root == root_) {
-            {
-                root_ = node_ptr{};
-            }
+            root_ = node_ptr{};
         } else {
-            auto parent_pos = node_traits::get_parent(branch_root);
-            auto node_side = node_traits::get_left(parent_pos) == branch_root ? child_side::left
-                                                                              : child_side::right;
+            auto const parent_pos = node_traits::get_parent(branch_root);
+            auto const node_side = node_traits::get_left(parent_pos) == branch_root
+                                       ? child_side::left
+                                       : child_side::right;
             set_child(parent_pos, node_side, node_ptr{});
         }
-        auto old_count = count_;
+        auto const old_count = count_;
         auto node_pos = first_node(branch_root, walk_order::postorder);
         while (node_pos != branch_root) {
-            auto next_pos = next_node(node_pos, walk_order::postorder);
+            auto const next_pos = next_node(node_pos, walk_order::postorder);
             operations::init(node_pos);
             --count_;
             node_pos = next_pos;
@@ -257,25 +259,37 @@ private:
     }
 
     template <bool ReadOnly>
-    class cursor {
+    class cursor
+        : public boost::iterator_facade<cursor<ReadOnly>,
+                                        std::conditional_t<ReadOnly, value_type const, value_type>,
+                                        std::forward_iterator_tag> {
+        friend class boost::iterator_core_access;
         friend class linked_tree_impl;
+        template <bool>
+        friend class cursor;
         using position = std::conditional_t<ReadOnly, const_node_ptr, node_ptr>;
         ValueTraits const* mapping_{};
         position current_{};
         walk_order order_{};
 
-        cursor(ValueTraits const& node_map, position node_pos, walk_order node_order)
+        cursor(ValueTraits const& node_map, position const& node_pos, walk_order node_order)
             : mapping_(std::addressof(node_map)), current_(node_pos), order_(node_order) {}
 
+        /** Borrow the current record through the tree's mapping. */
+        [[nodiscard]] auto& dereference() const { return *mapping_->to_value_ptr(current_); }
+
+        /** Advance through the selected depth-first walk. */
+        void increment() { current_ = next_node(current_, order_); }
+
+        /** Each walk belongs to a particular mapping and traversal order, even at its end. */
+        [[nodiscard]] bool equal(cursor const& other_pos) const {
+            return mapping_ == other_pos.mapping_ && current_ == other_pos.current_ &&
+                   order_ == other_pos.order_;
+        }
+
     public:
-        /** Record type reached through the value traits. */
-        using value_type = ValueTraits::value_type;
-        /** Signed iterator difference type. */
-        using difference_type = std::ptrdiff_t;
-        /** Independent multipass traversal in the chosen depth-first order. */
-        using iterator_category = std::forward_iterator_tag;
-        /** Record reference with the access selected by the tree. */
-        using reference = std::conditional_t<ReadOnly, value_type const&, value_type&>;
+        /** Copies can advance independently in the selected order. */
+        using iterator_concept = std::forward_iterator_tag;
         /** Record pointer from the selected value traits. */
         using pointer = std::conditional_t<ReadOnly, typename ValueTraits::const_pointer,
                                            typename ValueTraits::pointer>;
@@ -283,56 +297,37 @@ private:
         cursor() = default;
 
         /**
-            Access the current record without copying it.
+            Borrow the same traversal position with read-only access.
 
-            @pre The iterator is valid and dereferenceable.
-            @return A reference to the caller-owned record.
+            Preserve the order and the mapping even at the end of a walk. Each copy can
+            advance independently until a structural edit invalidates both.
+
+            @tparam OtherReadOnly False for a mutable source iterator.
+            @param source_pos Position in the mutable traversal.
         */
-        reference operator*() const { return *operator->(); }
+        template <bool OtherReadOnly>
+            requires(ReadOnly && !OtherReadOnly)
+        explicit(false) cursor(cursor<OtherReadOnly> const& source_pos)
+            : mapping_(source_pos.mapping_),
+              current_(source_pos.current_),
+              order_(source_pos.order_) {}
 
         /**
-            Convert the current link to a record pointer.
+            Access a record through its configured pointer family.
+
+            Boost.Iterator derives a raw pointer from an lvalue reference. Mapping the link
+            directly preserves fancy pointers such as `offset_ptr` for both access modes.
 
             @pre The iterator is valid and dereferenceable.
-            @return A borrowed pointer obtained through the stored mapping.
+            @return The current record pointer from the tree's value traits.
         */
-        pointer operator->() const { return mapping_->to_value_ptr(current_); }
-
-        /**
-            Follow links to the next record in the selected traversal order.
-
-            @pre The iterator is valid and dereferenceable.
-            @return This iterator after advancing, possibly to the end.
-        */
-        cursor& operator++() {
-            current_ = next_node(current_, order_);
-            return *this;
-        }
-
-        /**
-            Save the current position and advance one record.
-
-            @pre The iterator is valid and dereferenceable.
-            @return An independent iterator at the previous position.
-        */
-        cursor operator++(int) {
-            auto old_pos = *this;
-            ++*this;
-            return old_pos;
-        }
-
-        /**
-            Compare the mapping, hook position and traversal order.
-
-            @return True when all three components agree.
-        */
-        bool operator==(cursor const&) const = default;
+        [[nodiscard]] pointer operator->() const { return mapping_->to_value_ptr(current_); }
     };
 
 public:
     /** Mutable forward iterator that borrows the tree mapping and its records. */
     using iterator = cursor<false>;
-    /** Read-only forward iterator that borrows the tree mapping and its records. */
+    /** Read-only forward iterator, implicitly constructible from a mutable iterator. */
     using const_iterator = cursor<true>;
 
     /** Construct an empty tree using default-initialized value traits. */
@@ -387,7 +382,7 @@ public:
         @return The largest representable record count. The tree reserves no record storage.
     */
     [[nodiscard]] static constexpr size_type max_size() noexcept {
-        return (std::numeric_limits<size_type>::max)();
+        return std::numeric_limits<size_type>::max();
     }
 
     /**
@@ -452,7 +447,7 @@ public:
         @post On success the tree contains that record alone. A reported error changes no links.
     */
     [[nodiscard]] boost::system::result<void> link_root(reference root_value) {
-        auto node_pos = traits_.to_node_ptr(root_value);
+        auto const node_pos = traits_.to_node_ptr(root_value);
         if (!empty()) {
             return error::conflict;
         }
@@ -490,8 +485,8 @@ public:
         if (!contains(parent_value)) {
             return error::wrong_owner;
         }
-        auto parent_pos = traits_.to_node_ptr(parent_value);
-        auto child_pos = traits_.to_node_ptr(child_value);
+        auto const parent_pos = traits_.to_node_ptr(parent_value);
+        auto const child_pos = traits_.to_node_ptr(child_value);
         if (!operations::inited(child_pos)) {
             if (reaches(parent_pos, child_pos)) {
                 return error::cycle;
@@ -538,7 +533,9 @@ public:
     */
     void clear() {
         if (root_) {
-            reset_branch(root_);
+            // Detaching the root clears root_ before the walk starts.
+            auto const old_root = root_;
+            reset_branch(old_root);
         }
     }
 
@@ -652,25 +649,25 @@ public:
     [[nodiscard]] const_iterator cend() const& { return end(); }
 
     /** A temporary index cannot lend its conversion state. */
-    value_traits const& get_value_traits() const&& = delete;
+    [[nodiscard]] value_traits const& get_value_traits() const&& = delete;
     /** Iterators depend on the index and its traits. */
-    const_iterator iterator_to(const_reference) const&& = delete;
+    [[nodiscard]] const_iterator iterator_to(const_reference) const&& = delete;
     /** A temporary index cannot lend its first position. */
-    const_iterator begin() const&& = delete;
+    [[nodiscard]] const_iterator begin() const&& = delete;
     /** A temporary index cannot lend a traversal boundary. */
-    const_iterator end() const&& = delete;
+    [[nodiscard]] const_iterator end() const&& = delete;
     /** Const traversal also requires a live index. */
-    const_iterator cbegin() const&& = delete;
+    [[nodiscard]] const_iterator cbegin() const&& = delete;
     /** Const traversal also requires a live boundary. */
-    const_iterator cend() const&& = delete;
+    [[nodiscard]] const_iterator cend() const&& = delete;
 };
 
 /**
     Resolve Boost.Intrusive hook and count options to a positional tree type.
 
     Boost resolves defaults and repeated options before the resulting traits are checked. The hook
-    must use `safe_link`. The count type must be unsigned and cannot be `bool`. The nested `type` is
-    the same for option lists that resolve to the same traits and count type.
+    must use `safe_link`. The count type must be unqualified and unsigned and cannot be `bool`.
+    The nested `type` is the same for option lists that resolve to the same traits and count type.
 
     @tparam Value External record type containing the selected binary hook.
     @tparam Options Boost.Intrusive `base_hook`, `member_hook`, `value_traits` or `size_type`

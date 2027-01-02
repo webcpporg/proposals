@@ -11,30 +11,41 @@
 #include <boost/intrusive/bs_set_hook.hpp>
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdlib>
 #include <new>
 
 namespace {
-std::size_t allocation_calls = 0;
-std::size_t release_calls = 0;
+struct totals {
+    std::atomic<std::size_t> allocations{};
+    std::atomic<std::size_t> releases{};
+};
+
+static_assert(std::atomic<std::size_t>::is_always_lock_free);
+
+totals& counters() noexcept {
+    static constinit totals counts{};
+    return counts;
+}
 }  // namespace
 
 void* operator new(std::size_t bytes) {
     if (void* p = std::malloc(bytes == 0 ? 1 : bytes)) {
-        ++allocation_calls;
+        ++counters().allocations;
         return p;
     }
     std::abort();
 }
 
 void operator delete(void* p) noexcept {
-    if (p != nullptr)
-        ++release_calls;
+    if (p != nullptr) {
+        ++counters().releases;
+    }
     std::free(p);
 }
 
-void operator delete(void* p, std::size_t) noexcept {
+void operator delete(void* p, [[maybe_unused]] std::size_t bytes) noexcept {
     ::operator delete(p);
 }
 
@@ -46,7 +57,7 @@ void operator delete[](void* p) noexcept {
     ::operator delete(p);
 }
 
-void operator delete[](void* p, std::size_t) noexcept {
+void operator delete[](void* p, [[maybe_unused]] std::size_t bytes) noexcept {
     ::operator delete(p);
 }
 
@@ -66,35 +77,37 @@ struct payload : boost::intrusive::bs_set_base_hook<> {
 
 // LNK-009..010. Only ordinary scalar and array C++ new/delete calls are counted.
 void measured() {
-    auto before = allocation_calls;
-    auto freed = release_calls;
+    auto before = counters().allocations.load();
+    auto freed = counters().releases.load();
     void* (*volatile allocate)(std::size_t) = &::operator new;
     ::operator delete(allocate(32));
-    BOOST_TEST_EQ(allocation_calls, before + 1);
-    BOOST_TEST_EQ(release_calls, freed + 1);
+    BOOST_TEST_EQ(counters().allocations.load(), before + 1);
+    BOOST_TEST_EQ(counters().releases.load(), freed + 1);
     std::size_t live_count = 0;
     {
-        payload parent(live_count), child(live_count);
+        payload root(live_count);
+        payload leaf(live_count);
         std::array<wi::graph_vertex, 2> entries;
         wi::graph_edge edge;
         bool good = false;
-        before = allocation_calls;
-        freed = release_calls;
+        before = counters().allocations.load();
+        freed = counters().releases.load();
         {
             wi::linked_tree<payload> tree;
             wi::linked_graph graph;
-            good = tree.link_root(parent) && tree.link(parent, wi::child_side::right, child) &&
-                   !tree.link(child, wi::child_side::left, parent) && tree.unlink_subtree(child) &&
+            // Linking the root below its own leaf must fail.
+            good = tree.link_root(root) && tree.link(root, wi::child_side::right, leaf) &&
+                   !tree.link(leaf, wi::child_side::left, root) && tree.unlink_subtree(leaf) &&
                    graph.bind(entries) && graph.connect(0, 1, edge) && !graph.connect(0, 1, edge) &&
                    graph.disconnect(edge) && graph.connect(1, 1, edge);
         }
-        auto acquired = allocation_calls - before;
-        auto released = release_calls - freed;
+        auto const acquired = counters().allocations.load() - before;
+        auto const released = counters().releases.load() - freed;
         BOOST_TEST(good);
         BOOST_TEST_EQ(acquired, 0U);
         BOOST_TEST_EQ(released, 0U);
         BOOST_TEST_EQ(live_count, 2U);
-        BOOST_TEST(!parent.is_linked() && !child.is_linked());
+        BOOST_TEST(!root.is_linked() && !leaf.is_linked());
     }
     BOOST_TEST_EQ(live_count, 0U);
 }

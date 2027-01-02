@@ -39,6 +39,11 @@ in its own source.
 | Program | Example header directories | Hash |
 | --- | --- | --- |
 | `tree` | None | No |
+| `radix_quick`, `ipv4`, `ipv6`, `prefix_search`, `radix_aos`, `radix_soa`, `radix_wasm` | None | No |
+| `burst`, `hat`, `capacity`, `external` | None | No |
+| `rank_select`, `louds`, `static_dictionary`, `constexpr`, `autocomplete` | None | No |
+| `terminal`, `checkpoints` | None | No |
+| `compact` | mssmt, support | Yes |
 | `bitcoin`, `bitcoin_frontier`, `taproot`, `external_frontier` | bitcoin, support | Yes |
 | `bittorrent` | torrent, support | Yes |
 | `mls` | mls, support | Yes |
@@ -48,9 +53,9 @@ in its own source.
 | `consistency` | ct, support | Yes |
 | `merkle_profiles` | torrent, ct, utreexo, support | Yes |
 
-Each of the 12 programs builds in four configurations on Linux x86-64.
+Each of the 31 programs builds in four configurations on Linux x86-64.
 GCC 14 and Clang 24 each check exceptions on and off. The driver compares
-48 outputs per dependency configuration and checks the
+124 outputs per dependency configuration and checks the
 [tagged listings](evidence/snippets.csv) against the guide and the compiled
 files. Each listing keeps its full example-relative source path. The
 program column uses the unique executable stem.
@@ -62,7 +67,7 @@ program column uses the unique executable stem.
   mode. A binary hash identifies one build. Different toolchains and
   paths can legitimately change that hash.
 * [Input manifest](evidence/install-manifest.csv) includes all public
-  headers, the modular dependency set, 12 example sources and their expected
+  headers, the modular dependency set, 31 example sources and their expected
   files, the example headers, shared support, fixtures, Jamfile and
   exception handler. The manifest records each source once even when a
   shared header is copied into several client directories.
@@ -144,7 +149,7 @@ structural umbrella in isolation, find `basic_tree.hpp`, `frontier.hpp`,
 `trees/operations.hpp` and `trees/slots.hpp` only with the core prefix,
 and fail to find the Hash umbrella even
 with the modular provider root. Preprocessor checks with `__has_include`
-test all 12 client configurations and one more with Hash but no example
+test all 31 client configurations and one more with Hash but no example
 path. The driver checks the exception mode through a compiler feature
 macro. The builds without exceptions link the superproject's Boost
 exception handler.

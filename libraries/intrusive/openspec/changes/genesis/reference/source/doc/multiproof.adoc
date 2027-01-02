@@ -56,8 +56,19 @@ are distinct from that result.
 
 For k targets and b auxiliary subtrees the canonical cover has k+b
 records. Verification visits twice that many positions minus one. Indexed
-lookups and ordering cost at most logarithmic work per record. Stack
-depth is bounded by the bit width of the leaf count type. Refresh needs
+lookups and ordering cost at most logarithmic work per record.
+
+Budget for two separate iterative walks. The first defers a right
+subtree by saving an index and a span of targets. The second saves
+two indices and an optional left commitment per open level. Each walk
+reserves a fixed array with one entry per value bit of `size_t`, even
+for a short proof. Every descent halves the extent, so the number of
+open levels is strictly below that bound. Only completed left values
+are constructed. A large commitment type can make this stack cost
+significant. Account for alignment, local results and any nested
+evaluation a transformation or callback performs.
+
+Refresh needs
 separate scratch and output, each bounded by the logical leaf count.
 The unit test in `test/multiproof.cpp` enumerates all 255 nonempty subsets
 of the eight synthetic txids and checks both arguments of each parent call.

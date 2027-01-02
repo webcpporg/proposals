@@ -1,0 +1,23 @@
+source/test/bucket_tree.cpp:7:10: fatal error: webcpp/intrusive/bucket_tree.hpp: No such file or directory
+    7 | #include <webcpp/intrusive/bucket_tree.hpp>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+source/test/bucket_allocation.cpp:7:10: fatal error: webcpp/intrusive/bucket_tree.hpp: No such file or directory
+    7 | #include <webcpp/intrusive/bucket_tree.hpp>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+/usr/bin/ld: bucket_allocation.o: in function `void test_allocation<webcpp::intrusive::detail::bucket_dictionary<int, 2ul, webcpp::intrusive::bitmap_layout, webcpp::intrusive::bucket_arena<int, unsigned int, webcpp::intrusive::linear_bucket> > >()':
+bucket_allocation.cpp:(.text._Z15test_allocationIN6webcpp9intrusive6detail17bucket_dictionaryIiLm2ENS1_13bitmap_layoutENS1_12bucket_arenaIijNS1_13linear_bucketEEEEEEvv[_Z15test_allocationIN6webcpp9intrusive6detail17bucket_dictionaryIiLm2ENS1_13bitmap_layoutENS1_12bucket_arenaIijNS1_13linear_bucketEEEEEEvv]+0x23d): undefined reference to `webcpp::intrusive::detail::bucket_dictionary<int, 2ul, webcpp::intrusive::bitmap_layout, webcpp::intrusive::bucket_arena<int, unsigned int, webcpp::intrusive::linear_bucket> >::bucket_dictionary(webcpp::intrusive::bucket_arena<int, unsigned int, webcpp::intrusive::linear_bucket>)'
+/usr/bin/ld: bucket_allocation.cpp:(.text._Z15test_allocationIN6webcpp9intrusive6detail17bucket_dictionaryIiLm2ENS1_13bitmap_layoutENS1_12bucket_arenaIijNS1_13linear_bucketEEEEEEvv[_Z15test_allocationIN6webcpp9intrusive6detail17bucket_dictionaryIiLm2ENS1_13bitmap_layoutENS1_12bucket_arenaIijNS1_13linear_bucketEEEEEEvv]+0x29b): undefined reference to `webcpp::intrusive::detail::bucket_dictionary<int, 2ul, webcpp::intrusive::bitmap_layout, webcpp::intrusive::bucket_arena<int, unsigned int, webcpp::intrusive::linear_bucket> >::insert(std::basic_string_view<char, std::char_traits<char> >, int&)'
+/usr/bin/ld: bucket_allocation.cpp:(.text._Z15test_allocationIN6webcpp9intrusive6detail17bucket_dictionaryIiLm2ENS1_13bitmap_layoutENS1_12bucket_arenaIijNS1_13linear_bucketEEEEEEvv[_Z15test_allocationIN6webcpp9intrusive6detail17bucket_dictionaryIiLm2ENS1_13bitmap_layoutENS1_12bucket_arenaIijNS1_13linear_bucketEEEEEEvv]+0x30c): undefined reference to `webcpp::intrusive::detail::bucket_dictionary<int, 2ul, webcpp::intrusive::bitmap_layout, webcpp::intrusive::bucket_arena<int, unsigned int, webcpp::intrusive::linear_bucket> >::insert(std::basic_string_view<char, std::char_traits<char> >, int&)'
+/usr/bin/ld: bucket_allocation.cpp:(.text._Z15test_allocationIN6webcpp9intrusive6detail17bucket_dictionaryIiLm2ENS1_13bitmap_layoutENS1_12bucket_arenaIijNS1_13linear_bucketEEEEEEvv[_Z15test_allocationIN6webcpp9intrusive6detail17bucket_dictionaryIiLm2ENS1_13bitmap_layoutENS1_12bucket_arenaIijNS1_13linear_bucketEEEEEEvv]+0x37d): undefined reference to `webcpp::intrusive::detail::bucket_dictionary<int, 2ul, webcpp::intrusive::bitmap_layout, webcpp::intrusive::bucket_arena<int, unsigned int, webcpp::intrusive::linear_bucket> >::insert(std::basic_string_view<char, std::char_traits<char> >, int&)'
+
+BKT-004 before hash addressing
+bucket_tree.cpp(199): test 'search::locate(std::span(memory.entries).first(16),0,keys[0],0) == 15u' ('0' == '15') failed in function 'void {anonymous}::collisions()'
+1 error detected.
+source/test/bucket_tree.cpp:67:15: error: static assertion failed
+   67 | static_assert(!temporary_cursor<wide>);
+      |               ^~~~~~~~~~~~~~~~~~~~~~~
+
+DIC-002 split measurement driver before defining the declared exercise function
+split.cpp:(.text.startup+0x16): undefined reference to `void exercise<webcpp::intrusive::hash_bucket, webcpp::intrusive::bitmap_layout>(unsigned long, std::basic_string_view<char, std::char_traits<char> >)'

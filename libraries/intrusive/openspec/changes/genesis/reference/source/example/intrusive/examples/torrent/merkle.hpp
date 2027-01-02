@@ -159,8 +159,9 @@ using work_space = std::array<std::optional<digest>, std::numeric_limits<std::si
 /// Rebuild a root from the published pieces, excluding fully virtual pieces.
 [[nodiscard]] inline boost::system::result<digest> rebuild(std::span<digest const> published_layer,
                                                            std::size_t piece_height) {
-    if (piece_height >= std::numeric_limits<std::size_t>::digits)
+    if (piece_height >= std::numeric_limits<std::size_t>::digits) {
         return webcpp::intrusive::error::invalid_parameters;
+    }
     work_space peak_slots{};
     webcpp::intrusive::frontier<digest> peaks(peak_slots);
     return webcpp::intrusive::compute_root(published_layer, peaks, parent, pad_right{piece_height},
@@ -172,6 +173,27 @@ struct file_result {
     std::optional<digest> root;
     std::size_t published;
 };
+
+namespace detail {
+/// Complete a nonempty piece, padding any remaining levels up to its fixed height.
+[[nodiscard]] inline boost::system::result<digest> finish_piece(
+    webcpp::intrusive::frontier<digest> const& piece_roots, std::size_t blocks_per_piece) {
+    auto piece_hash = webcpp::intrusive::root(piece_roots, parent, pad_right{0}, no_root);
+    if (!piece_hash) {
+        return piece_hash.error();
+    }
+    // A final short piece needs whole empty subtrees above its last real block.
+    auto const piece_height = std::bit_width(blocks_per_piece) - 1;
+    for (auto tree_height = std::bit_width(piece_roots.leaf_count() - 1);
+         tree_height < piece_height; ++tree_height) {
+        piece_hash = bittorrent_v2{}.unpaired(tree_height, *piece_hash);
+        if (!piece_hash) {
+            return piece_hash.error();
+        }
+    }
+    return piece_hash;
+}
+}  // namespace detail
 
 /// Hash a file using one block buffer and bounded frontier storage.
 ///
@@ -191,70 +213,75 @@ template <class Read>
                                                                   std::size_t fragment_size,
                                                                   std::span<digest> piece_layer,
                                                                   Read&& read_source) {
-    if (!fragment_size || piece_size < block_size || !std::has_single_bit(piece_size))
+    if (!fragment_size || piece_size < block_size || !std::has_single_bit(piece_size)) {
         return webcpp::intrusive::error::invalid_parameters;
-    if (!file_size)
+    }
+    if (!file_size) {
         return file_result{};
+    }
     auto const blocks_per_piece = piece_size / block_size;
-    auto const published_count = file_size > piece_size ? (file_size - 1) / piece_size + 1 : 0;
-    if (published_count > piece_layer.size())
+    auto const published_count = file_size > piece_size ? ((file_size - 1) / piece_size) + 1 : 0;
+    if (published_count > piece_layer.size()) {
         return webcpp::intrusive::error::insufficient_capacity;
+    }
     work_space piece_slots{};
     webcpp::intrusive::frontier<digest> piece_roots(piece_slots);
     std::size_t next_piece = 0;
     std::array<std::uint8_t, block_size> block_bytes{};
     std::size_t block_used = 0;
     std::size_t file_offset = 0;
+    // Pass a mutable span lvalue to readers that accept the output view by reference.
+    auto const read_fragment = [&](std::span<std::uint8_t> output_bytes) {
+        return std::invoke(read_source, file_offset, output_bytes);
+    };
+    std::size_t fragment_left = 0;
     while (file_offset < file_size) {
-        auto fragment_left = std::min(fragment_size, file_size - file_offset);
-        while (fragment_left) {
-            auto bytes_now = std::min(fragment_left, block_size - block_used);
-            auto output_bytes = std::span(block_bytes).subspan(block_used, bytes_now);
-            if (auto read_result = std::invoke(read_source, file_offset, output_bytes);
-                !read_result) {
-                return read_result.error();
-            }
-            file_offset += bytes_now;
-            block_used += bytes_now;
-            fragment_left -= bytes_now;
-            if (block_used != block_size && file_offset != file_size)
-                continue;
-            // tag::real-block[]
-            auto block_hash = bittorrent_v2{}.leaf(std::span(block_bytes).first(block_used));
-            if (!block_hash)
-                return block_hash.error();
-            if (auto added_block = webcpp::intrusive::append(piece_roots, *block_hash, parent);
-                !added_block)
-                return added_block.error();
-            // end::real-block[]
-            block_used = 0;
-            if (!published_count)
-                continue;
-            if (file_offset != file_size && piece_roots.leaf_count() < blocks_per_piece)
-                continue;
-            auto piece_hash = webcpp::intrusive::root(piece_roots, parent, pad_right{0}, no_root);
-            if (!piece_hash)
-                return piece_hash.error();
-            // A final short piece needs whole empty subtrees above its last real block.
-            auto const piece_height = std::bit_width(blocks_per_piece) - 1;
-            for (auto tree_height = std::bit_width(piece_roots.leaf_count() - 1);
-                 tree_height < piece_height; ++tree_height) {
-                piece_hash = bittorrent_v2{}.unpaired(tree_height, *piece_hash);
-                if (!piece_hash) {
-                    return piece_hash.error();
-                }
-            }
-            piece_layer[next_piece++] = *piece_hash;
-            piece_roots.clear();
+        if (fragment_left == 0) {
+            fragment_left = std::min(fragment_size, file_size - file_offset);
         }
+        auto const bytes_now = std::min(fragment_left, block_size - block_used);
+        if (auto const read_result =
+                read_fragment(std::span(block_bytes).subspan(block_used, bytes_now));
+            !read_result) {
+            return read_result.error();
+        }
+        file_offset += bytes_now;
+        block_used += bytes_now;
+        fragment_left -= bytes_now;
+        if (block_used != block_size && file_offset != file_size) {
+            continue;
+        }
+        // tag::real-block[]
+        auto block_hash = bittorrent_v2{}.leaf(std::span(block_bytes).first(block_used));
+        if (!block_hash) {
+            return block_hash.error();
+        }
+        if (auto const added_block = webcpp::intrusive::append(piece_roots, *block_hash, parent);
+            !added_block) {
+            return added_block.error();
+        }
+        // end::real-block[]
+        block_used = 0;
+        auto const piece_ready =
+            file_offset == file_size || piece_roots.leaf_count() == blocks_per_piece;
+        if (published_count == 0 || !piece_ready) {
+            continue;
+        }
+        auto piece_hash = detail::finish_piece(piece_roots, blocks_per_piece);
+        if (!piece_hash) {
+            return piece_hash.error();
+        }
+        piece_layer[next_piece++] = *piece_hash;
+        piece_roots.clear();
     }
     auto file_root =
         published_count
             ? rebuild(piece_layer.first(next_piece), std::bit_width(blocks_per_piece) - 1)
             : webcpp::intrusive::root(piece_roots, parent, pad_right{0}, no_root);
-    if (!file_root)
+    if (!file_root) {
         return file_root.error();
-    return file_result{*file_root, next_piece};
+    }
+    return file_result{.root = *file_root, .published = next_piece};
 }
 }  // namespace webcpp::intrusive::examples::torrent
 #endif

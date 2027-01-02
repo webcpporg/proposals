@@ -29,6 +29,7 @@ off,edges,reference,source/include/webcpp/intrusive/incremental_tree.hpp
 off,edges,reference,source/include/webcpp/intrusive/merkle/frontier.hpp
 off,edges,reference,source/include/webcpp/intrusive/sparse.hpp
 off,edges,reference,source/include/webcpp/intrusive/trees/concepts.hpp
+off,edges,reference,source/include/webcpp/intrusive/trees/concepts/key.hpp
 off,edges,reference,source/include/webcpp/intrusive/trees/concepts/mutation.hpp
 off,edges,reference,source/include/webcpp/intrusive/trees/concepts/traversal.hpp
 off,edges,reference,source/include/webcpp/intrusive/trees/iterator.hpp
@@ -69,7 +70,9 @@ off,forest,reference,source/include/webcpp/intrusive/frontier_buffer.hpp
 off,forest,reference,source/include/webcpp/intrusive/frontier_iterator.hpp
 off,forest,reference,source/include/webcpp/intrusive/frontier_traits.hpp
 off,forest,reference,source/include/webcpp/intrusive/merkle/frontier.hpp
+off,forest,reference,source/include/webcpp/intrusive/trees/concepts/key.hpp
 off,forest,reference,source/include/webcpp/intrusive/trees/concepts/mutation.hpp
+off,forest,reference,source/include/webcpp/intrusive/trees/concepts/traversal.hpp
 off,forest,reference,source/include/webcpp/intrusive/trees/operations.hpp
 off,forest,reference,source/include/webcpp/intrusive/trees/slots.hpp
 off,forest,reference,source/test/interop/forest.cpp
@@ -138,6 +141,7 @@ off,sequence,reference,source/include/webcpp/intrusive/frontier_traits.hpp
 off,sequence,reference,source/include/webcpp/intrusive/incremental_tree.hpp
 off,sequence,reference,source/include/webcpp/intrusive/merkle/frontier.hpp
 off,sequence,reference,source/include/webcpp/intrusive/trees/concepts.hpp
+off,sequence,reference,source/include/webcpp/intrusive/trees/concepts/key.hpp
 off,sequence,reference,source/include/webcpp/intrusive/trees/concepts/mutation.hpp
 off,sequence,reference,source/include/webcpp/intrusive/trees/concepts/traversal.hpp
 off,sequence,reference,source/include/webcpp/intrusive/trees/operations.hpp
@@ -166,9 +170,11 @@ off,sparse,reference,source/example/intrusive/examples/support/digest.hpp
 off,sparse,reference,source/include/webcpp/intrusive/algorithm/sparse.hpp
 off,sparse,reference,source/include/webcpp/intrusive/config.hpp
 off,sparse,reference,source/include/webcpp/intrusive/error.hpp
+off,sparse,reference,source/include/webcpp/intrusive/frontier_traits.hpp
 off,sparse,reference,source/include/webcpp/intrusive/sparse.hpp
 off,sparse,reference,source/include/webcpp/intrusive/trees/iterator.hpp
 off,sparse,reference,source/include/webcpp/intrusive/trees/operations.hpp
+off,sparse,reference,source/include/webcpp/intrusive/trees/options.hpp
 off,sparse,reference,source/test/interop/sparse.cpp
 off,sparse,webcpp,libs/config/include/webcpp/config.hpp
 off,sparse,webcpp,libs/config/include/webcpp/version.hpp
@@ -216,6 +222,7 @@ on,edges,reference,source/include/webcpp/intrusive/incremental_tree.hpp
 on,edges,reference,source/include/webcpp/intrusive/merkle/frontier.hpp
 on,edges,reference,source/include/webcpp/intrusive/sparse.hpp
 on,edges,reference,source/include/webcpp/intrusive/trees/concepts.hpp
+on,edges,reference,source/include/webcpp/intrusive/trees/concepts/key.hpp
 on,edges,reference,source/include/webcpp/intrusive/trees/concepts/mutation.hpp
 on,edges,reference,source/include/webcpp/intrusive/trees/concepts/traversal.hpp
 on,edges,reference,source/include/webcpp/intrusive/trees/iterator.hpp
@@ -255,7 +262,9 @@ on,forest,reference,source/include/webcpp/intrusive/frontier_buffer.hpp
 on,forest,reference,source/include/webcpp/intrusive/frontier_iterator.hpp
 on,forest,reference,source/include/webcpp/intrusive/frontier_traits.hpp
 on,forest,reference,source/include/webcpp/intrusive/merkle/frontier.hpp
+on,forest,reference,source/include/webcpp/intrusive/trees/concepts/key.hpp
 on,forest,reference,source/include/webcpp/intrusive/trees/concepts/mutation.hpp
+on,forest,reference,source/include/webcpp/intrusive/trees/concepts/traversal.hpp
 on,forest,reference,source/include/webcpp/intrusive/trees/operations.hpp
 on,forest,reference,source/include/webcpp/intrusive/trees/slots.hpp
 on,forest,reference,source/test/interop/forest.cpp
@@ -322,6 +331,7 @@ on,sequence,reference,source/include/webcpp/intrusive/frontier_traits.hpp
 on,sequence,reference,source/include/webcpp/intrusive/incremental_tree.hpp
 on,sequence,reference,source/include/webcpp/intrusive/merkle/frontier.hpp
 on,sequence,reference,source/include/webcpp/intrusive/trees/concepts.hpp
+on,sequence,reference,source/include/webcpp/intrusive/trees/concepts/key.hpp
 on,sequence,reference,source/include/webcpp/intrusive/trees/concepts/mutation.hpp
 on,sequence,reference,source/include/webcpp/intrusive/trees/concepts/traversal.hpp
 on,sequence,reference,source/include/webcpp/intrusive/trees/operations.hpp
@@ -349,9 +359,11 @@ on,sparse,reference,source/example/intrusive/examples/support/digest.hpp
 on,sparse,reference,source/include/webcpp/intrusive/algorithm/sparse.hpp
 on,sparse,reference,source/include/webcpp/intrusive/config.hpp
 on,sparse,reference,source/include/webcpp/intrusive/error.hpp
+on,sparse,reference,source/include/webcpp/intrusive/frontier_traits.hpp
 on,sparse,reference,source/include/webcpp/intrusive/sparse.hpp
 on,sparse,reference,source/include/webcpp/intrusive/trees/iterator.hpp
 on,sparse,reference,source/include/webcpp/intrusive/trees/operations.hpp
+on,sparse,reference,source/include/webcpp/intrusive/trees/options.hpp
 on,sparse,reference,source/test/interop/sparse.cpp
 on,sparse,webcpp,libs/config/include/webcpp/config.hpp
 on,sparse,webcpp,libs/config/include/webcpp/version.hpp

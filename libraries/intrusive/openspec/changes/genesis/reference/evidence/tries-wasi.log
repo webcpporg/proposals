@@ -1,0 +1,22 @@
+1c4c623941783b1d8bd945b35fbd0c50acf28a66d2f98e207ed8979131d0ad5e  before.cpp
+b349478d20732460c09b1fcfb38797db0926125357b16da5508281eea7810428  after.cpp
+wasip2 -fno-exceptions before 1
+wasip2 -fno-exceptions after 0
+wasip2 -fwasm-exceptions before 1
+wasip2 -fwasm-exceptions after 0
+wasip3 -fno-exceptions before 1
+wasip3 -fno-exceptions after 0
+wasip3 -fwasm-exceptions before 1
+wasip3 -fwasm-exceptions after 0
+before.cpp:232:10: error: unused function template 'operator()' [-Werror,-Wunused-template]
+  232 |     bool operator()(auto const& /*input_key*/, std::size_t /*depth_id*/) noexcept { return false; }
+      |          ^~~~~~~~
+before.cpp:238:10: error: unused function template 'operator()' [-Werror,-Wunused-template]
+  238 |     bool operator()(auto const& /*input_key*/, std::size_t /*depth_id*/) const noexcept {
+      |          ^~~~~~~~
+2 errors generated.
+wasip2 -fno-exceptions polished 0
+wasip2 -fwasm-exceptions polished 0
+wasip3 -fno-exceptions polished 0
+wasip3 -fwasm-exceptions polished 0
+1ef457604c7e6d97c02ace6a60b544ac37f2e80f375334956275cc2464237bac  polished.cpp

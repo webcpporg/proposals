@@ -10,6 +10,7 @@
 #include <webcpp/intrusive/config.hpp>
 
 #include <algorithm>
+#include <boost/assert.hpp>
 #include <boost/system/result.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -129,7 +130,7 @@ public:
     /// @return The reason for a miss, or `valid` for a hit.
     [[nodiscard]] constexpr cache_state state(std::size_t slot_id,
                                               cache_stamp expected_key) const noexcept {
-        if (slot_id >= capacity() || !table_[slot_id].value) {
+        if (slot_id >= capacity() || !table_[slot_id].value.has_value()) {
             return cache_state::absent;
         }
         auto const& cache_slot = table_[slot_id];
@@ -149,9 +150,12 @@ public:
     /// @return A pointer into the caller's table, or null on a miss.
     [[nodiscard]] constexpr T const* find(std::size_t slot_id,
                                           cache_stamp expected_key) const noexcept {
-        return state(slot_id, expected_key) == cache_state::valid
-                   ? std::addressof(*table_[slot_id].value)
-                   : nullptr;
+        if (state(slot_id, expected_key) != cache_state::valid) {
+            return nullptr;
+        }
+        auto const& live_value = table_[slot_id].value;
+        BOOST_ASSERT(live_value.has_value());
+        return std::addressof(*live_value);
     }
 
     /// Populate a free slot without replacing an existing value.
@@ -165,7 +169,7 @@ public:
     /// @return Success, or a conflict or capacity error.
     [[nodiscard]] boost::system::result<void> insert(std::size_t slot_id, cache_stamp domain_key,
                                                      T new_value) {
-        if (slot_id < capacity() && table_[slot_id].value) {
+        if (slot_id < capacity() && table_[slot_id].value.has_value()) {
             return error::conflict;
         }
         return insert_or_assign(slot_id, domain_key, std::move(new_value));
@@ -201,7 +205,7 @@ public:
     /// @param slot_id Zero-based physical index.
     /// @return True for an occupied slot, false for an empty or out-of-range slot.
     bool invalidate(std::size_t slot_id) noexcept {
-        if (slot_id >= capacity() || !table_[slot_id].value) {
+        if (slot_id >= capacity() || !table_[slot_id].value.has_value()) {
             return false;
         }
         table_[slot_id].dirty = true;
@@ -216,7 +220,7 @@ public:
     /// @param slot_id Zero-based physical index.
     /// @return True if a value was removed, false for an empty or out-of-range slot.
     bool erase(std::size_t slot_id) noexcept {
-        if (slot_id >= capacity() || !table_[slot_id].value) {
+        if (slot_id >= capacity() || !table_[slot_id].value.has_value()) {
             return false;
         }
         table_[slot_id].value.reset();

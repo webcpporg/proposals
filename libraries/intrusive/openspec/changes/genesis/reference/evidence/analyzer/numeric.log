@@ -1,0 +1,6 @@
+0000000000000000 W std::underlying_type<webcpp::hash::error>::type std::to_underlying<webcpp::hash::error>(webcpp::hash::error)
+gcc O0 disassemblies differ
+gcc O2 disassemblies match
+0000000000000000 W std::underlying_type<webcpp::hash::error>::type std::to_underlying<webcpp::hash::error>(webcpp::hash::error)
+clang O0 disassemblies differ
+clang O2 disassemblies match

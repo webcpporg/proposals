@@ -1,0 +1,10 @@
+PFX-004, GCC 14.2 release -O3 -fPIC -finline-functions -DNDEBUG -fno-exceptions -Wall -Wextra -Werror
+webcpp/intrusive/radix.hpp:346:15: error: array subscript 131070 is outside array bounds of ‘std::array<std::array<short unsigned int, 2>, 2> [1]’ [-Werror=array-bounds=]
+webcpp/intrusive/radix.hpp:348:9: error: array subscript 65535 is outside array bounds of ‘std::array<webcpp::intrusive::radix_key<2>, 2> [1]’ [-Werror=array-bounds=]
+webcpp/intrusive/radix.hpp:349:9: error: array subscript 65535 is outside array bounds of ‘std::array<std::array<short unsigned int, 2>, 2> [1]’ [-Werror=array-bounds=]
+webcpp/intrusive/radix.hpp:349:9: error: array subscript 65535 is outside array bounds of ‘std::array<std::array<short unsigned int, 2>, 2> [1]’ [-Werror=array-bounds=]
+webcpp/intrusive/radix.hpp:350:26: error: array subscript 65535 is outside array bounds of ‘std::array<{anonymous}::record*, 1> [1]’ [-Werror=array-bounds=]
+7402ac9bf92eab4df9642c1707e36a05325276f33e86c6f0410559d83b53a7f0  initial.hpp
+f10ddda4edb57a5c812bb0598b70de4b7617ca13fa180de2ba781d047741a230  reorder.hpp
+reorder exit 0
+initial exit 1

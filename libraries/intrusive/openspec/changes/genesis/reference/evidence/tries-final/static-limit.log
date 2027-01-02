@@ -1,0 +1,4 @@
+clang 1024 labels exit 1
+include/x86_64-linux-gnu/c++/14/bits/c++config.h:547:5: note: constexpr evaluation hit maximum step limit of 1048576; possible infinite loop?
+gcc 4096 labels exit 1
+include/c++/14/span:287:24: error: ‘constexpr’ evaluation operation count exceeds limit of 33554432 (use ‘-fconstexpr-ops-limit=’ to increase the limit)

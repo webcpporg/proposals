@@ -5,6 +5,8 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 // tag::merkle-profiles-source[]
+#include <webcpp/intrusive/config.hpp>
+
 #include <intrusive/examples/ct/frontier.hpp>
 #include <intrusive/examples/torrent/frontier.hpp>
 #include <intrusive/examples/utreexo/frontier.hpp>
@@ -31,9 +33,7 @@ void print_digest(std::span<std::uint8_t const> bytes) {
     std::puts("");
 }
 
-}  // namespace
-
-int main() {
+int run_example() {
     // tag::merkle-profiles[]
     // tag::bittorrent-frontier[]
     // Two full blocks and one final byte. The fourth leaf is virtual.
@@ -92,6 +92,20 @@ int main() {
     }
     // end::utreexo-frontier[]
     // end::merkle-profiles[]
+    return 0;
+}
+}  // namespace
+
+int main() {
+#ifdef WEBCPP_HAS_EXCEPTIONS
+    try {
+        return run_example();
+    } catch (...) {
+        return 2;
+    }
+#else
+    return run_example();
+#endif
 }
 
 // end::merkle-profiles-source[]

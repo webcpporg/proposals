@@ -60,7 +60,9 @@ def check(ref, rendered):
     require(not missing, f"Missing link targets: {missing}")
     headings = ("intrusive-introduction", "intrusive-containers", "intrusive-concepts",
                 "intrusive-operations", "intrusive-errors", "intrusive-member-guide",
-                "intrusive-reading", "intrusive-trees", "intrusive-tree-comparison", "reference")
+                "intrusive-reading", "intrusive-trees", "intrusive-tree-comparison",
+                "intrusive-prefix", "intrusive-compressed-paths", "intrusive-buckets",
+                "intrusive-succinct", "reference")
     for section in headings:
         require(guide.headings.get(section) and ("#" + section) in guide.links[""],
                 f"Missing chapter or contents link: {section}")
@@ -71,7 +73,9 @@ def check(ref, rendered):
         concepts.update(re.findall(r"link:#(webcpp-intrusive-[\w-]+)\[",
                                    listing.split("\n|===", 2)[1]))
     tree_concepts = {"webcpp-intrusive-trees-" + name for name in (
-        "readable", "traversable", "appendable", "materialized", "keyed", "updatable", "single_root")}
+        "readable", "traversable", "appendable", "materialized", "keyed", "updatable", "single_root",
+        "key_readable", "key_findable", "key_insertable", "key_erasable", "prefix_searchable",
+        "longest_prefix_searchable", "prefix_enumerable")}
     require(tree_concepts <= concepts, "Missing tree contracts in generated reference")
     tables = {}
     for section in ("intrusive-containers", "intrusive-concepts", "intrusive-operations"):

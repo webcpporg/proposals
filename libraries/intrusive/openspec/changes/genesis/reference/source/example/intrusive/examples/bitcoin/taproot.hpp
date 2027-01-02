@@ -20,16 +20,19 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <type_traits>
 
 namespace webcpp::intrusive::examples::bitcoin {
 // tag::script-hash[]
 /// Compute BIP 340 tagged SHA-256 over two fields without concatenating buffers.
 /// The tag is a string literal. Its trailing null is excluded.
-template <std::size_t Extent>
+template <std::size_t Extent = std::dynamic_extent, class Tag>
+    requires std::is_bounded_array_v<Tag> && std::is_same_v<std::remove_extent_t<Tag>, char> &&
+             (Extent == std::dynamic_extent || Extent == std::extent_v<Tag>)
 [[nodiscard]] boost::system::result<support::digest_type> tagged_hash(
-    char const (&tag_name)[Extent], std::span<std::uint8_t const> first_field,
+    Tag const& tag_name, std::span<std::uint8_t const> first_field,
     std::span<std::uint8_t const> last_field) {
-    std::array<std::uint8_t, Extent - 1> tag_bytes{};
+    std::array<std::uint8_t, std::extent_v<Tag> - 1> tag_bytes{};
     std::copy_n(tag_name, tag_bytes.size(), tag_bytes.begin());
     auto const prefix_hash = support::sha256({tag_bytes});
     if (!prefix_hash) {
@@ -66,11 +69,18 @@ template <std::size_t Extent>
     if (script_size < 253) {
         version_and_size[1] = static_cast<std::uint8_t>(script_size);
     } else {
-        auto const length_width = script_size <= 0xffff ? 2u : script_size <= 0xffffffff ? 4u : 8u;
-        version_and_size[1] = length_width == 2 ? 253 : length_width == 4 ? 254 : 255;
+        unsigned length_width = 2;
+        version_and_size[1] = 253;
+        if (script_size > 0xffffffffu) {
+            length_width = 8;
+            version_and_size[1] = 255;
+        } else if (script_size > 0xffffu) {
+            length_width = 4;
+            version_and_size[1] = 254;
+        }
         for (unsigned byte_index = 0; byte_index < length_width; ++byte_index) {
             version_and_size[header_size++] = static_cast<std::uint8_t>(script_size & 0xffu);
-            script_size >>= 8;
+            script_size >>= 8u;
         }
     }
     return tagged_hash("TapLeaf", std::span(version_and_size).first(header_size), script_bytes);

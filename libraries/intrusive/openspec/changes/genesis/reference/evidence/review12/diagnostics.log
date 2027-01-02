@@ -1,0 +1,13 @@
+Rejected normal return, wrong termination, wrong expression and continuation
+g++ -fexceptions zero 0 zero present
+g++ -fexceptions absent 86 assert live_slot.has_value() trees/iterator.hpp 25
+g++ -fexceptions released 86 assert live_slot.has_value() trees/iterator.hpp 25
+g++ -fno-exceptions zero 0 zero present
+g++ -fno-exceptions absent 86 assert live_slot.has_value() trees/iterator.hpp 25
+g++ -fno-exceptions released 86 assert live_slot.has_value() trees/iterator.hpp 25
+clang++ -fexceptions zero 0 zero present
+clang++ -fexceptions absent 86 assert live_slot.has_value() trees/iterator.hpp 25
+clang++ -fexceptions released 86 assert live_slot.has_value() trees/iterator.hpp 25
+clang++ -fno-exceptions zero 0 zero present
+clang++ -fno-exceptions absent 86 assert live_slot.has_value() trees/iterator.hpp 25
+clang++ -fno-exceptions released 86 assert live_slot.has_value() trees/iterator.hpp 25

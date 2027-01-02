@@ -20,3 +20,15 @@ explicit sequence ;
 webcpp.run graph_check : graph.cpp : <optimization>speed ;
 exe graph : graph.cpp : <variant>release <optimization>speed ;
 explicit graph ;
+
+webcpp.run compact_check : compact.cpp : <include>../example <library>/webcpp/hash//hash <optimization>speed ;
+exe compact : compact.cpp : <include>../example <library>/webcpp/hash//hash <variant>release <optimization>speed ;
+explicit compact ;
+
+webcpp.run dictionary_check : dictionary.cpp : <optimization>speed ;
+exe dictionary : dictionary.cpp : <variant>release <optimization>speed ;
+explicit dictionary ;
+
+webcpp.run succinct_check : succinct.cpp : <optimization>speed ;
+exe succinct : succinct.cpp : <variant>release <optimization>speed ;
+explicit succinct ;

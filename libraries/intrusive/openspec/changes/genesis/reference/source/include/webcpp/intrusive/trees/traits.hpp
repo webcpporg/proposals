@@ -51,6 +51,10 @@ struct tree_defaults {
     using traits_type = inferred;
     /** Only a level table has independently selectable count width. */
     using size_type = inferred;
+    /** Optional bit accessor. */
+    using path_type = inferred;
+    /** Optional projection for record insertion. */
+    using key_of_value = inferred;
 };
 
 /** Recognize only the options consumed by the common selector. */
@@ -158,6 +162,11 @@ using tree_pack =
     boost::intrusive::pack_options<tree_defaults,
                                    typename normalized_option<Options>::type...>::type;
 
+/** Materializations that admit lookup and edit by key. */
+template <class T>
+inline constexpr bool keyed_materialization =
+    std::same_as<T, occupied_paths> || std::same_as<T, compressed_paths>;
+
 /** A canonical structural signature, independent of the order of option types. */
 template <class Pack>
 struct tree_shape {
@@ -171,9 +180,11 @@ struct tree_shape {
     /** Full tables have a fixed extent unless explicitly requested to grow. */
     using growth_type = effective_choice<
         typename Pack::growth_type,
-        std::conditional_t<std::same_as<materialization_type, occupied_paths>, keyed_growth,
-                           std::conditional_t<std::same_as<materialization_type, all_nodes>,
-                                              fixed_extent, append_only>>>;
+        std::conditional_t<
+            keyed_materialization<materialization_type>, keyed_growth,
+            std::conditional_t<std::same_as<materialization_type, compact_nodes>, immutable_growth,
+                               std::conditional_t<std::same_as<materialization_type, all_nodes>,
+                                                  fixed_extent, append_only>>>>;
 };
 
 /** Match exactly one topology, retention and growth combination. */
@@ -187,12 +198,19 @@ concept configuration =
 template <class T, class Pack, class... Options>
 struct tree_choice {};
 
+/** Prefix dictionaries borrow the record at its original address. */
+template <class Materialization>
+inline constexpr bool borrowed_record =
+    std::same_as<Materialization, compressed_paths> ||
+    std::same_as<Materialization, bucketed_paths> || std::same_as<Materialization, compact_nodes>;
+
 /** Ensure that a bad option fails substitution before accessing its pack member. */
 template <class T, tree_option... Options>
     requires std::is_object_v<T> && (!std::is_array_v<T>) && std::same_as<T, std::remove_cv_t<T>> &&
                  requires { sizeof(T); } && (!std::is_abstract_v<T>) &&
-                 std::move_constructible<T> && (!std::same_as<T, std::nullopt_t>) &&
-                 (!std::same_as<T, std::in_place_t>)
+                 (std::move_constructible<T> ||
+                  borrowed_record<typename tree_pack<Options...>::materialization_type>) &&
+                 (!std::same_as<T, std::nullopt_t>) && (!std::same_as<T, std::in_place_t>)
 using selected_tree = tree_choice<T, tree_pack<Options...>, Options...>;
 }  // namespace detail
 
@@ -207,8 +225,10 @@ using selected_tree = tree_choice<T, tree_pack<Options...>, Options...>;
 */
 template <class Tree>
 struct tree_traits {
-    /** Element kept at an occupied position, independent of what iteration yields. */
+    /** Element of the primary sequence, such as a logical dense position. */
     using value_type = Tree::value_type;
+    /** Commitment or record associated with a position. */
+    using stored_type = Tree::stored_type;
     /** Logical organization of positions. */
     using topology_type = detail::tree_model<Tree>::topology_type;
     /** Records retained after publication. */
@@ -248,6 +268,12 @@ struct tree_traits {
     static constexpr bool supports_update = trees::updatable<Tree>;
     /** Whether a key can be used for lookup and removal. */
     static constexpr bool supports_keys = trees::keyed<Tree>;
+    /** Whether keys can be queried, including immutable indexes. */
+    static constexpr bool supports_lookup = trees::key_readable<Tree>;
+    /** Whether a terminal or commitment can be inserted by key. */
+    static constexpr bool supports_insert = trees::key_insertable<Tree>;
+    /** Whether a terminal or commitment can be removed by key. */
+    static constexpr bool supports_erase = trees::key_erasable<Tree>;
     /** Whether the primary sequence supports multipass inspection. */
     static constexpr bool supports_traversal = trees::traversable<Tree>;
     /** Whether a single root can be requested without supplying further callbacks. */

@@ -1,0 +1,4 @@
+g++ controls/prefix_subsets.cpp
+2048 prefix sets passed
+clang++ controls/prefix_subsets.cpp
+2048 prefix sets passed

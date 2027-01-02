@@ -58,9 +58,9 @@ struct parent {
 [[nodiscard]] inline std::string hex(digest const& hash_value) {
     constexpr std::string_view digit_table = "0123456789abcdef";
     std::string output_text;
-    for (auto input_byte : hash_value) {
-        output_text += digit_table[input_byte >> 4];
-        output_text += digit_table[input_byte & 15];
+    for (auto const input_byte : hash_value) {
+        output_text += digit_table[input_byte >> 4u];
+        output_text += digit_table[input_byte & 15u];
     }
     return output_text;
 }

@@ -10,6 +10,7 @@
 
 #include <webcpp/intrusive/config.hpp>
 
+#include <webcpp/intrusive/trees/concepts/key.hpp>
 #include <webcpp/intrusive/trees/concepts/mutation.hpp>
 #include <webcpp/intrusive/trees/concepts/traversal.hpp>
 

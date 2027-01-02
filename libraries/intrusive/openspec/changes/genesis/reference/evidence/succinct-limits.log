@@ -1,0 +1,45 @@
+sha256 4e34ecf661cbb76ce5cdb4f43944af36929b80a94549f665386d2228a2293e5e controls/succinct_limits.cpp
+sha256 b2fb2983ae7ef6850f0a237b49ca5b7e1dbbc0760389d6673cd928a736b174d3 source/include/webcpp/intrusive/succinct.hpp
+sha256 0408f2a11baa24cb72cc00d67d61eeb1e390fdd659e84f31640bdc47614c559a source/include/webcpp/intrusive/bit_vector.hpp
+emscripten emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.11 (a0014542110d6078c3a1a7941fa1ddb3a2281f16) v24.22.3
+flags -std=c++23 -O3 -fno-exceptions -DNDEBUG -Wall -Wextra -Werror -sENVIRONMENT=node -sEXIT_RUNTIME=1
+emscripten module_bytes 38679
+wasip2 clang version 23.1.0-wasi-sdk (https://github.com/llvm/llvm-project 895aa2c896ada719451be2e3673c83da8ddf1141) wasmtime 50.0.1 (c307ec81d 2026-10-29)
+flags -std=c++23 -O3 -fno-exceptions -DNDEBUG -Wall -Wextra -Werror --target=wasm32-wasip2 -Wl,--strip-debug
+wasip2 module_bytes 77500
+wasip3 clang version 23.1.0-wasi-sdk (https://github.com/llvm/llvm-project 895aa2c896ada719451be2e3673c83da8ddf1141) wasmtime 50.0.1 (c307ec81d 2026-10-29)
+flags -std=c++23 -O3 -fno-exceptions -DNDEBUG -Wall -Wextra -Werror --target=wasm32-wasip3 -Wl,--strip-debug
+wasip3 module_bytes 87210
+emscripten compact
+SUC-005-L1 compact bytes=4294967296 plan=overflow build=overflow guards=intact
+SUC-005-L2 compact bytes=4294967295 labels=65792 tails=4294836223 build=insufficient_capacity guards=intact
+SUC-005-L5 scratch(1073741823)=4294967292 scratch(1073741824)=overflow
+emscripten pass elapsed_seconds=0.178
+wasip2 compact
+SUC-005-L1 compact bytes=4294967296 plan=overflow build=overflow guards=intact
+SUC-005-L2 compact bytes=4294967295 labels=65792 tails=4294836223 build=insufficient_capacity guards=intact
+SUC-005-L5 scratch(1073741823)=4294967292 scratch(1073741824)=overflow
+wasip2 pass elapsed_seconds=0.270
+wasip3 compact
+SUC-005-L1 compact bytes=4294967296 plan=overflow build=overflow guards=intact
+SUC-005-L2 compact bytes=4294967295 labels=65792 tails=4294836223 build=insufficient_capacity guards=intact
+SUC-005-L5 scratch(1073741823)=4294967292 scratch(1073741824)=overflow
+wasip3 pass elapsed_seconds=0.353
+emscripten --plain
+SUC-005-L3 plain bytes=4294967295 topology=overflow guards=intact
+emscripten pass elapsed_seconds=67.472
+wasip2 --plain
+SUC-005-L3 plain bytes=4294967295 topology=overflow guards=intact
+wasip2 pass elapsed_seconds=66.034
+wasip3 --plain
+SUC-005-L3 plain bytes=4294967295 topology=overflow guards=intact
+wasip3 pass elapsed_seconds=66.619
+sha256 4e34ecf661cbb76ce5cdb4f43944af36929b80a94549f665386d2228a2293e5e controls/succinct_limits.cpp
+sha256 b2fb2983ae7ef6850f0a237b49ca5b7e1dbbc0760389d6673cd928a736b174d3 source/include/webcpp/intrusive/succinct.hpp
+sha256 0408f2a11baa24cb72cc00d67d61eeb1e390fdd659e84f31640bdc47614c559a source/include/webcpp/intrusive/bit_vector.hpp
+emscripten emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.11 (a0014542110d6078c3a1a7941fa1ddb3a2281f16) v24.22.3
+flags -std=c++23 -O3 -fno-exceptions -DNDEBUG -Wall -Wextra -Werror -sENVIRONMENT=node -sEXIT_RUNTIME=1 -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=3GB -sABORTING_MALLOC=0
+emscripten module_bytes 38680
+emscripten --labels
+SUC-005-L4 labels=2147483647 bind=overflow shorter=invalid_state guards=intact
+emscripten pass elapsed_seconds=0.185

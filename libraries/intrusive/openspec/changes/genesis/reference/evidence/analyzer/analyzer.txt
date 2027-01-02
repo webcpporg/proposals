@@ -1,0 +1,6 @@
+Ubuntu LLVM version 24.0.0
+  Optimized build.
+SHA256 5445739e1aa0d5bbbceb1baa86eb8bd03543dbbc9ef797ddeb5ad0d233cfdabd
+HeaderFilterRegex (^|/)(include/webcpp|libs/[^/]+/(test|example|js))/|(^|/)source/(test|example|bench)/
+--target=x86_64-linux-gnu --sysroot=/ --gcc-toolchain=/usr -std=c++23 -Wall -Wextra -Werror
+-fexceptions -fno-exceptions (separate runs)

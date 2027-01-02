@@ -1,0 +1,19 @@
+migration.csv 315 {'partial': 96, 'compose': 76, 'mapped': 124, 'deferred': 14, 'adapter': 5}
+legacy-examples.csv 21 {'related': 16, 'test-only': 5}
+specialization.csv 31 {'adapter': 17, 'type': 9, 'evaluated': 3, 'outside': 1, 'view': 1}
+PASS TRE-003, 4 aliases, 20 method cells, 4 sanitized runs
+PASS TRE-015, four checked drivers and 32 complete function sections
+TRE-010 COST-001 independent C17 control, 4 C++ type spellings, GCC and Clang, 7 inputs, 126 timing samples verified
+CUT-008 checked both modes, each with 283 sourced primary records, 512 independent rebuilds, 685 auxiliary CT records and 5 divergence probes
+CUT-010 pass. 31 clients, 124 runs, 74 snippet associations, 164 staged files.
+CUT-010 pass. 31 clients, 124 runs, 74 snippet associations, 164 staged files.
+Negative controls rejected a missing ID, duplicate ID, missing log and empty lane
+Release 200 checks per compiler, Chromium 137 programs
+graph 12 matching configurations and output fields
+sparse 34 matching configurations and output fields
+sequence 18 matching configurations and output fields
+Supplemental binary comparison 80/124 identical
+Intrusive {'pass': 360, 'not_applicable': 16}
+Combined {'blocked': 39, 'pass': 337}
+Reconciled {'B': 150, 'C': 120} joint checks outstanding 5
+Checked 433 input fingerprints

@@ -1,0 +1,23 @@
+--- b2/bucket_tree.hpp
++++ reviewed/bucket_tree.hpp
+@@ -233,0 +234 @@
++    /** Unsigned type of an arena link. */
+@@ -234,0 +236 @@
++    /** One borrowed key and record binding. */
+@@ -235,0 +238 @@
++    /** Whether each nonroot node needs just one incoming link slot. */
+@@ -236,0 +240 @@
++    /** Whether a bucket reserves space for open addressing. */
+@@ -237,0 +242 @@
++    /** Number of record slots reserved per bucket. */
+@@ -238,0 +244 @@
++    /** Upper bound on the number of link slots charged to each node. */
+@@ -239,0 +246 @@
++    /** Largest representable byte or element count. */
+@@ -241 +248 @@
+-    // IDs in [0, index_limit) leave the all-ones index available for absence.
++    /** Exclusive upper bound on slot IDs, reserving the all-ones index for absence. */
+@@ -243,0 +251 @@
++    /** Whether a complete split buffer fits in the address space. */
+@@ -244,0 +253 @@
++    /** Maximum node count allowed by the index and each individual column. */

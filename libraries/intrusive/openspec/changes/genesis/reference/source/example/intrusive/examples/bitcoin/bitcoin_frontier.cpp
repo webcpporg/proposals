@@ -5,6 +5,8 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 // tag::bitcoin-frontier-source[]
+#include <webcpp/intrusive/config.hpp>
+
 #include <intrusive/examples/bitcoin/frontier.hpp>
 
 #include <webcpp/hash/config.hpp>
@@ -36,9 +38,8 @@ struct transaction {
 };
 
 // end::bitcoin-frontier-types[]
-}  // namespace
 
-int main() {
+int run_example() {
     // tag::bitcoin-frontier[]
     // Five synthetic TXIDs in Bitcoin's internal byte order.
     constexpr std::array<transaction, 5> transactions{{{{1}}, {{2}}, {{3}}, {{4}}, {{5}}}};
@@ -82,6 +83,20 @@ int main() {
         return 1;
     }
     // end::bitcoin-frontier-batch[]
+    return 0;
+}
+}  // namespace
+
+int main() {
+#ifdef WEBCPP_HAS_EXCEPTIONS
+    try {
+        return run_example();
+    } catch (...) {
+        return 2;
+    }
+#else
+    return run_example();
+#endif
 }
 
 // end::bitcoin-frontier-source[]

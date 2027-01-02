@@ -1,0 +1,240 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-compressed-paths]
+== Store fewer authenticated positions
+
+A wallet needs to prove which assets it contains. A key is 256 bits long.
+With one occupied key, a <<intrusive-sparse,fully retained sparse tree>>
+keeps a leaf and 256 internal positions. Every decision on that path has
+an empty sibling. Knowing the key, leaf and canonical empty values lets
+the wallet reconstruct the entire chain. The experimental compressed tree
+keeps one record for it.
+
+=== Decide which positions to retain
+
+[cols="3,3,3",options="header"]
+|===
+|Representation |What stays in the arena |When to consider it
+|`basic_sparse_tree`
+|All occupied prefixes and terminals
+|Frequent proofs of absence, with enough storage to retrieve every sibling directly
+|`compressed_commitments<terminal_paths>`
+|Terminals and prefixes shared by at least two keys
+|Only long paths below the last fork need compression
+|`compressed_commitments<patricia_paths>`
+|Terminals and binary forks
+|Long shared prefixes or a firm bound on the number of records per key
+|===
+
+A terminal here is a key at the full logical depth. A terminal in a text
+dictionary can have descendants. For example, the word `car` can precede
+`cart`. The fixed-depth authenticated tree instead gives every key exactly
+the same number of decisions. A user selects commitment retention explicitly.
+Omitting its callbacks is an invalid configuration.
+
+Consider a four-decision tree with the keys `0000` and `0011`, written in
+decision order. The fork is at depth two. A dot below represents an
+omitted logical position, with empty siblings left out of the picture.
+
+[listing]
+----
+depth   all occupied       terminal paths     Patricia
+0           root                 root             .
+              |                    |              :
+1             0                    0              .
+              |                    |              :
+2            00                   00             00
+            /  \                 /  \           /  \
+3        000    001             .    .         .    .
+          |       |             :    :         :    :
+4       0000    0011         0000    0011   0000    0011
+         7 records            5 records       3 records
+----
+
+Each retained record holds its endpoint commitment, its incoming commitment,
+a representative key, a depth, two links and a checkpoint head. Only key
+bits through the endpoint identify its prefix. The incoming commitment is
+the value immediately below the nearest retained ancestor. On the first
+edge it is the trusted candidate for the root. These two values can coincide
+on a one-step edge. Separate optional objects simplify publication and let
+the tree hold commitments with no default constructor.
+
+=== Check a small table by hand
+
+This first example tracks weights by prefix, using addition only to make
+the storage behavior easy to check. For three low-bit-first decisions,
+the keys 0 and 4 share their first two decisions. Both prefixes and the
+fork need a record, in addition to the two terminals.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/compact/terminal.cpp[tag=terminal-config,indent=0]
+----
+
+The five slots are enough for any two keys. Inserting a third independent
+key fails. Removing one of the original keys leaves a single lifted edge.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/compact/terminal.cpp[tag=terminal-run,indent=0]
+----
+
+[listing]
+----
+include::{examples}/intrusive/examples/compact/terminal.expected[]
+----
+
+=== Build a two-asset wallet
+
+The following example uses the same sample MS-SMT hash functions as the
+full tree. Storage and the bit order are independent. A 16-bit slot number
+works for three records even though the keys are 256 bits long.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/compact/compact.cpp[tag=compact-config,indent=0]
+----
+
+For two distinct keys the Patricia representation always needs three
+positions. With an interval of 16 there are at most 15 interior checkpoints
+per key. The example puts all storage in fixed arrays. A small-stack target
+can place the same arrays in caller-managed memory and pass spans.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/compact/compact.cpp[tag=compact-run,indent=0]
+----
+
+[listing]
+----
+include::{examples}/intrusive/examples/compact/compact.expected[]
+----
+
+The third key starts by following the left branch and then departs inside
+the stored edge. The proof generator must supply the commitment over the
+real left asset at that divergence. `at` only answers a lookup and never
+needs this reduction. `prove` returns a checked membership flag. A successful
+false result means an absence path was emitted. Verification still requires
+an independently trusted root. In the example the wallet supplies its own
+local anchor to show both sides of the operation.
+
+=== Follow one skipped edge
+
+At depth `d` in a tree of depth `D`, the current value has height `D-d`.
+Read decision `d-1` on the representative key. If it is right, combine
+the empty left sibling with the current value. Otherwise put the current
+value on the left. The parent has height `D-d+1`. Repeat until the requested
+depth. Physical compression cannot skip any of these logical reductions.
+
+For a divergence whose occupied sibling has height 239, an unassisted
+terminal path starting at height zero takes 239 combinations. With
+`checkpoint_interval<16>`, the retained value at height 224 leaves 15
+combinations. With a requested height of 242, the value at 240 leaves two.
+For every skipped edge, lifting uses at most `K-1` combinations when
+checkpoints at interval `K` are enabled. Locating a checkpoint can still
+follow several links. Checkpoints reduce repeated proof work and add
+storage and writes on mutation. Choose K from the actual absence workload.
+The default stores none.
+
+Count these calls in an eight-bit tree. A bitwise union stands in for
+a costly parent to isolate the effect of retention. A key differing at
+the first bit needs the occupied sibling at height seven. With checkpoints
+at heights two, four and six, the last step is the only one left.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/compact/checkpoints.cpp[tag=checkpoints-count,indent=0]
+----
+
+[listing]
+----
+include::{examples}/intrusive/examples/compact/checkpoints.expected[]
+----
+
+[cols="3,5",options="header"]
+|===
+|Compile-time choice |Runtime effect
+|`topology_traits<binary_trie>` |Select the next child from the supplied key bits.
+|`layout_traits<lifted_layout>` |Detect the endpoint at the current depth.
+|`storage_traits` |Access row fields or separate columns by the selected link type.
+|`materialization_traits` |Keep a fork, a shared prefix or a checkpoint at the configured heights.
+|`growth_traits` |Reuse a vacant record before extending the used prefix of the arena.
+|`traversal_traits` |Skip vacant slots and select terminals when requested.
+|`reduction_traits<lifted_layout>::lift` |Reconstruct the occupied sibling in the required order.
+|===
+
+Template arguments fix callable types and eliminate runtime layout selection.
+The keys, links, occupied depths, returned errors and actual hash operations
+still depend on the data. Generic edits also stage a path and check capacity.
+A direct one-key update has less work managing structure. Compare equivalent
+hash calls and publication rules before interpreting instruction counts.
+
+=== Budget for updates
+
+For `n` positive keys, Patricia keeps `2n-1` physical records. Each fork
+adds exactly one to the number of leaves reachable from the root. The
+empty tree needs no records. For terminal compression, at depth `d` at
+most `min(2^d, floor(n/2))` prefixes hold multiple descendants. Add those
+bounds over internal depths and add `n` terminals. This conservative budget
+can exceed an index width even when a known corpus fits. A binding with
+a smaller budget checks the actual resulting count at each edit.
+
+* `compressed_storage_size<D,I,Mode>(n)` checks the bound and the link limit.
+  The largest link is absent. With 16-bit links, slots 0 through 65,534
+  are addressable.
+* `compressed_checkpoint_size<D,Checkpoints>(n)` bounds extra records by
+  `n * floor((D-1)/K)`. Only interior positions are live. Checkpoint links
+  have size type width so their count can exceed the node count.
+* `compressed_storage_bytes<Store>(slots, checkpoints)` checks each product
+  and their sum. For `compressed_sparse_soa` the separate arrays contain
+  endpoint optionals, incoming optionals and descriptors. Columns keep
+  naturally aligned fields. Include additional alignment gaps separately
+  if suballocating a single arena.
+* Reserve `workspace_size` frames for a writer. This is one more than the
+  number of decisions. For `apply_batch` also reserve a disjoint second
+  arena with the same capacities. Batch publication copies the successful
+  shadow after processing all edits in order.
+
+Keep storage, its adapter and the inputs to each callback alive. All
+optional slots start disengaged. Check `status()` before use. Do not
+rebind overlapping spans, change the callback context, edit records
+directly or share writer scratch with a concurrent operation. Changing
+the commitment version or orientation requires a new binding and rebuild.
+The binding never imports a checkpoint chain from another tree.
+
+An edit computes the new shape in scratch, checks the two free lists,
+then stages the complete ordered reduction. Publication uses nonthrowing
+copy and move construction. Splitting an edge discards stale checkpoints
+on its upper part. Deletion promotes the surviving child and extends its
+incoming edge. A failed edit leaves the published records and counters
+unchanged. Discard partial proof output after any error. Erasing an absent
+key succeeds.
+
+`size()` counts occupied physical endpoints including branches, and
+`leaf_count()` counts keys. `checkpoint_count()` is separate. Iterators
+visit occupied slots in physical order and yield const endpoint references.
+`nodes()` gives this sequence and `leaves()` selects the terminals. Both
+ranges are bidirectional. Vacancies can make a single step skip many slots.
+Reacquire views and iterators after an edit or clear. The tree owns no
+external allocation and releases its live values on destruction.
+
+For fixed-size commitments and keys, binding scans the supplied arrays.
+Root access is constant time. Complete traversal scans through the highest
+slot ever acquired since clear. Lookup, edits and proof generation take
+at most linear time in logical depth plus callback costs. An insertion
+that splits an edge may reconstruct one sibling before reducing the full
+path. Each retained endpoint on that edited path also receives a full copy
+of the representative key. For a 256-bit key and 12 such endpoints, that
+amounts to 384 key bytes. Include this term when comparing tree depths.
+Batch cost adds scanning and copying the two arenas to the cost of
+individual edits.
+
+The structural inspiration for the terminal variant is the
+https://github.com/lightninglabs/taproot-assets/blob/3472f9e31d2b5d3c3007b8580582fa7a805c9075/mssmt/compacted_tree.go[Taproot Assets compacted tree].
+The Patricia variant retains only branch decisions as described by
+D. R. Morrison in https://doi.org/10.1145/321479.321481[PATRICIA, 1968].
+Both share the same logical proof format as the fully retained sample.

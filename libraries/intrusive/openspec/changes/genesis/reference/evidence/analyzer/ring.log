@@ -1,0 +1,39 @@
+Emscripten array iterators. Diagnostic excerpts for TOP-NET-006 and TOP-NET-007.
+Pre-fix sha256 d3d244ae61e5de6f44a676eef4025baf09c72a360d0d83dec76e661352c96b09
+        auto const* found = std::ranges::lower_bound(peers, id);
+libs/intrusive/test/graph_network_test.cpp:190:21: error: variable 'found' with type 'const auto *' has incompatible initializer of type 'borrowed_iterator_t<const std::array<unsigned long, 5> &>' (aka '__wrap_iter<const unsigned long *>')
+libs/intrusive/test/graph_network_test.cpp:190:21: error: variable 'found' with type 'const auto *' has incompatible initializer of type 'borrowed_iterator_t<const std::array<unsigned long, 5> &>' (aka '__wrap_iter<const unsigned long *>')
+
+auto variant. em++ -fsyntax-only and Linux LLVM 24 clang-tidy, exceptions off.
+em++ OK
+15358 warnings generated.
+graph_network_test.cpp:190:9: error: 'const auto found' can be declared as 'const auto *const found' [readability-qualified-auto,-warnings-as-errors]
+  190 |         auto const found = std::ranges::lower_bound(peers, id);
+      |         ^~~~~~~~~~
+      |         const auto *const
+Suppressed 15359 warnings (15357 in non-user code, 2 NOLINT).
+Use -header-filter=.* or leave it as default to display errors from all non-system headers. Use -system-headers to display errors from system headers as well.
+1 warning treated as error
+
+iter variant. em++ -fsyntax-only and Linux LLVM 24 clang-tidy, exceptions off.
+em++ OK
+15358 warnings generated.
+graph_network_test.cpp:190:9: error: use auto when declaring iterators [modernize-use-auto,-warnings-as-errors]
+  190 |         std::ranges::iterator_t<decltype(peers)> const found = std::ranges::lower_bound(peers, id);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |         auto
+Suppressed 15359 warnings (15357 in non-user code, 2 NOLINT).
+Use -header-filter=.* or leave it as default to display errors from all non-system headers. Use -system-headers to display errors from system headers as well.
+1 warning treated as error
+
+ptr variant. em++ -fsyntax-only and Linux LLVM 24 clang-tidy, exceptions off.
+em++ OK
+15357 warnings generated.
+Suppressed 15359 warnings (15357 in non-user code, 2 NOLINT).
+Use -header-filter=.* or leave it as default to display errors from all non-system headers. Use -system-headers to display errors from system headers as well.
+tidy OK
+
+Post-fix sha256 38c6fae41e00d6f1654694b9bc4b2dcdc36a8ba016f6bba77a2ff7532a81ae1d
+        auto const* const last = peers.data() + peers.size();
+        auto const* const found = std::ranges::lower_bound(peers.data(), last, id);
+        return found == last ? peers.front() : *found;

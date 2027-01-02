@@ -16,12 +16,16 @@
 #include <boost/system/result.hpp>
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
+#include <limits>
+#include <memory>
+#include <optional>
 #include <span>
 #include <type_traits>
 #include <utility>
@@ -148,7 +152,26 @@ template <class T>
     if (next_slot == records_in.size() || records_in[next_slot].position != node_index) {
         return nullptr;
     }
-    return &records_in[next_slot];
+    return std::addressof(records_in[next_slot]);
+}
+
+/** Reconcile two ordered boundary tables without assuming either one is complete. */
+template <class T>
+[[nodiscard]] boost::system::result<T> read_boundary(std::span<proof_node<T> const> first_nodes,
+                                                     std::span<proof_node<T> const> second_nodes,
+                                                     std::size_t node_index) {
+    auto const* first_node = find_record(first_nodes, node_index);
+    auto const* second_node = find_record(second_nodes, node_index);
+    if (first_node && second_node && first_node->value != second_node->value) {
+        return error::conflict;
+    }
+    if (first_node) {
+        return first_node->value;
+    }
+    if (second_node) {
+        return second_node->value;
+    }
+    return error::missing_node;
 }
 
 /** Reject malformed target positions before reading auxiliary nodes. */
@@ -172,30 +195,37 @@ template <class T>
 
 /** Enumerate uncovered siblings of the target paths. */
 template <class T, class Visitor>
-// A perfect subtree halves at each descent, limiting frames to the bit width of size_t.
-// NOLINTNEXTLINE(misc-no-recursion)
 [[nodiscard]] boost::system::result<void> visit_boundary(perfect_tree node_shape,
                                                          std::size_t node_index,
                                                          std::span<proof_node<T> const> leaf_nodes,
                                                          Visitor& on_boundary) {
-    if (leaf_nodes.empty()) {
-        return std::invoke(on_boundary, node_index);
+    // Every descent halves the leaf count. Retain just the unvisited right side.
+    struct pending {
+        std::size_t position;
+        std::span<proof_node<T> const> targets;
+    };
+
+    std::array<pending, std::numeric_limits<std::size_t>::digits> right_sides{};
+    std::size_t depth_count = 0;
+    for (;;) {
+        if (leaf_nodes.empty()) {
+            if (auto const emitted = std::invoke(on_boundary, node_index); !emitted) {
+                return emitted.error();
+            }
+        } else if (auto const child_ids = node_shape.children(node_index)) {
+            auto const cut_point = cut_position(leaf_nodes, node_index);
+            right_sides[depth_count++] = {child_ids->right, leaf_nodes.subspan(cut_point)};
+            node_index = child_ids->left;
+            leaf_nodes = leaf_nodes.first(cut_point);
+            continue;
+        }
+        if (!depth_count) {
+            return {};
+        }
+        auto const& next_part = right_sides[--depth_count];
+        node_index = next_part.position;
+        leaf_nodes = next_part.targets;
     }
-    auto const left_index = node_shape.left(node_index);
-    if (!left_index) {
-        return {};
-    }
-    auto const cut_point = cut_position(leaf_nodes, node_index);
-    if (auto const left_result =
-            visit_boundary(node_shape, *left_index, leaf_nodes.first(cut_point), on_boundary);
-        !left_result) {
-        return left_result.error();
-    }
-    auto const right_index = node_shape.right(node_index);
-    if (!right_index) {
-        return error::missing_node;
-    }
-    return visit_boundary(node_shape, *right_index, leaf_nodes.subspan(cut_point), on_boundary);
 }
 
 /** Order position and value records together. */
@@ -224,7 +254,7 @@ template <class T, class Reader>
             return error::insufficient_capacity;
         }
         auto node_value = std::invoke(read_node, node_index);
-        if (!node_value) {
+        if (!node_value.has_value()) {
             return node_value.error();
         }
         proof_output[next_slot++] = {node_index, std::move(*node_value)};
@@ -244,32 +274,59 @@ template <class T, class Reader>
 
 /** Compute the commitment authenticated by the witness. */
 template <class T, positioned_parent<T> Parent>
-// Every descent halves the authenticated extent, limiting frames to the bit width of size_t.
-// NOLINTNEXTLINE(misc-no-recursion)
 [[nodiscard]] boost::system::result<T> evaluate_cover(multiproof_view<T> proof_view,
                                                       std::size_t node_index,
                                                       Parent& combine_nodes) {
-    if (auto const* known_leaf = find_record(proof_view.targets, node_index)) {
-        return known_leaf->value;
+    // A valid perfect tree has fewer internal levels than size_t has bits.
+    // Each open level holds at most one completed left commitment.
+    struct pending {
+        std::size_t parent;
+        std::size_t right;
+        std::optional<T> left;
+    };
+
+    std::array<pending, std::numeric_limits<std::size_t>::digits> open_levels{};
+    std::size_t depth_count = 0;
+    std::optional<T> current_value;
+    for (;;) {
+        if (!current_value) {
+            auto const* known_node = find_record(proof_view.targets, node_index);
+            if (!known_node) {
+                known_node = find_record(proof_view.siblings, node_index);
+            }
+            if (!known_node) {
+                auto const child_ids = proof_view.context.shape.children(node_index);
+                if (!child_ids) {
+                    return error::missing_node;
+                }
+                auto& next_level = open_levels[depth_count++];
+                next_level.parent = node_index;
+                next_level.right = child_ids->right;
+                node_index = child_ids->left;
+                continue;
+            }
+            current_value.emplace(known_node->value);
+        }
+        if (!depth_count) {
+            return std::move_if_noexcept(*current_value);
+        }
+        auto& top_level = open_levels[depth_count - 1];
+        if (!top_level.left) {
+            top_level.left.emplace(std::move_if_noexcept(*current_value));
+            current_value.reset();
+            node_index = top_level.right;
+            continue;
+        }
+        auto parent_value =
+            std::invoke(combine_nodes, top_level.parent, std::as_const(*top_level.left),
+                        std::as_const(*current_value));
+        if (!parent_value.has_value()) {
+            return parent_value.error();
+        }
+        top_level.left.reset();
+        --depth_count;
+        current_value.emplace(std::move_if_noexcept(*parent_value));
     }
-    if (auto const* known_node = find_record(proof_view.siblings, node_index)) {
-        return known_node->value;
-    }
-    auto const left_index = proof_view.context.shape.left(node_index);
-    auto const right_index = proof_view.context.shape.right(node_index);
-    if (!left_index || !right_index) {
-        return error::missing_node;
-    }
-    auto left_value = evaluate_cover(proof_view, *left_index, combine_nodes);
-    if (!left_value) {
-        return left_value.error();
-    }
-    auto right_value = evaluate_cover(proof_view, *right_index, combine_nodes);
-    if (!right_value) {
-        return right_value.error();
-    }
-    return std::invoke(combine_nodes, node_index, std::as_const(*left_value),
-                       std::as_const(*right_value));
 }
 }  // namespace detail
 
@@ -328,7 +385,7 @@ template <class T, std::size_t Extent, class Reader>
             return error::invalid_parameters;
         }
         auto node_value = std::invoke(read_node, node_index);
-        if (!node_value) {
+        if (!node_value.has_value()) {
             return node_value.error();
         }
         target_nodes[next_slot++] = {node_index, std::move(*node_value)};
@@ -346,7 +403,7 @@ template <class T, std::size_t Extent, class Reader>
  authenticate any value. Use `verify_multiproof` with a trusted root before accepting statements.
 
  For m records, validation takes O(m log(m + 1)) comparisons and a traversal stack bounded by the
- tree height plus one.
+ bit width of `size_t`.
 
  @tparam T Commitment carried unchanged through structural validation.
  @param trusted_context Expected geometry, domain and generation established by the caller.
@@ -396,7 +453,7 @@ template <class T>
  requested. A valid proof about a different set of leaves can share the same root.
 
  A complete check of m records uses m - 1 parent calls, O(m log(m + 1)) position comparisons and
- stack space proportional to the height plus one.
+ a fixed stack of one optional commitment and two indices per value bit of `size_t`.
 
  @tparam T Copyable commitment whose equality covers all authenticated fields.
  @tparam Parent Fallible operation on a parent index and its ordered children.
@@ -416,7 +473,7 @@ template <std::equality_comparable T, positioned_parent<T> Parent>
         return valid_proof.error();
     }
     auto new_root = detail::evaluate_cover(proof_view, trusted_context.shape.root(), combine_nodes);
-    if (!new_root) {
+    if (!new_root.has_value()) {
         return new_root.error();
     }
     return *new_root == trusted_root;
@@ -448,7 +505,7 @@ template <class T>
         return error::insufficient_capacity;
     }
     std::copy(input_nodes.begin(), input_nodes.end(), output_nodes.begin());
-    auto node_records = output_nodes.first(input_nodes.size());
+    auto const node_records = output_nodes.first(input_nodes.size());
     order_records(node_records);
     std::size_t kept_nodes = 0;
     for (auto const& node_record : node_records) {
@@ -457,7 +514,7 @@ template <class T>
                 return error::conflict;
             }
         } else {
-            if (&node_records[kept_nodes] != &node_record) {
+            if (std::addressof(node_records[kept_nodes]) != std::addressof(node_record)) {
                 node_records[kept_nodes] = node_record;
             }
             ++kept_nodes;
@@ -498,7 +555,7 @@ template <std::equality_comparable T, std::size_t Extent>
     if (!target_count) {
         return target_count.error();
     }
-    auto remaining_nodes = proof_output.subspan(*target_count);
+    auto const remaining_nodes = proof_output.subspan(*target_count);
     auto sibling_count = detail::canonical_copy<T>(proof_view.siblings, remaining_nodes);
     if (!sibling_count) {
         return sibling_count.error();
@@ -508,7 +565,8 @@ template <std::equality_comparable T, std::size_t Extent>
         proof_output.first(*target_count),
         remaining_nodes.first(*sibling_count),
     };
-    if (auto valid_proof = validate_multiproof(trusted_context, normalized_view); !valid_proof) {
+    if (auto const valid_proof = validate_multiproof(trusted_context, normalized_view);
+        !valid_proof) {
         return valid_proof.error();
     }
     return normalized_view;
@@ -553,10 +611,10 @@ template <class T, class Parent>
                                                           Parent& combine_nodes) {
     // A previous sibling can become a target or a newly opened subtree.
     // Check every such statement explicitly, even for non-injective parents.
-    for (auto source_view : {first_proof, second_proof}) {
+    for (auto const source_view : {first_proof, second_proof}) {
         for (auto const& old_sibling : source_view.siblings) {
             auto expanded_node = evaluate_cover(merged_proof, old_sibling.position, combine_nodes);
-            if (!expanded_node) {
+            if (!expanded_node.has_value()) {
                 return expanded_node.error();
             }
             if (*expanded_node != old_sibling.value) {
@@ -576,7 +634,7 @@ template <class T, class Parent>
  commitment against the original sibling. It verifies the merged root before returning.
 
  For m total input records the operation uses O(m) parent calls, O(m log(m + 1)) position
- comparisons and a traversal stack bounded by the tree height plus one.
+ comparisons and a traversal stack bounded by the bit width of `size_t`.
 
  @tparam T Copyable commitment compared with every overlapping statement.
  @tparam Extent Fixed size of the output span or `std::dynamic_extent`.
@@ -597,9 +655,9 @@ template <std::equality_comparable T, std::size_t Extent, positioned_parent<T> P
     T const& trusted_root, proof_context trusted_context, multiproof_view<T> first_proof,
     multiproof_view<T> second_proof, Parent&& combine_nodes,
     std::span<proof_node<T>, Extent> proof_output) {
-    for (auto source_view : {first_proof, second_proof}) {
-        if (auto valid_source = detail::require_authenticated(trusted_root, trusted_context,
-                                                              source_view, combine_nodes);
+    for (auto const source_view : {first_proof, second_proof}) {
+        if (auto const valid_source = detail::require_authenticated(trusted_root, trusted_context,
+                                                                    source_view, combine_nodes);
             !valid_source) {
             return valid_source.error();
         }
@@ -609,31 +667,20 @@ template <std::equality_comparable T, std::size_t Extent, positioned_parent<T> P
         return target_count.error();
     }
     auto read_known = [&](std::size_t node_index) -> boost::system::result<T> {
-        auto const* first_node = detail::find_record(first_proof.siblings, node_index);
-        auto const* second_node = detail::find_record(second_proof.siblings, node_index);
-        if (first_node && second_node && first_node->value != second_node->value) {
-            return error::conflict;
-        }
-        if (first_node) {
-            return first_node->value;
-        }
-        if (second_node) {
-            return second_node->value;
-        }
-        return error::missing_node;
+        return detail::read_boundary<T>(first_proof.siblings, second_proof.siblings, node_index);
     };
     auto merged_proof = detail::emit_cover<T>(trusted_context, *target_count, read_known,
                                               std::span<proof_node<T>>(proof_output));
-    if (!merged_proof) {
+    if (!merged_proof.has_value()) {
         return merged_proof.error();
     }
-    if (auto check_result =
+    if (auto const check_result =
             detail::check_expansion(*merged_proof, first_proof, second_proof, combine_nodes);
         !check_result) {
         return check_result.error();
     }
-    if (auto valid_merge = detail::require_authenticated(trusted_root, trusted_context,
-                                                         *merged_proof, combine_nodes);
+    if (auto const valid_merge = detail::require_authenticated(trusted_root, trusted_context,
+                                                               *merged_proof, combine_nodes);
         !valid_merge) {
         return valid_merge.error();
     }
@@ -648,7 +695,7 @@ template <std::equality_comparable T, std::size_t Extent, positioned_parent<T> P
  pruned leaf, keep the original proof or another source for it.
 
  For m source records and a valid subset, the operation takes O(m) parent calls and O(m log(m + 1))
- comparisons. Recursion is bounded by the tree height plus one.
+ comparisons. Traversal storage is bounded by the bit width of `size_t`.
 
  @tparam T Copyable commitment compared in full against the anchor.
  @tparam Extent Fixed size of the output span or `std::dynamic_extent`.
@@ -670,12 +717,12 @@ template <std::equality_comparable T, std::size_t Extent, positioned_parent<T> P
     T const& trusted_root, proof_context trusted_context, multiproof_view<T> proof_view,
     std::span<std::size_t const> keep_indices, Parent&& combine_nodes,
     std::span<proof_node<T>, Extent> proof_output) {
-    if (auto valid_source =
+    if (auto const valid_source =
             detail::require_authenticated(trusted_root, trusted_context, proof_view, combine_nodes);
         !valid_source) {
         return valid_source.error();
     }
-    for (auto leaf_index : keep_indices) {
+    for (auto const leaf_index : keep_indices) {
         if (!detail::find_record(proof_view.targets, leaf_index)) {
             return error::missing_node;
         }
@@ -694,7 +741,7 @@ template <std::equality_comparable T, std::size_t Extent, positioned_parent<T> P
  failure. No input record is modified.
 
  For m records the two checks require at most `2 * (m - 1)` parent calls, O(m log(m + 1)) position
- comparisons and stack space bounded by the height plus one.
+ comparisons and stack space bounded by the bit width of `size_t`.
 
  @tparam T Copyable commitment whose equality covers any authenticated metadata.
  @tparam Parent Fallible ordered composition at a given in-order position.
@@ -777,7 +824,7 @@ template <std::equality_comparable T, std::size_t Scratch, std::size_t Extent,
     }
     auto union_view =
         merge_proofs(old_root, old_context, retained_view, edit_proof, combine_nodes, work_space);
-    if (!union_view) {
+    if (!union_view.has_value()) {
         return union_view.error();
     }
     for (std::size_t edit_index = 0; edit_index < replacements.size(); ++edit_index) {
@@ -785,11 +832,12 @@ template <std::equality_comparable T, std::size_t Scratch, std::size_t Extent,
         if (replacement_node.position != edit_proof.targets[edit_index].position) {
             return error::conflict;
         }
-        auto target_index = detail::cut_position(union_view->targets, replacement_node.position);
+        auto const target_index =
+            detail::cut_position(union_view->targets, replacement_node.position);
         work_space[target_index] = replacement_node;
     }
     union_view->context = new_context;
-    if (auto valid_union =
+    if (auto const valid_union =
             detail::require_authenticated(new_root, new_context, *union_view, combine_nodes);
         !valid_union) {
         return valid_union.error();
@@ -799,7 +847,7 @@ template <std::equality_comparable T, std::size_t Scratch, std::size_t Extent,
         return error::insufficient_capacity;
     }
     for (std::size_t target_index = 0; target_index < target_count; ++target_index) {
-        auto leaf_index = retained_view.targets[target_index].position;
+        auto const leaf_index = retained_view.targets[target_index].position;
         proof_output[target_index] = *detail::find_record(union_view->targets, leaf_index);
     }
     auto read_updated = [&](std::size_t node_index) {

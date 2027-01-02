@@ -12,6 +12,7 @@
 
 #include <webcpp/intrusive/error.hpp>
 
+#include <boost/assert.hpp>
 #include <boost/graph/properties.hpp>
 #include <boost/property_map/property_map.hpp>
 #include <boost/system/result.hpp>
@@ -144,6 +145,31 @@ struct visit_stack {
         }
     }
 
+    /** Finish an exhausted vertex or reserve one examination at the active top. */
+    template <class Observer>
+    [[nodiscard]] boost::system::result<bool> prepare_edge(Observer& on_event,
+                                                           std::size_t edge_limit) {
+        using edge_type = incidence_value<Graph, Vertex>;
+        auto const& current = slots[count - 1];
+        if (!current.has_value()) {
+            return error::invalid_state;
+        }
+        if (current->links.first == current->links.second) {
+            auto const finish_result = std::invoke(on_event, visit_phase::leave, current->vertex,
+                                                   static_cast<edge_type const*>(nullptr));
+            if (!finish_result) {
+                return finish_result.error();
+            }
+            pop_frame(boost::black_color);
+            return false;
+        }
+        if (totals.edges == edge_limit) {
+            return error::overflow;
+        }
+        ++totals.edges;
+        return true;
+    }
+
     /** Mark a vertex active before the entry event and honor a pruning decision. */
     template <class Observer>
     [[nodiscard]] boost::system::result<void> push_vertex(Graph const& graph_value,
@@ -213,7 +239,8 @@ struct visit_stack {
     @param color_map Colors initialized to white for all reachable vertices.
     @param on_event Callback receiving a phase, a vertex and a pointer to an edge descriptor. The
         pointer is null on enter and leave, and valid only during the call on examine and cycle.
-    @param work_space Exclusive span of initially empty frames.
+    @param work_space Exclusive frame storage. An occupied slot is rejected when needed
+        and left intact. Unused slots are never examined.
     @param visit_kind Whether to expand each vertex once or every occurrence.
     @param work_limits Inclusive bounds on entries and edge examinations.
     @pre Neither the caller nor the observer may change the graph, colors or frames during
@@ -250,26 +277,16 @@ template <class Graph, class Vertex, class ColorMap, class Observer, std::size_t
         return push_result.error();
     }
     while (vertex_stack.count != 0) {
-        auto& current_slot = work_space[vertex_stack.count - 1];
-        if (!current_slot) {
-            return error::invalid_state;
+        auto const ready = vertex_stack.prepare_edge(on_event, work_limits.edges);
+        if (!ready) {
+            return ready.error();
         }
-        auto& active_frame = *current_slot;
-        auto& edge_pair = active_frame.links;
-        if (edge_pair.first == edge_pair.second) {
-            auto const finish_result =
-                std::invoke(on_event, visit_phase::leave, std::as_const(active_frame.vertex),
-                            static_cast<edge_type const*>(nullptr));
-            if (!finish_result) {
-                return finish_result.error();
-            }
-            vertex_stack.pop_frame(boost::black_color);
+        if (!*ready) {
             continue;
         }
-        if (vertex_stack.totals.edges == work_limits.edges) {
-            return error::overflow;
-        }
-        ++vertex_stack.totals.edges;
+        auto& current_slot = work_space[vertex_stack.count - 1];
+        BOOST_ASSERT(current_slot.has_value());
+        auto& edge_pair = current_slot->links;
         edge_type const edge_id = *edge_pair.first;
         ++edge_pair.first;
         Vertex const next_id = target(edge_id, graph_value);

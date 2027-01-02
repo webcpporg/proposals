@@ -1,0 +1,26 @@
+DIC-002, dictionary replay with the same seven methods as the Node plan
+clang version 23.1.0-wasi-sdk (https://github.com/llvm/llvm-project 895aa2c896ada719451be2e3673c83da8ddf1141) wasmtime 50.0.1 (c307ec81d 2026-10-29)
+--target=wasm32-wasip2 -std=c++23 -O3 -DNDEBUG -Wall -Wextra -Werror -fno-exceptions -Wl,--strip-debug -Wl,-z,stack-size=1048576
+Compile and link seconds 60.145
+Module bytes 533008
+No-argument dictionary smoke passed
+binary 10000 160000 16 66f028189328e80c6b7ec0746d7e36ab48b9783532b279881d62577b7902ab65
+Verified rows 56
+clang version 23.1.0-wasi-sdk (https://github.com/llvm/llvm-project 895aa2c896ada719451be2e3673c83da8ddf1141) wasmtime 50.0.1 (c307ec81d 2026-10-29)
+--target=wasm32-wasip3 -std=c++23 -O3 -DNDEBUG -Wall -Wextra -Werror -fno-exceptions -Wl,--strip-debug -Wl,-z,stack-size=1048576
+Compile and link seconds 30.362
+Module bytes 553342
+No-argument dictionary smoke passed
+binary 10000 160000 16 66f028189328e80c6b7ec0746d7e36ab48b9783532b279881d62577b7902ab65
+Verified rows 56
+emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.11 (a0014542110d6078c3a1a7941fa1ddb3a2281f16)
+-std=c++23 -O3 -DNDEBUG -Wall -Wextra -Werror -fno-exceptions -sENVIRONMENT=node -sNODERAWFS=1 -sINITIAL_MEMORY=33554432 -sEXIT_RUNTIME=1
+Compile and link seconds 51.539
+Module bytes 230294
+JavaScript bytes 69759
+Node v24.22.3
+No-argument dictionary smoke passed
+Node v24.22.3
+No-argument dictionary smoke passed
+binary 10000 160000 16 66f028189328e80c6b7ec0746d7e36ab48b9783532b279881d62577b7902ab65
+dictionary-node-emscripten.csv 56 verified operation rows

@@ -7,6 +7,6 @@ test_stale_headers (__main__.Reports.test_stale_headers) ... ok
 test_wrong_baseline (__main__.Reports.test_wrong_baseline) ... ok
 
 ----------------------------------------------------------------------
-Ran 7 tests in 0.332s
+Ran 7 tests in 0.086s
 
 OK

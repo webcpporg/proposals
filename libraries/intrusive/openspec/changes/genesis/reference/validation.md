@@ -65,9 +65,9 @@ exact names and kinds of all expected rows from the repository, all four
 target families, isolated headers, both exception configurations, example
 registration, golden output, presence of the tagged programs and host
 driver fingerprints. Headers and examples each count once in the project
-lane. The 55 isolated headers, 42 test programs with exceptions, 42
-test programs without exceptions and 12 examples give 151 rows. The
-12 examples are also replayed in both modes by the [standalone installation
+lane. The 63 isolated headers, 53 test programs with exceptions, 53
+test programs without exceptions and 31 examples give 200 rows. The
+31 examples are also replayed in both modes by the [standalone installation
 check](install-check.md). A B2 benchmark correctness run has its own XML.
 Do not concatenate its results
 with ordinary runs. The browser is outside this Node execution.
@@ -143,6 +143,9 @@ the include tree to all Jamfile patterns and follows nested umbrellas from
 isolated translation unit. Repeated, empty or missing patterns fail the audit.
 
 ### Instrumentation
+The [additional GCC checks](prior-outcomes.md) and [Clang source review](trie-outcomes.md)
+use their own tables. The primary counters below keep the same test inventory.
+
 
 Build each unit translation unit with GCC 14.2.0, the project include
 directories, C++23, -Wall -Wextra -Werror, -O0, --coverage and
@@ -152,7 +155,7 @@ Use `gcov -j -b -c *.gcno` there and
 `python3 coverage_report.py PATH_TO_NOTES` from this directory.
 For tests that include example helpers add `-Isource/example`. This path
 is local to the consumer. To reproduce the [separate example table](evidence/gcov-examples.csv),
-add the twelve programs under `source/example/intrusive/examples/*/` to this
+add the 31 programs under `source/example/intrusive/examples/*/` to this
 run with the same flags and distinct object names. Compare their outputs
 with the adjacent expected files, run gcov on those additional objects
 and invoke `python3 coverage_report.py PATH_TO_NOTES --examples`. This
@@ -227,17 +230,23 @@ Both a test and an example can be called mls or consistency, so the mapping
 uses the program kind as well as the stem. The web run is supplemental.
 It does not add test identities to the B2 matrix.
 
+Import the current debug reports before replaying the browser. The
+runner checks each Node program by name and kind. A roster from the
+previous revision lacks both variants of the three new units. A failure
+at this step means that no browser execution has taken place.
+
 ```bash
 cd "$REF"
 python3 -B controls/web_link.py "$OUT/checked-emscripten" "$EMXX" "$OUT/web-linked"
-python3 -B controls/browser.py "$OUT/web-linked" "$CHROMIUM" > "$OUT/browser.csv"
+python3 -B controls/browser.py "$OUT/web-linked" "$CHROMIUM" \
+    --lanes "$REF/evidence/lanes.csv" > "$OUT/browser.csv"
 ```
 
 See [Chromium results](evidence/browser.csv) for each exit status and the
 fingerprint of the linked module. [The supplementary verifier](controls/results.py)
 cross-checks release and web program identities against the clean B2 set.
-The 96 browser programs include both exception variants of every unit and
-all 12 examples. The verifier checks names and kinds against the current
+The 137 browser programs include both exception variants of every unit and
+all 31 examples. The verifier checks names and kinds against the current
 Jamfiles before comparing the release and browser rows.
 It also checks timing samples against reference digests and verifies stable
 fields across both native measurement series. Run it after the benchmark
@@ -437,3 +446,37 @@ stale outputs. It never rewrites them. Keep the new profile, installation
 and B2 runs together when updating the evidence. The scripts check the
 specific compilers and ABI observations used by this review. Porting a
 control to another platform requires a fresh measurement.
+
+## Experimental trie annex
+
+Start with the 37 rows in [tries.csv](tries.csv). The same Jamfile
+invocations cover these programs and the original tests. Keep the two
+modes of each test. Use a fresh build directory on each target. Before
+the build, save the sorted input list from the source directory.
+
+```bash
+cd "$REF/source"
+find include example test build.jam -type f \
+    \( -name '*.cpp' -o -name '*.hpp' -o -name '*.expected' -o -name Jamfile -o -name build.jam \) \
+    -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$OUT/tries-build.sha256"
+```
+
+Verify this manifest again after building. Compare it with
+`evidence/tries-build.sha256`. Run the following after the browser,
+release and benchmark checks. The audit reads evidence, never fetches
+third-party inputs and never marks a failed execution successful.
+
+```bash
+cd "$REF"
+python3 -B controls/tries_test.py
+python3 -B controls/tries.py
+python3 -B controls/trie_coverage_test.py
+python3 -B controls/trie_coverage.py "$before/reference/source/include" "$gcov_directory"
+```
+
+Use the pre-experiment Genesis folder at
+`82363346817d42a8edb1406c06faa4467acf4881` for `before`.
+The [study](trie-review.md) explains its denominators. The coverage
+directory must contain GCC 14 unit notes only, or separate clients whose
+filenames start with `client-`. Run the examples separately. Reporting
+a missed line is intentional, including overflow and failure branches.

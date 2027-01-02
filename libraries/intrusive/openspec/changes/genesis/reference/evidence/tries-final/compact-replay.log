@@ -1,0 +1,56 @@
+gcc
+Compile seconds 25
+Binary bytes 324592
+Measured seconds 310
+compact-gcc.csv 153 rows, exact node, checkpoint and parent counts passed
+clang
+Compile seconds 65
+Binary bytes 411728
+Measured seconds 428
+compact-clang.csv 153 rows, exact node, checkpoint and parent counts passed
+node
+emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.11 (a0014542110d6078c3a1a7941fa1ddb3a2281f16)
+v24.22.3
+source SHA-256 fe6b2e4effd1a5982508a3594395bcde286d0892e32aad67ac6a1d8858db6f19
+compile and link seconds 61.031
+compact-node.wasm SHA-256 18551e88f2b404c2fb828c9976f35ce0eb4fa3ea2f4d97aa8005eeec3eeada32
+wasm bytes 365730 code payload 347217 debug payload 0
+declared memory pages 273 32768
+JS bytes 57143
+two-leaf known root checked by all 13 configurations
+run seconds 725.643
+report complete
+checked rows 153 of 153
+completed layouts 13 of 13 patricia16_k32 patricia16_k8 patricia16_k64 patricia16_k4 patricia16_k16 terminal16_k16 soa32 patricia_soa32 terminal_soa32 aos32 patricia16 terminal16 aos_native
+last observed row aos_native construct_per_key
+exact parent calls, populations, arena bytes and checksums matched for every observed row
+wasip2
+clang version 23.1.0-wasi-sdk (https://github.com/llvm/llvm-project 895aa2c896ada719451be2e3673c83da8ddf1141)
+wasmtime 50.0.1 (c307ec81d 2026-10-29)
+source SHA-256 fe6b2e4effd1a5982508a3594395bcde286d0892e32aad67ac6a1d8858db6f19
+compile and link seconds 104.688
+compact-wasip2.wasm SHA-256 ba92cbd1440982075fe5dc908641802bf2032c555f6906c515173c7a39b205c6
+wasm bytes 4217756 code payload 584293 debug payload 3431270
+declared memory pages 17 unspecified
+two-leaf known root checked by all 13 configurations
+run seconds 608.438
+report complete
+checked rows 153 of 153
+completed layouts 13 of 13 aos_native terminal16 patricia16 aos32 terminal_soa32 patricia_soa32 soa32 terminal16_k16 patricia16_k16 patricia16_k4 patricia16_k64 patricia16_k8 patricia16_k32
+last observed row patricia16_k32 construct_per_key
+exact parent calls, populations, arena bytes and checksums matched for every observed row
+wasip3
+clang version 23.1.0-wasi-sdk (https://github.com/llvm/llvm-project 895aa2c896ada719451be2e3673c83da8ddf1141)
+wasmtime 50.0.1 (c307ec81d 2026-10-29)
+source SHA-256 fe6b2e4effd1a5982508a3594395bcde286d0892e32aad67ac6a1d8858db6f19
+compile and link seconds 91.44
+compact-wasip3.wasm SHA-256 aee2e88b6384ae1e7e844602d4c6d88bf3ad27cd7b4dfdc0dc7f5750fad9402e
+wasm bytes 4320445 code payload 601532 debug payload 3513829
+declared memory pages 17 unspecified
+two-leaf known root checked by all 13 configurations
+run seconds 563.81
+report complete
+checked rows 153 of 153
+completed layouts 13 of 13 patricia16_k32 patricia16_k8 patricia16_k64 patricia16_k4 patricia16_k16 terminal16_k16 soa32 patricia_soa32 terminal_soa32 aos32 patricia16 terminal16 aos_native
+last observed row aos_native construct_per_key
+exact parent calls, populations, arena bytes and checksums matched for every observed row

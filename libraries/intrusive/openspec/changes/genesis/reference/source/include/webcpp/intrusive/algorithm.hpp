@@ -20,6 +20,7 @@
 #include <webcpp/intrusive/algorithm/forest.hpp>
 #include <webcpp/intrusive/algorithm/mmr.hpp>
 #include <webcpp/intrusive/algorithm/multiproof.hpp>
+#include <webcpp/intrusive/algorithm/prefix.hpp>
 #include <webcpp/intrusive/algorithm/root.hpp>
 #include <webcpp/intrusive/algorithm/sequence.hpp>
 #include <webcpp/intrusive/algorithm/sparse.hpp>

@@ -18,6 +18,7 @@
 #include <boost/graph/prim_minimum_spanning_tree.hpp>
 #include <boost/graph/push_relabel_max_flow.hpp>
 #include <boost/property_map/property_map.hpp>
+#include "support/checked_main.hpp"
 
 #include <algorithm>
 #include <array>
@@ -47,18 +48,20 @@ void spanning() {
     boost::prim_minimum_spanning_tree(graph, predecessor.data());
     std::vector<weighted::edge_descriptor> second;
     for (std::size_t i = 0; i < predecessor.size(); ++i) {
-        if (predecessor[i] == i)
+        if (predecessor[i] == i) {
             continue;
-        auto link = edge(i, predecessor[i], graph);
-        if (!BOOST_TEST(link.second))
+        }
+        auto const link = edge(i, predecessor[i], graph);
+        if (!BOOST_TEST(link.second)) {
             return;
+        }
         second.push_back(link.first);
     }
     for (auto const& tree : {first, second}) {
         weighted connected(4);
         std::int32_t total = 0;
-        for (auto link : tree) {
-            auto weight = get(boost::edge_weight, graph, link);
+        for (auto const link : tree) {
+            auto const weight = get(boost::edge_weight, graph, link);
             total += weight;
             add_edge(source(link, graph), target(link, graph), weight, connected);
         }
@@ -82,11 +85,11 @@ void flow() {
     graph_type graph(4);
     auto limit = get(boost::edge_capacity, graph);
     auto reverse = get(boost::edge_reverse, graph);
-    auto residual = get(boost::edge_residual_capacity, graph);
+    auto const residual = get(boost::edge_residual_capacity, graph);
     std::vector<edge_type> forward;
-    auto add = [&](std::size_t from, std::size_t to, capacity volume) {
-        auto link = add_edge(from, to, graph).first;
-        auto back = add_edge(to, from, graph).first;
+    auto const add = [&](std::size_t from, std::size_t to, capacity volume) {
+        auto const link = add_edge(from, to, graph).first;
+        auto const back = add_edge(to, from, graph).first;
         limit[link] = volume;
         limit[back] = 0;
         reverse[link] = back;
@@ -98,11 +101,11 @@ void flow() {
     add(1, 2, 1);
     add(1, 3, 2);
     add(2, 3, 3);
-    auto value = boost::push_relabel_max_flow(graph, 0, 3);
+    auto const value = boost::push_relabel_max_flow(graph, 0, 3);
     BOOST_TEST_EQ(value, 5);
     std::array<capacity, 4> balance{};
-    for (auto edge : forward) {
-        auto amount = limit[edge] - residual[edge];
+    for (auto const edge : forward) {
+        auto const amount = limit[edge] - residual[edge];
         BOOST_TEST(amount >= 0 && amount <= limit[edge]);
         BOOST_TEST_EQ(residual[reverse[edge]], amount);
         balance[source(edge, graph)] -= amount;
@@ -113,9 +116,13 @@ void flow() {
     capacity minimum = 6;
     for (std::size_t mask = 1; mask < 8; mask += 2) {
         capacity crossing = 0;
-        for (auto edge : forward)
-            if (((mask >> source(edge, graph)) & 1U) && !((mask >> target(edge, graph)) & 1U))
+        for (auto const edge : forward) {
+            auto const from = (mask >> source(edge, graph)) & 1U;
+            auto const to = (mask >> target(edge, graph)) & 1U;
+            if (from != 0U && to == 0U) {
                 crossing += limit[edge];
+            }
+        }
         minimum = (std::min)(minimum, crossing);
     }
     BOOST_TEST_EQ(value, minimum);
@@ -126,15 +133,17 @@ void matching() {
     using model = boost::adjacency_list<boost::vecS, boost::vecS, boost::undirectedS>;
     model graph(6);
     constexpr std::array<std::pair<std::size_t, std::size_t>, 6> arcs{
-        {{1, 2}, {0, 1}, {2, 3}, {3, 4}, {4, 5}, {1, 4}}};
-    for (auto [from, to] : arcs)
+        {{1, 2}, {0, 1}, {2, 3}, {3, 4}, {4, 5}, {1, 4}},
+    };
+    for (auto [from, to] : arcs) {
         add_edge(from, to, graph);
+    }
     std::size_t optimal = 0;
     for (std::size_t mask = 0; mask < (std::size_t{1} << arcs.size()); ++mask) {
         std::array<bool, 6> taken{};
         bool valid = true;
-        for (std::size_t i = 0; i < arcs.size(); ++i)
-            if ((mask >> i) & 1U) {
+        for (std::size_t i = 0; i < arcs.size(); ++i) {
+            if (((mask >> i) & 1U) != 0u) {
                 auto [from, to] = arcs[i];
                 if (taken[from] || taken[to]) {
                     valid = false;
@@ -142,15 +151,18 @@ void matching() {
                 }
                 taken[from] = taken[to] = true;
             }
-        if (valid)
+        }
+        if (valid) {
             optimal = (std::max)(optimal, static_cast<std::size_t>(std::popcount(mask)));
+        }
     }
     std::array<std::size_t, 6> mate{};
     boost::edmonds_maximum_cardinality_matching(graph, mate.data());
     BOOST_TEST_EQ(boost::matching_size(graph, mate.data()), optimal);
     for (std::size_t i = 0; i < mate.size(); ++i) {
-        if (!BOOST_TEST(mate[i] < mate.size()))
+        if (!BOOST_TEST(mate[i] < mate.size())) {
             return;
+        }
         BOOST_TEST(mate[mate[i]] == i && edge(i, mate[i], graph).second);
     }
 }
@@ -160,25 +172,25 @@ void bridge() {
     using model = boost::adjacency_list<boost::vecS, boost::vecS, boost::undirectedS,
                                         boost::no_property, std::size_t>;
     model graph(6);
-    for (std::size_t base : {0U, 3U}) {
+    for (std::size_t const base : {0U, 3U}) {
         add_edge(base, base + 1, graph);
         add_edge(base + 1, base + 2, graph);
         add_edge(base + 2, base, graph);
     }
     auto link = add_edge(2, 3, graph).first;
     std::vector<std::size_t> points;
-    auto count = boost::biconnected_components(graph, get(boost::edge_bundle, graph),
-                                               std::back_inserter(points))
-                     .first;
+    auto const count = boost::biconnected_components(graph, get(boost::edge_bundle, graph),
+                                                     std::back_inserter(points))
+                           .first;
     std::ranges::sort(points);
     BOOST_TEST((points == std::vector<std::size_t>{2, 3}));
     BOOST_TEST_EQ(count, 3U);
-    auto all = edges(graph);
+    auto const all = edges(graph);
     BOOST_TEST_EQ(
         std::count_if(all.first, all.second, [&](auto item) { return graph[item] == graph[link]; }),
         1);
     std::array<double, 6> centrality{};
-    auto values =
+    auto const values =
         boost::make_iterator_property_map(centrality.begin(), get(boost::vertex_index, graph));
     boost::brandes_betweenness_centrality(graph, boost::centrality_map(values));
     BOOST_TEST(centrality[2] == centrality[3] && centrality[2] > centrality[0]);
@@ -190,14 +202,15 @@ void bridge() {
 void compact() {
     using model = boost::adjacency_list<boost::vecS, boost::vecS, boost::bidirectionalS,
                                         std::size_t, std::size_t>;
-    model graph(4), copy;
+    model graph(4);
+    model copy;
     graph[0] = 17;
     graph[3] = 20;
     add_edge(0, 3, 9, graph);
     add_edge(0, 3, 7, graph);
     add_edge(1, 3, 8, graph);
-    auto view = boost::make_filtered_graph(graph, boost::keep_all{},
-                                           [](auto v) { return v == 0 || v == 3; });
+    auto const view = boost::make_filtered_graph(graph, boost::keep_all{},
+                                                 [](auto v) { return v == 0 || v == 3; });
     std::array<std::size_t, 4> remap{};
     boost::copy_graph(view, copy, boost::orig_to_copy(remap.data()));
     BOOST_TEST_EQ(num_vertices(copy), 2U);
@@ -205,7 +218,7 @@ void compact() {
     BOOST_TEST_EQ(copy[remap[0]], 17U);
     BOOST_TEST_EQ(copy[remap[3]], 20U);
     std::vector<std::size_t> ids;
-    auto visited = webcpp::intrusive::for_each_out_edge(
+    auto const visited = webcpp::intrusive::for_each_out_edge(
         copy, remap[0], [&](auto item, auto to) -> boost::system::result<void> {
             BOOST_TEST_EQ(to, remap[3]);
             ids.push_back(copy[item]);
@@ -215,13 +228,16 @@ void compact() {
     std::ranges::sort(ids);
     BOOST_TEST((ids == std::vector<std::size_t>{7, 9}));
 }
-}  // namespace
 
-int main() {
+void run_tests() {
     spanning();
     flow();
     matching();
     bridge();
     compact();
-    return boost::report_errors();
+}
+}  // namespace
+
+int main() {
+    return webcpp::test::checked_main(run_tests);
 }

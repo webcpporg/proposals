@@ -11,7 +11,9 @@
 #include <webcpp/intrusive/config.hpp>
 
 #include <webcpp/intrusive/algorithm.hpp>
+#include <webcpp/intrusive/bit_vector.hpp>
 #include <webcpp/intrusive/cache.hpp>
+#include <webcpp/intrusive/compressed_sparse.hpp>
 #include <webcpp/intrusive/consistency.hpp>
 #include <webcpp/intrusive/cursor.hpp>
 #include <webcpp/intrusive/dense.hpp>

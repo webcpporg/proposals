@@ -26,7 +26,7 @@
 #include <webcpp/intrusive/trees/operations.hpp>
 
 namespace webcpp::intrusive::trees {
-/** Check that the next ordered insertion fits before invoking a leaf operation. */
+/** Extend a level table by one ordered leaf with a single publication. */
 template <>
 struct growth_traits<append_only, level_layout> {
     /**
@@ -49,54 +49,73 @@ struct growth_traits<append_only, level_layout> {
         }
         return topology_traits<binary_topology>::carries(leaf_total);
     }
+
+    /**
+     Append one input to a frontier selected through `frontier_access`.
+
+     Check capacity before converting the leaf. Combine the lower occupied
+     peaks as left children in increasing height order. Publish the final
+     carry once, after every conversion and combination has succeeded.
+
+     @tparam State Writable table or adapted frontier.
+     @tparam Ref Input accepted by the bound rules or a ready commitment.
+     @tparam Parent Ordered operation on two commitments at the same height.
+     @param open_roots Prefix to extend.
+     @param leaf_input Input forwarded to the conversion or commitment constructor.
+     @param combine_nodes Operation receiving child height, left child and right child.
+     @pre The operation agrees with the existing peaks and any bound rules.
+     Neither the input nor the callbacks may mutate the table or retain child references.
+     @return Success, the count or capacity error from `next_level`, invalid state
+     for a missing peak, or the original conversion or parent error.
+     @post Failure preserves the prefix and its iterators. Success adds one leaf
+     and invalidates prior peak references and iterators.
+     @note Constant temporary storage and one combination per trailing one bit.
+    */
+    template <appendable_frontier State, class Ref, ordered_parent<frontier_value_t<State>> Parent>
+        requires webcpp::intrusive::detail::accepts_leaf<State, Ref> ||
+                 (webcpp::intrusive::detail::external_rules<State> &&
+                  std::constructible_from<frontier_value_t<State>, Ref> &&
+                  std::is_nothrow_move_constructible_v<frontier_value_t<State>>)
+    [[nodiscard]] static boost::system::result<void> append(State& open_roots, Ref&& leaf_input,
+                                                            Parent&& combine_nodes) {
+        auto& peak_table = frontier_access<State>::access(open_roots);
+        auto const leaf_total = std::as_const(peak_table).leaf_count();
+        auto const destination = next_level(leaf_total, peak_table.leaf_capacity());
+        if (!destination) {
+            return destination.error();
+        }
+        auto const carry_level = *destination;
+        std::optional<frontier_value_t<State>> carried_value;
+        if constexpr (requires {
+                          std::as_const(open_roots).traits().leaf(std::forward<Ref>(leaf_input));
+                      }) {
+            auto next_leaf = std::as_const(open_roots).traits().leaf(std::forward<Ref>(leaf_input));
+            if (!next_leaf.has_value()) {
+                return next_leaf.error();
+            }
+            carried_value.emplace(std::move(*next_leaf));
+        } else {
+            carried_value.emplace(std::forward<Ref>(leaf_input));
+        }
+        for (std::size_t child_level = 0; child_level < carry_level; ++child_level) {
+            auto const* left_child = std::as_const(peak_table).peak(std::as_const(child_level));
+            if (!left_child) {
+                return error::invalid_state;
+            }
+            auto next_parent = std::invoke(combine_nodes, std::as_const(child_level), *left_child,
+                                           std::as_const(*carried_value));
+            if (!next_parent.has_value()) {
+                return next_parent.error();
+            }
+            carried_value.emplace(std::move(*next_parent));
+        }
+        peak_table.publish(carry_level, std::move(*carried_value));
+        return {};
+    }
 };
 }  // namespace webcpp::intrusive::trees
 
 namespace webcpp::intrusive {
-namespace detail {
-/** Stages a carry in a local commitment and publishes it only after success. */
-template <appendable_frontier State, class Ref, ordered_parent<frontier_value_t<State>> Parent>
-    requires std::is_nothrow_move_constructible_v<frontier_value_t<State>>
-[[nodiscard]] boost::system::result<void> carry_leaf(State& open_roots, Ref&& leaf_input,
-                                                     Parent&& combine_nodes) {
-    auto& peak_table = frontier_access<State>::access(open_roots);
-    auto const leaf_total = std::as_const(peak_table).leaf_count();
-    auto const destination = trees::growth_traits<append_only, level_layout>::next_level(
-        leaf_total, peak_table.leaf_capacity());
-    if (!destination) {
-        return destination.error();
-    }
-    auto const next_level = *destination;
-    std::optional<frontier_value_t<State>> carried_value;
-    if constexpr (requires {
-                      std::as_const(open_roots).traits().leaf(std::forward<Ref>(leaf_input));
-                  }) {
-        auto next_leaf = std::as_const(open_roots).traits().leaf(std::forward<Ref>(leaf_input));
-        if (!next_leaf) {
-            return next_leaf.error();
-        }
-        carried_value.emplace(std::move(*next_leaf));
-    } else {
-        carried_value.emplace(std::forward<Ref>(leaf_input));
-    }
-    for (std::size_t child_level = 0; child_level < next_level; ++child_level) {
-        auto const* left_child = std::as_const(peak_table).peak(std::as_const(child_level));
-        if (!left_child) {
-            return error::invalid_state;
-        }
-        auto next_parent = std::invoke(combine_nodes, std::as_const(child_level), *left_child,
-                                       std::as_const(*carried_value));
-        if (!next_parent) {
-            return next_parent.error();
-        }
-        carried_value.emplace(std::move(*next_parent));
-    }
-    peak_table.publish(next_level, std::move(*carried_value));
-    return {};
-}
-
-}  // namespace detail
-
 /**
     Appends a ready commitment using an explicit parent operation.
 
@@ -131,7 +150,8 @@ template <appendable_frontier State, ordered_parent<frontier_value_t<State>> Par
 [[nodiscard]] boost::system::result<void> append(
     State& open_roots, std::type_identity_t<frontier_value_t<State>> next_leaf,
     Parent&& combine_nodes) {
-    return detail::carry_leaf(open_roots, std::move(next_leaf), combine_nodes);
+    return trees::growth_traits<append_only, level_layout>::append(open_roots, std::move(next_leaf),
+                                                                   combine_nodes);
 }
 
 /**
@@ -171,7 +191,8 @@ template <appendable_frontier State, class Ref>
                                              value_type const& right_child) {
         return tree_rules.parent(child_level, left_child, right_child);
     };
-    return detail::carry_leaf(open_roots, std::forward<Ref>(leaf_input), combine_nodes);
+    return trees::growth_traits<append_only, level_layout>::append(
+        open_roots, std::forward<Ref>(leaf_input), combine_nodes);
 }
 
 namespace detail {

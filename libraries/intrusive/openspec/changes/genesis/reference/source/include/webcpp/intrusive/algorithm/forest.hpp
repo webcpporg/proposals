@@ -24,6 +24,7 @@
 #include <initializer_list>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -31,6 +32,18 @@
 #include <utility>
 
 namespace webcpp::intrusive {
+
+namespace detail {
+/** Compare occupancy before values, without invoking an overload on the wrapper. */
+template <class T>
+[[nodiscard]] constexpr bool same_peak(std::optional<T> const& left_slot,
+                                       std::optional<T> const& right_slot) {
+    if (left_slot.has_value() != right_slot.has_value()) {
+        return false;
+    }
+    return !left_slot.has_value() || *left_slot == *right_slot;
+}
+}  // namespace detail
 
 /**
  Addresses a subtree by its height and horizontal offset in a binary forest.
@@ -179,7 +192,7 @@ struct forest_stump {
     */
     [[nodiscard]] bool operator==(forest_stump const& other_state) const {
         return allocated == other_state.allocated &&
-               std::ranges::equal(roots(), other_state.roots());
+               std::ranges::equal(roots(), other_state.roots(), detail::same_peak<T>);
     }
 };
 
@@ -376,7 +389,7 @@ template <class T, class Parent>
         auto const& left_value = root_slots[--remaining_count];
         if (left_value) {
             auto next_value = node_parent(*left_value, std::as_const(new_leaf));
-            if (!next_value) {
+            if (!next_value.has_value()) {
                 return next_value.error();
             }
             new_leaf = std::move(*next_value);
@@ -519,6 +532,8 @@ struct forest_work {
         }
     };
 
+    // Construct each supplied commitment in place. Converting T to optional<T>
+    // could invoke an application conversion that discards a present value.
     /** Validate and sort one batch of original claims without disturbing earlier batches. */
     [[nodiscard]] boost::system::result<void> stage_claims(
         forest_stump<T> const& trusted_state, std::span<forest_claim<T> const> input_nodes,
@@ -535,7 +550,7 @@ struct forest_work {
             }
             if (!push({
                     .origin = node_address,
-                    .value = input_node.value,
+                    .value = std::optional<T>{std::in_place, input_node.value},
                     .deleted = mark_delete,
                     .target = !mark_delete,
                 })) {
@@ -561,11 +576,14 @@ struct forest_work {
             return sibling_id;
         }
         auto sibling_value = next_sibling(opposite_side);
-        if (!sibling_value) {
+        if (!sibling_value.has_value()) {
             return sibling_value.error();
         }
         auto const new_index = used;
-        if (!push({.origin = opposite_side, .value = std::move(*sibling_value)})) {
+        if (!push({
+                .origin = opposite_side,
+                .value = std::optional<T>{std::in_place, std::move(*sibling_value)},
+            })) {
             return error::insufficient_capacity;
         }
         return new_index;
@@ -602,7 +620,8 @@ struct forest_work {
             auto const row_width = trusted_state.allocated >> node_position.height;
             if ((row_width & 1u) != 0 && node_position.offset == row_width - 1) {
                 auto const peak_rank = static_cast<std::size_t>(std::popcount(row_width >> 1u));
-                bool const peak_matches = trusted_state.peaks[peak_rank] == current_node.value;
+                bool const peak_matches =
+                    detail::same_peak(trusted_state.peaks[peak_rank], current_node.value);
                 root_match = root_match && peak_matches;
                 continue;
             }
@@ -617,17 +636,17 @@ struct forest_work {
             bool const on_right = (node_position.offset & 1u) != 0;
             auto const& first_node = on_right ? slots[*sibling_id] : current_node;
             auto const& second_node = on_right ? current_node : slots[*sibling_id];
-            if (!first_node.value || !second_node.value) {
+            if (!first_node.value.has_value() || !second_node.value.has_value()) {
                 return error::missing_node;
             }
             auto parent_value = node_parent(*first_node.value, *second_node.value);
-            if (!parent_value) {
+            if (!parent_value.has_value()) {
                 return parent_value.error();
             }
             forest_position const above_node{node_position.height + 1, node_position.offset / 2};
             if (!push({
                     .origin = above_node,
-                    .value = std::move(*parent_value),
+                    .value = std::optional<T>{std::in_place, std::move(*parent_value)},
                     .links = {.expanded = true},
                 })) {
                 return error::insufficient_capacity;
@@ -785,7 +804,7 @@ struct forest_transaction {
         for (auto const& source_cell : path_nodes) {
             if (ledger.used > 0 && ledger.slots[ledger.used - 1].origin == source_cell.origin) {
                 auto& prior_cell = ledger.slots[ledger.used - 1];
-                if (prior_cell.value != source_cell.value) {
+                if (!detail::same_peak(prior_cell.value, source_cell.value)) {
                     return error::conflict;
                 }
                 prior_cell.target |= source_cell.target;
@@ -795,7 +814,7 @@ struct forest_transaction {
                     return error::conflict;
                 }
             } else {
-                if (&ledger.slots[ledger.used] != &source_cell) {
+                if (std::addressof(ledger.slots[ledger.used]) != std::addressof(source_cell)) {
                     ledger.slots[ledger.used] = source_cell;
                 }
                 ++ledger.used;
@@ -832,7 +851,7 @@ struct forest_transaction {
         node_links.right = node_slots[right_id].links.survivor;
         auto const& first_node = node_slots[node_links.left];
         auto const& second_node = node_slots[node_links.right];
-        if (!first_node.value || !second_node.value) {
+        if (!first_node.value.has_value() || !second_node.value.has_value()) {
             if (first_node.value) {
                 node_links.survivor = node_links.left;
             } else if (second_node.value) {
@@ -842,7 +861,7 @@ struct forest_transaction {
             node_links.expanded = false;
         } else if (active_node.deleted) {
             auto next_value = node_parent(*first_node.value, *second_node.value);
-            if (!next_value) {
+            if (!next_value.has_value()) {
                 return next_value.error();
             }
             active_node.value = std::move(*next_value);
@@ -884,7 +903,7 @@ struct forest_transaction {
                                                      Parent const& node_parent) {
         auto const first_leaf = ledger.used;
         for (auto const& new_leaf : new_leaves) {
-            if (!ledger.push({.value = new_leaf, .added = true})) {
+            if (!ledger.push({.value = std::optional<T>{std::in_place, new_leaf}, .added = true})) {
                 return error::insufficient_capacity;
             }
         }
@@ -904,21 +923,21 @@ struct forest_transaction {
             while (((allocated >> node_height) & 1u) != 0) {
                 auto const prior_id = peaks[node_height++];
                 auto& prior_peak = ledger.slots[prior_id];
-                if (!prior_peak.value) {
+                if (!prior_peak.value.has_value()) {
                     prior_peak.destroyed = true;
                     continue;
                 }
                 auto const& new_peak = ledger.slots[current_id];
-                if (!new_peak.value) {
+                if (!new_peak.value.has_value()) {
                     return error::missing_node;
                 }
                 auto joined_value = node_parent(std::as_const(*prior_peak.value), *new_peak.value);
-                if (!joined_value) {
+                if (!joined_value.has_value()) {
                     return joined_value.error();
                 }
                 prior_peak.added = true;
                 if (!ledger.push({
-                        .value = std::move(*joined_value),
+                        .value = std::optional<T>{std::in_place, std::move(*joined_value)},
                         .added = true,
                         .links = {.left = prior_id, .right = current_id, .expanded = true},
                     })) {

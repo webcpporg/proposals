@@ -147,12 +147,12 @@ Each measurement used a warmup and 256 streams. Median and nearest-rank
 [cols="1,3,2,2,2",options="header"]
 |===
 |Compiler |Client |Code bytes |Median ns |p95 ns
-|GCC |C17 |6354 |34746 |42388
-|GCC |{cpp}23 |21042 |34883 |39059
-|GCC |{cpp}23, exceptions off |17938 |35277 |38946
-|Clang |C17 |9554 |34868 |40141
-|Clang |{cpp}23 |15282 |34106 |41433
-|Clang |{cpp}23, exceptions off |14802 |35055 |38744
+|GCC |C17 |6354 |34132 |37700
+|GCC |{cpp}23 |21042 |35189 |42220
+|GCC |{cpp}23, exceptions off |17938 |34348 |37230
+|Clang |C17 |9554 |33917 |37235
+|Clang |{cpp}23 |15314 |34441 |37978
+|Clang |{cpp}23, exceptions off |14834 |33970 |38339
 |===
 
 This local Linux x86-64 run used an Intel Xeon Platinum 8573C,
@@ -166,7 +166,7 @@ unless marked otherwise. Neither instrumentation nor console I/O was timed.
 
 Look in the right column of the saved listings. GCC compares the count
 with fifteen at `5f14` in the main evaluation function. Clang compares the
-count with a computed capacity at `3fa5` in the separate carry helper.
+count with a computed capacity at `3fc5` in the separate carry helper.
 After rejecting a full table, both compilers invert the count and count
 its trailing zero bits. For example, binary 0011 becomes 1100 in four
 bits, which ends in two zeros.
@@ -174,8 +174,8 @@ bits, which ends in two zeros.
 [cols="2,2,2",options="header"]
 |===
 |Operation |GCC |Clang
-|Invert the bits |`5f29: not rax` |`3fae: not rax`
-|Count trailing zeros |`5f34: tzcnt rax,rax` |`3fb1: tzcnt r12,rax`
+|Invert the bits |`5f29: not rax` |`3fce: not rax`
+|Count trailing zeros |`5f34: tzcnt rax,rax` |`3fd1: tzcnt r12,rax`
 |===
 
 The addresses are hexadecimal. The rows pick out just those two
@@ -193,11 +193,11 @@ flag. On this build the optional adds an engagement flag at byte 33
 Those offsets describe this executable. The library relies on the
 optional interface and makes no assumption about its representation.
 
-In Clang's carry loop, `3fe0` compares the level with the span length.
-At `3fed` the program checks the engagement byte before using the left
-child. Either failure reaches `4173`. At `4015` it calls the Bitcoin
-parent operation. Only after every parent has succeeded does `4081`
-mark the new slot live. The loop at `4090` retires the consumed slots.
+In Clang's carry loop, `4000` compares the level with the span length.
+At `400d` the program checks the engagement byte before using the left
+child. Either failure reaches `4193`. At `4035` it calls the Bitcoin
+parent operation. Only after every parent has succeeded does `40a1`
+mark the new slot live. The loop at `40b0` retires the consumed slots.
 GCC also checks a live slot at `5fab`. The compiler resolved the storage
 type, yet both programs still guard access to the caller's data.
 
@@ -218,11 +218,11 @@ see which functions were inlined. In the Genesis reference,
 and replay commands. The measurements cover this workload and host.
 The choice of compiler, target and digest provider can change the result.
 
-Compare C17 with the default {cpp}23 build. The absolute difference
-between CPU medians per stream is 137 ns for GCC and 762 ns for Clang.
-Across those four clients, the distance from each median to its own
-95th percentile ranges from 4,176 to 7,642 ns.
+Subtract the C17 CPU median from the default {cpp}23 median per stream.
+The result is +1,057 ns with GCC and +524 ns with Clang. Across these four
+clients, the distance from a median to its own 95th percentile ranged
+from 3,318 to 7,031 ns.
 
-The elapsed measurements include waiting for other work on this host.
-A repeat on an otherwise idle host is appropriate before attributing
-small differences to the abstraction.
+The timing driver ran on logical CPU 4 without overlapping project builds.
+The host is shared. Batch means still varied considerably. These measurements
+do not isolate the cost of any one abstraction or establish a speed ranking.

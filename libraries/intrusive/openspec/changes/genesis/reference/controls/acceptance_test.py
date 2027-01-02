@@ -27,13 +27,17 @@ class AcceptanceTests(unittest.TestCase):
     def test_structural_targets(self):
         tests, _ = audit.verify.targets()
         count = len(list((audit.verify.SRC / "include").rglob("*.hpp")))
-        self.assertEqual(Counter(tests.values()), {"compile": count, "run": 84, "example": 12})
+        self.assertEqual(Counter(tests.values()), {"compile": count, "run": 106, "example": 31})
         for name in ("tree", "basic_tree", "incremental_tree", "dense_tree",
                      "sparse_tree", "mmr_tree", "trees-make_tree", "trees-traits",
-                     "trees-options", "trees-concepts", "trees-operations", "trees-slots"):
+                     "trees-options", "trees-concepts", "trees-operations", "trees-slots",
+                     "algorithm-prefix", "trees-concepts-key", "bit_vector", "radix_tree",
+                     "bucket_tree", "compressed_sparse", "compressed_sparse_tree", "succinct"):
             self.assertEqual(tests["alone-intrusive-" + name], "compile")
-        self.assertEqual(tests["tree_test"], "run")
-        self.assertEqual(tests["tree_test_no_exceptions"], "run")
+        for name in ("tree_test", "structural_state", "individual_algorithms", "individual_traits"):
+            with self.subTest(program=name):
+                self.assertEqual(tests[name], "run")
+                self.assertEqual(tests[name + "_no_exceptions"], "run")
         self.assertEqual(tests["example/tree"], "example")
 
     def test_registered_headers(self):

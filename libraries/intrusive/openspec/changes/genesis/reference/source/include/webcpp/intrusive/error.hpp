@@ -16,6 +16,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 
 namespace webcpp::intrusive {
 /// Identify a failed structural operation.
@@ -49,7 +50,7 @@ class structural_category final : public boost::system::error_category {
             "cycle detected",     "depth exceeded",        "already linked", "wrong owner",
             "missing node",       "conflicting records",   "stale snapshot",
         };
-        return error_number > 0 && error_number <= static_cast<int>(error::stale)
+        return error_number > 0 && error_number <= std::to_underlying(error::stale)
                    ? descriptions[error_number - 1]
                    : "unknown webcpp.intrusive error";
     }
@@ -100,7 +101,7 @@ inline constexpr structural_category structural_errors{};
 /// @param error_value Structural error to convert.
 /// @return An error code in the webcpp.intrusive category.
 [[nodiscard]] inline boost::system::error_code make_error_code(error error_value) noexcept {
-    return {static_cast<int>(error_value), category()};
+    return {std::to_underlying(error_value), category()};
 }
 }  // namespace webcpp::intrusive
 

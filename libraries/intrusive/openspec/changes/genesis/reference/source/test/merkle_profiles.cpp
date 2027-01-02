@@ -22,6 +22,7 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/intrusive/options.hpp>
 #include <boost/system/result.hpp>
+#include "support/checked_main.hpp"
 
 #include <algorithm>
 #include <array>
@@ -218,7 +219,8 @@ void input_failures() {
     fail_at = calls + 1;
     BOOST_TEST(torrent.unpaired(1, digest{}).error() == wh::error::backend_failure);
     ct_api::basic_rfc9162<observed_provider> const log{
-        .crypto = {.calls = calls, .fail_at = fail_at}};
+        .crypto = {.calls = calls, .fail_at = fail_at},
+    };
     fail_at = calls + 1;
     BOOST_TEST(log.leaf({}).error() == wh::error::backend_failure);
 }
@@ -306,12 +308,17 @@ void transparency() {
 }
 }  // namespace
 
-int main() {
+namespace {
+void run_tests() {
     bitcoin();
     failures();
     input_failures();
     bittorrent();
     forest();
     transparency();
-    return boost::report_errors();
+}
+}  // namespace
+
+int main() {
+    return webcpp::test::checked_main(run_tests);
 }

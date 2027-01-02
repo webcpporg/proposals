@@ -1,0 +1,7 @@
+10 Boost iterator definitions, standalone replacement rejected
+552 declarations including hidden friend operators
+constant 2
+construction 6
+executed 438
+negative 106
+Rejected a missing instantiation, missing execution and a new untested member

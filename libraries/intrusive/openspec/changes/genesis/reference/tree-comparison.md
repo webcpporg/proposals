@@ -215,31 +215,33 @@ counterpart iterates over the input fields at a single update site,
 
 Use the hexadecimal addresses in the saved listings to follow the helpers.
 The short label `[hash_provider]` groups symbols whose full template
-names contain the provider. In the Clang listing `4200` is the Bitcoin
-`parent` operation and `4370` is the digest provider it calls. In the GCC
+names contain the provider. In the Clang listing `4220` is the Bitcoin
+`parent` operation and `4390` is the digest provider it calls. In the GCC
 listing `21a0` and `5400` are the cold and main regions of the provider.
 
 Follow the destination height from the binary carry to its machine code.
 In the C++ column, GCC checks the limit of fifteen at `5f14` and branches
-at `5f18`. Clang checks against a computed capacity at `3fa5` and branches at
-`3fa8`. Both invert the count with `not` and then use the instruction that
+at `5f18`. Clang checks against a computed capacity at `3fc5` and branches at
+`3fc8`. Both invert the count with `not` and then use the instruction that
 GNU objdump prints as `tzcnt`. Counting the low zero bits in the inverted
 count gives the number of trailing ones in the original count. GCC emits
-these instructions at `5f29` and `5f34`, Clang at `3fae` and `3fb1`.
+these instructions at `5f29` and `5f34`, Clang at `3fce` and `3fd1`.
 The C control tests its occupancy flags. Both strategies agree on the
 completed pairs for every prefix.
 
 GCC inlines the carry in `evaluate` and calls `final_root` at `62f9`.
 Its call at `6338` goes to `__popcountdi2@plt` to report the peak count.
-Clang keeps direct calls to `carry_leaf` and `final_root` at `2c23` and
+Clang keeps direct calls to `growth_traits::append` and `final_root` at `2c23` and
 `2c57` respectively in the C++ entry point.
 Both have fixed destinations. The indirect call at `2d48` belongs to
 error handling after an unsuccessful append. Choosing the tree topology
 does not require that call. The GCC executable with exceptions also retains
 9,502 bytes for `boost::system::error_code::what()`. Linked size includes
-such diagnostics even in runs where each insertion succeeds. The gap
-between wall and CPU medians in this run shows why small timing differences
-on a shared host are insufficient to establish the cost of an abstraction.
+such diagnostics even in runs where each insertion succeeds. The QLT replay used
+logical CPU 4 without concurrent project builds. Wall and CPU medians
+were close, but the upper tail of the batch means varied considerably.
+The six clients produced 126 timing samples. All measured `.text`
+fingerprints and backend traces matched the ELM revision.
 
 ## Reading the reports
 

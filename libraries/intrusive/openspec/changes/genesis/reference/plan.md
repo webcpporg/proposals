@@ -89,7 +89,7 @@ integration commits. Local validation is recorded independently.
 
 1. In a disposable configured WebCPP checkout, expose source as
    `libs/intrusive`. Use the B2 and reporter commands in [the runbook](validation.md).
-   Check 55 isolated includes, 42 programs in both modes and twelve examples
+   Check 63 isolated includes, 53 programs in both modes and 31 examples
    in each lane. Run isolation, comparison and pinned-corpus checks separately.
 2. Inspect the machine-readable report, the gcov tables and the source hash
    inventory. Preserve any failing assertion and add a regression test before
@@ -99,7 +99,7 @@ integration commits. Local validation is recorded independently.
 
 1. Render the [guide](source/doc/intrusive.adoc) and the reference. Validate
    tagged excerpts with review_examples.py and the B2 comparison tests.
-2. Run the three release benchmarks in correctness mode first. Check
+2. Run the six release benchmarks in correctness mode first. Check
    [benchmarks.md](benchmarks.md) and [navigation-benchmarks.md](navigation-benchmarks.md)
    for input generation and measurement limitations. Compare matching roots
    and operation counts before comparing timing.
@@ -168,3 +168,71 @@ interoperability inputs in [the review](acceptance-review.md).
    Cross each dense layout with records and columns. Check external arenas.
 3. Walk through the selector in the guide. Compare optimized consumers under
    GCC and Clang and retain evidence of differences as well as equalities.
+
+## Task 3.11 - Evaluate trie representations
+
+1. Audit existing slot, path and iteration rules and reproduce the frozen corpus.
+2. Specify read and edit capabilities, bit semantics, selection and layout. Run the
+   radix differential suite and time the direct controls.
+3. Compare terminal and full compression, checkpoints and logical proofs.
+4. Check rank, select, burst and hash buckets, LOUDS and static construction.
+5. Compare executable examples, portability, memory, coverage and assembly.
+   Keep a separate record of the experimental scenarios.
+
+## Task 3.12 - Audit unobserved outcomes
+
+1. Freeze the input headers. Reproduce each commitment regression against the unmodified code.
+2. Exercise an incomplete dense view and a separately budgeted 64-bit compact plan.
+3. Review ordinal, generation and table bounds, iterator domains and active frame invariants.
+4. Rebuild the native coverage sets, compare optimized clients, and reconcile each missing
+   source coordinate with its executable test or documented constraint.
+
+## Task 3.13 - Preserve structural semantics across clients
+
+Complete REV-001 through REV-012 in order. Begin with a frozen reproducer, retain
+the eight regression cases, then audit other operators. Verify paired children,
+record reconciliation, unique-suffix counting and numeric preflight. Run assertion
+diagnostics independently of unit and compile-time checks. Compare release code,
+then collect new profiles and reconcile remaining decisions.
+
+Review the [twelve cases and results](review12.md) in order. Verify the
+[per-trait contract](individual-traits.md) and
+[per-overload cases](individual-algorithms.md). Run the inventory's
+negative controls to catch drift. Keep the raw profile even when separate
+compile-time and boundary checks prove a property.
+
+## Task 3.14 - Check primary elements and ordered growth
+
+Check ELM-001 through ELM-008. Compile the element matrix against each binding,
+exercise the position and stored-value APIs with distinct types, verify linked
+and projected traversal and call both growth traits directly. Compare optimized
+append clients and rerun the registered tests. Keep earlier results dated by
+their own input manifests.
+Check saved values and references independently of iterator movement, including
+reverse traversal and postincrement. Track public member overloads separately
+from execution counts of compiler-generated functions.
+
+## Task 3.15 - Review the public iterator interface and current evidence
+
+Check QLT-001 through QLT-007. Replay the original twenty translation units
+with the same checks. Count distinct source coordinates and rules, then report
+any additional findings separately. Inspect the Boost bases of all custom
+iterators in the Clang syntax tree and reject a standalone replacement.
+Exercise both exception configurations and verify the full register of
+current members. Retain the source coordinates and explanations for uncovered
+outcomes. Isolate the protected C and C++ timing run from concurrent builds.
+Document the operator contract separately from the optimized code.
+
+## Task 3.16 - Check conversions and full static analysis
+
+Check ANA-001 through ANA-006. Use independent assertions for const lvalues and
+temporaries. Test each with a deliberately explicit conversion in a disposable
+copy. Check numeric codes, both MMR bases and a high postorder value. Record
+the historical LLVM 23 failures separately from the LLVM 24 replay. Analyze every
+source under the candidate and a public-header aggregate twice. Keep the
+project check set and warning severity. Run functional replays for altered
+consumers. Report blocked platforms and outstanding diagnostics.
+Exercise readers that modify their coordinates. Verify that the exception
+boundary reports failure, then compare the complete client inventory in
+both modes. Require the focused and full scans to identify the same LLVM 24
+executable. Retain the WebCPP license notice in the generated aggregate.

@@ -1,0 +1,25 @@
+test_cases (__main__.Checks.test_cases) ... ok
+test_lane (__main__.Checks.test_lane) ... ok
+test_measurement (__main__.Checks.test_measurement) ... ok
+test_probes (__main__.Checks.test_probes) ... ok
+test_source (__main__.Checks.test_source) ... ok
+test_static_budget (__main__.Checks.test_static_budget) ... ok
+test_succinct_replay (__main__.Checks.test_succinct_replay) ... ok
+test_wasi_dictionary_plan (__main__.Checks.test_wasi_dictionary_plan) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.386s
+
+OK
+Release 200 checks per compiler, Chromium 137 programs
+graph 12 matching configurations and output fields
+sparse 34 matching configurations and output fields
+sequence 18 matching configurations and output fields
+Verified 205 build inputs and 37 experimental scenarios
+PFX=8 CMP=10 BKT=5 DIC=2 BIT=4 SUC=8
+test_delta (__main__.Coverage.test_delta) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+OK

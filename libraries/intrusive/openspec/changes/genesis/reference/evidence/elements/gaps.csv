@@ -1,0 +1,24 @@
+id,header,rev012,current,missing,source,explanation
+C01,intrusive/algorithm/fold_hashes.hpp,236:9,236:9,false,BOOST_ASSERT(current_slot.has_value());,read_child already checked the top and callbacks may not change the frame span.
+C02,intrusive/algorithm/forest.hpp,608:16,608:16,false,while (true) {,The condition of the witness loop is the literal true. The pending cursor and errors terminate it.
+C03,intrusive/algorithm/forest.hpp,639:17,639:17,true,if (!first_node.value.has_value() || !second_node.value.has_value()) {,Each accepted first child comes from an in-place claim or sibling or successful parent.
+C04,intrusive/algorithm/forest.hpp,639:50,639:50,true,if (!first_node.value.has_value() || !second_node.value.has_value()) {,The same construction rule holds for the other ordered child. External slots are exclusive.
+C05,intrusive/algorithm/forest.hpp,931:21,931:21,true,if (!new_peak.value.has_value()) {,The running carry starts engaged. An empty old peak preserves it and each successful combine constructs its successor in place.
+C09,intrusive/algorithm/sequence.hpp,189:84,189:84,false,"friend constexpr bool operator==(range_request const&, range_request const&) = default;",Clang attributes member comparisons to a single defaulted equality token. The explicit range mismatch branch has both outcomes.
+C10,intrusive/algorithm/visit_graph.hpp,288:9,288:9,false,BOOST_ASSERT(current_slot.has_value());,prepare_edge returns true only for a live top with a remaining edge. No callback runs before this assertion.
+C12,intrusive/dense.hpp,768:20,778:20,false,BOOST_ASSERT(slot_id.has_value());,The dirty-node filter asserts slot validity on positions drawn from the bound geometry.
+C13,intrusive/dense.hpp,804:17,814:17,false,BOOST_ASSERT(child_ids.has_value());,Every internal position in the validated shape has a pair. The loop enumerates precisely those odd indices.
+C14,intrusive/dense.hpp,807:21,817:21,true,if (!left_value || !right_value) {,In-order validation would have rejected a missing left child at its earlier visit in an unchanged table.
+C15,intrusive/dense.hpp,854:13,864:13,false,BOOST_ASSERT(slot_id.has_value());,"The private writer receives only bound leaf, ancestor or recomputation positions with valid layout offsets."
+C16,intrusive/frontier_iterator.hpp,146:9,146:9,false,BOOST_ASSERT(peak_slot.has_value());,Each occupied bit denotes a live peak. Dereference requires an unchanged table and a current position.
+C17,intrusive/frontier_iterator.hpp,210:83,210:83,false,"friend bool operator==(peak_iterator const&, peak_iterator const&) noexcept = default;",The defaulted comparison shares a source coordinate across members. Traversal already compares equal and distinct levels.
+C18,intrusive/radix.hpp,737:16,741:16,false,while (slot_id != none) {,A legal reverse descent starts at a nonempty root or a present sibling and ends at a leaf before the sentinel.
+C19,intrusive/radix.hpp,833:32,838:32,false,} while (!Nodes && slot_ != none && !owner_->slot_at(slot_).record);,"A decrementable record cursor reaches a previous terminal before the sentinel, even across structural splits."
+C20,intrusive/radix.hpp,1012:74,1023:74,false,return current_ == other_it.current_ && (current_ == none || owner_ == other_it.owner_);,"The same-query comparison requires one binding, so equal non-end slots cannot have different owners."
+C21,intrusive/snapshot.hpp,132:42,132:42,false,return node_id.owner_ == this && node_id.index_ < slots_.size() &&,Only the owning fixed pool issues its opaque slot indices. Reclamation changes liveness or generation without resizing the pool.
+C22,intrusive/sparse.hpp,326:17,326:17,false,BOOST_ASSERT(next_frame.candidate.has_value());,Publication starts only after the leaf and every occupied ancestor have staged candidates.
+C23,intrusive/sparse.hpp,617:13,621:13,false,BOOST_ASSERT(child_frame.candidate.has_value());,"The leaf or the preceding successful ascent has already staged the child candidate, including on erasure."
+C24,intrusive/sparse.hpp,655:13,659:13,false,BOOST_ASSERT(live_value.has_value());,A valid primary cursor dereferences an occupied record and skips released slots.
+C25,intrusive/sparse.hpp,670:20,674:20,false,BOOST_ASSERT(live_value.has_value());,The live-slot filter checks engagement before the range transform reads a value.
+C29,intrusive/succinct.hpp,528:12,528:12,false,return edge_index == edge_count && terminal_id == input_tables.ids.size();,Reaching node E requires at least E edges and the child parser rejects every edge beyond E.
+C31,intrusive/trees/iterator.hpp,25:9,25:9,false,BOOST_ASSERT(live_slot.has_value());,MMR prefixes and compressed tree records or staged candidates must be engaged before read_slot dereferences them.

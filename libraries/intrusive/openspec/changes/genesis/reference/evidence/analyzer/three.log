@@ -1,0 +1,6 @@
+current succinct status=1 diagnostics=2
+current algorithm_forest status=1 diagnostics=2
+23 succinct status=1 diagnostics=2
+23 algorithm_forest status=1 diagnostics=2
+nightly succinct status=0 diagnostics=0
+nightly algorithm_forest status=0 diagnostics=0

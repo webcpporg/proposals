@@ -5,6 +5,8 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 // tag::external-table[]
+#include <webcpp/intrusive/config.hpp>
+
 #include <webcpp/intrusive/algorithm/compute_root.hpp>
 
 #include "fixture.hpp"
@@ -55,7 +57,8 @@ static_assert(wi::resettable_frontier<block_index>);
 
 // end::external-table[]
 
-int main() {
+namespace {
+int run_example() {
     // tag::external-reduction[]
     std::array<btc::commitment, 5> ids{};
     for (std::size_t i = 0; i < ids.size(); ++i) {
@@ -80,4 +83,18 @@ int main() {
     }
     // end::external-reduction[]
     std::printf("External table, %zu leaves. Bitcoin root verified.\n", state.leaf_count());
+    return 0;
+}
+}  // namespace
+
+int main() {
+#ifdef WEBCPP_HAS_EXCEPTIONS
+    try {
+        return run_example();
+    } catch (...) {
+        return 2;
+    }
+#else
+    return run_example();
+#endif
 }

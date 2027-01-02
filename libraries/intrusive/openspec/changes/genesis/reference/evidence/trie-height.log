@@ -1,0 +1,14 @@
+g++ original
+No errors detected.
+exit 0
+g++ overlay
+controls/trie_height.cpp(41): test 'bound_tree.root() == 8u' failed in function 'int main()'
+1 error detected.
+exit 1
+clang-driver original
+No errors detected.
+exit 0
+clang-driver overlay
+controls/trie_height.cpp(41): test 'bound_tree.root() == 8u' failed in function 'int main()'
+1 error detected.
+exit 1

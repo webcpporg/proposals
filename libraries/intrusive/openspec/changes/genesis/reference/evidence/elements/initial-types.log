@@ -1,0 +1,5 @@
+frontier<const>: container-iter 0, container-range 0, iter-legacy 0, range-legacy 0
+mmr<const>: container-iter 0, container-range 0, iter-legacy 1, range-legacy 1
+dense: container-iter 0, container-range 0, iter-legacy 1, range-legacy 1
+radix_index<const>: container-iter 0, container-range 0, iter-legacy 0, range-legacy 0
+succinct<const>: container-iter 0, container-range 0, iter-legacy 0, range-legacy 0

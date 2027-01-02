@@ -10,8 +10,10 @@
 #include <webcpp/intrusive/sparse.hpp>
 
 #include <boost/core/lightweight_test.hpp>
+#include "support/checked_main.hpp"
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdlib>
 #include <memory>
@@ -24,27 +26,38 @@
 namespace forest_api = webcpp::intrusive::examples::utreexo;
 
 namespace {
-std::size_t allocations = 0;
-std::size_t releases = 0;
+struct totals {
+    std::atomic<std::size_t> allocations{};
+    std::atomic<std::size_t> releases{};
+};
+
+static_assert(std::atomic<std::size_t>::is_always_lock_free);
+
+totals& counters() noexcept {
+    static constinit totals counts{};
+    return counts;
+}
 }  // namespace
 
 // The measured types have ordinary alignment. Count C++ scalar and array
 // forms in this executable without interposing the target's C runtime.
 void* operator new(std::size_t size) {
-    auto* block = std::malloc(size ? size : 1);
-    if (!block)
+    auto* block = std::malloc(size == 0 ? 1 : size);
+    if (block == nullptr) {
         std::abort();
-    ++allocations;
+    }
+    ++counters().allocations;
     return block;
 }
 
 void operator delete(void* block) noexcept {
-    if (block)
-        ++releases;
+    if (block != nullptr) {
+        ++counters().releases;
+    }
     std::free(block);
 }
 
-void operator delete(void* block, std::size_t) noexcept {
+void operator delete(void* block, [[maybe_unused]] std::size_t bytes) noexcept {
     ::operator delete(block);
 }
 
@@ -56,7 +69,7 @@ void operator delete[](void* block) noexcept {
     ::operator delete(block);
 }
 
-void operator delete[](void* block, std::size_t) noexcept {
+void operator delete[](void* block, [[maybe_unused]] std::size_t bytes) noexcept {
     ::operator delete(block);
 }
 
@@ -75,70 +88,88 @@ struct buffers {
 
 bool exercise(buffers& data) {
     using namespace webcpp::intrusive::examples::mssmt;
-    if (!fill(data.table))
+    if (!fill(data.table)) {
         return false;
-    branch v0{&data.table, false};
-    zero_table empty{&data.table};
+    }
+    branch const v0{.values = &data.table, .version_one = false};
+    zero_table const empty{&data.table};
     wi::sparse_aos<sum> store{data.slots};
     tree model{store, empty, v0};
-    auto first = leaf("left", 3), second = leaf("right", 5), too_big = leaf("left", UINT64_MAX);
-    if (!first || !second || !too_big)
+    auto first = leaf("left", 3);
+    auto second = leaf("right", 5);
+    auto too_big = leaf("left", UINT64_MAX);
+    if (!first || !second || !too_big) {
         return false;
+    }
     if (!model.insert_or_assign(key{}, *first, data.scratch) ||
         !model.insert_or_assign(key{1}, *second, data.scratch) ||
-        !(model.prove(key{}, data.path) == true))
+        !(model.prove(key{}, data.path) == true)) {
         return false;
+    }
     auto anchor = model.root();
     if (!anchor || !(wi::verify_sparse_inclusion<256>(*anchor, key{}, *first, data.path,
-                                                      wi::lsb_path<256>{}, empty, v0) == true))
+                                                      wi::lsb_path<256>{}, empty, v0) == true)) {
         return false;
+    }
     if (model.insert_or_assign(key{}, *too_big, data.scratch).error() != wi::error::overflow ||
         model.erase(key{}, {}).error() != wi::error::insufficient_capacity ||
-        !(model.root() == *anchor) || !model.erase(key{}, data.scratch))
+        !(model.root() == *anchor) || !model.erase(key{}, data.scratch)) {
         return false;
+    }
     wi::mmr<forest_api::digest> range{data.materialized};
-    auto positioned = [](std::uint64_t, auto const& left, auto const& right) {
+    auto const positioned = [](std::uint64_t, auto const& left, auto const& right) {
         return forest_api::parent{}(left, right);
     };
-    if (!range.append(first->digest, positioned) || !range.append(second->digest, positioned))
+    if (!range.append(first->digest, positioned) || !range.append(second->digest, positioned)) {
         return false;
+    }
     forest_api::stump forest{};
     if (!wi::append_forest(forest, first->digest, forest_api::parent{}) ||
-        !wi::append_forest(forest, second->digest, forest_api::parent{}))
+        !wi::append_forest(forest, second->digest, forest_api::parent{})) {
         return false;
-    std::array<forest_api::claim, 1> removed{{{{0, 1}, second->digest}}};
+    }
+    std::array<forest_api::claim, 1> removed{
+        {{.at = {.height = 0, .offset = 1}, .value = second->digest}},
+    };
     std::array<forest_api::digest, 1> proof_nodes{first->digest};
-    if (!wi::update_forest(forest, {removed, proof_nodes}, {}, {}, {}, data.cells,
-                           forest_api::parent{}))
+    if (!wi::update_forest(forest, {.targets = removed, .siblings = proof_nodes}, {}, {}, {},
+                           data.cells, forest_api::parent{})) {
         return false;
+    }
     wi::snapshot_pool<forest_api::digest> snapshots{data.versions};
-    auto left = snapshots.leaf(first->digest), right = snapshots.leaf(second->digest);
-    if (!left || !right)
+    auto left = snapshots.leaf(first->digest);
+    auto right = snapshots.leaf(second->digest);
+    if (!left || !right) {
         return false;
+    }
     auto root = snapshots.join(*left, *right, forest_api::parent{});
-    if (!root)
+    if (!root) {
         return false;
+    }
     std::array<std::optional<forest_api::digest>, 2> scratch{};
     auto changed = snapshots.replace(*root, 0, second->digest, scratch, forest_api::parent{});
     return changed && snapshots.collect(std::array{*changed}) == 2u;
 }
-}  // namespace
 
-int main() {
+void run_tests() {
     auto storage = std::make_unique<buffers>();
-    auto baseline = allocations;
-    auto previous = releases;
+    auto baseline = counters().allocations.load();
+    auto previous = counters().releases.load();
     void* (*volatile control)(std::size_t) = &::operator new;
     ::operator delete(control(32));
-    BOOST_TEST_EQ(allocations, baseline + 1);
-    BOOST_TEST_EQ(releases, previous + 1);
-    baseline = allocations;
-    previous = releases;
-    auto passed = exercise(*storage);
-    auto calls = allocations - baseline;
-    auto freed = releases - previous;
+    BOOST_TEST_EQ(counters().allocations.load(), baseline + 1);
+    BOOST_TEST_EQ(counters().releases.load(), previous + 1);
+    baseline = counters().allocations.load();
+    previous = counters().releases.load();
+    auto const passed = exercise(*storage);
+    auto const calls = counters().allocations.load() - baseline;
+    auto const freed = counters().releases.load() - previous;
     BOOST_TEST(passed);
     BOOST_TEST_EQ(calls, 0u);
     BOOST_TEST_EQ(freed, 0u);
-    return boost::report_errors();
+}
+}  // namespace
+
+int main() {
+    return webcpp::test::checked_main(run_tests);
 }

@@ -11,10 +11,14 @@
 #include <webcpp/intrusive/config.hpp>
 
 #include <webcpp/intrusive/basic_tree.hpp>
+#include <webcpp/intrusive/bucket_tree.hpp>
+#include <webcpp/intrusive/compressed_sparse_tree.hpp>
 #include <webcpp/intrusive/dense_tree.hpp>
 #include <webcpp/intrusive/incremental_tree.hpp>
 #include <webcpp/intrusive/mmr_tree.hpp>
+#include <webcpp/intrusive/radix_tree.hpp>
 #include <webcpp/intrusive/sparse_tree.hpp>
+#include <webcpp/intrusive/succinct.hpp>
 #include <webcpp/intrusive/trees/concepts.hpp>
 #include <webcpp/intrusive/trees/options.hpp>
 #include <webcpp/intrusive/trees/traits.hpp>

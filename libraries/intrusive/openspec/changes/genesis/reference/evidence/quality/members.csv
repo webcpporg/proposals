@@ -1,0 +1,553 @@
+header,line,owner,member,signature,definition,evidence,test_targets
+intrusive/algorithm/append.hpp,42,trees::growth_traits,next_level,"boost::system::result<std::size_t> (Count, Count)",body,executed,algorithm_frontier algorithm_proofs contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles sequence sequence_bitcoin sequence_bittorrent sequence_outcomes tree_test
+intrusive/algorithm/append.hpp,79,trees::growth_traits,append,"boost::system::result<void> (State &, Ref &&, Parent &&)",body,executed,algorithm_frontier algorithm_proofs contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles sequence sequence_bitcoin sequence_bittorrent sequence_outcomes tree_test
+intrusive/algorithm/consistency.hpp,50,log_interval,valid_for,bool (std::size_t) const noexcept,body,executed,algorithm_proofs consistency individual_algorithms review_walk sequence_outcomes
+intrusive/algorithm/consistency.hpp,81,detail::prefix_route,prefix_route,"void (log_interval, std::size_t) noexcept",body,executed,algorithm_proofs consistency individual_algorithms review_walk sequence_outcomes
+intrusive/algorithm/consistency.hpp,107,detail::prefix_route,size,std::size_t () const noexcept,body,executed,algorithm_proofs consistency individual_algorithms review_walk sequence_outcomes
+intrusive/algorithm/fold_hashes.hpp,112,detail::fold_stack,"~fold_stack<Handle, State, Extent>",void (),body,executed,algorithm_views contract fold individual_algorithms mls walk_outcomes
+intrusive/algorithm/fold_hashes.hpp,120,detail::fold_stack,read_child,boost::system::result<std::optional<Handle>> (Lookup &) const,body,executed,algorithm_views contract fold individual_algorithms mls walk_outcomes
+intrusive/algorithm/fold_hashes.hpp,134,detail::fold_stack,reduce,"boost::system::result<void> (Add &, Value &&)",body,executed,algorithm_views contract fold individual_algorithms mls walk_outcomes
+intrusive/algorithm/fold_hashes.hpp,144,detail::fold_stack,push_node,"boost::system::result<void> (const Handle &, Start &)",body,executed,algorithm_views contract fold individual_algorithms mls walk_outcomes
+intrusive/algorithm/forest.hpp,68,forest_position,operator<=>,std::strong_ordering (const forest_position &) const,defaulted,executed,algorithm_forest forest forest_outcomes individual_algorithms review_outcomes sparse_allocation structural_state
+intrusive/algorithm/forest.hpp,165,forest_stump,roots,auto () & noexcept,body,executed,algorithm_forest forest forest_outcomes individual_algorithms mmr review_outcomes sparse_allocation structural_state
+intrusive/algorithm/forest.hpp,178,forest_stump,roots,auto () const & noexcept,body,executed,algorithm_forest forest forest_outcomes individual_algorithms mmr review_outcomes sparse_allocation structural_state
+intrusive/algorithm/forest.hpp,183,forest_stump,roots,auto () const &&,deleted,negative,individual_traits
+intrusive/algorithm/forest.hpp,193,forest_stump,operator==,bool (const forest_stump<T> &) const,body,executed,algorithm_forest forest forest_outcomes individual_algorithms review_outcomes structural_state
+intrusive/algorithm/forest.hpp,219,forest_claim,operator==,bool (const forest_claim<T> &) const,defaulted,executed,forest forest_outcomes
+intrusive/algorithm/forest.hpp,493,detail::forest_work,push,bool (forest_cell<T>),body,executed,algorithm_forest forest forest_outcomes individual_algorithms review_outcomes sparse_allocation structural_state
+intrusive/algorithm/forest.hpp,511,detail::forest_work::witness_cursor,peek,std::size_t (const forest_work<T> &),body,executed,algorithm_forest forest forest_outcomes individual_algorithms review_outcomes sparse_allocation structural_state
+intrusive/algorithm/forest.hpp,526,detail::forest_work::witness_cursor,consume,void (std::size_t),body,executed,algorithm_forest forest forest_outcomes individual_algorithms review_outcomes sparse_allocation structural_state
+intrusive/algorithm/forest.hpp,538,detail::forest_work,stage_claims,"boost::system::result<void> (const forest_stump<T> &, std::span<const forest_claim<T>>, bool)",body,executed,algorithm_forest forest forest_outcomes individual_algorithms review_outcomes sparse_allocation structural_state
+intrusive/algorithm/forest.hpp,567,detail::forest_work,take_sibling,"boost::system::result<std::size_t> (witness_cursor &, const forest_position &, Source &)",body,executed,algorithm_forest forest forest_outcomes individual_algorithms review_outcomes sparse_allocation structural_state
+intrusive/algorithm/forest.hpp,594,detail::forest_work,authenticate,"boost::system::result<bool> (const forest_stump<T> &, std::span<const forest_claim<T>>, bool, const Parent &, Source &&)",body,executed,algorithm_forest forest forest_outcomes individual_algorithms review_outcomes sparse_allocation structural_state
+intrusive/algorithm/forest.hpp,659,detail::forest_work,verify,"boost::system::result<bool> (const forest_stump<T> &, forest_witness<T>, bool, const Parent &)",body,executed,algorithm_forest forest forest_outcomes individual_algorithms review_outcomes sparse_allocation structural_state
+intrusive/algorithm/forest.hpp,789,detail::forest_transaction,overlay,boost::system::result<void> (const forest_stump<T> &),body,executed,algorithm_forest forest forest_outcomes individual_algorithms review_outcomes sparse_allocation structural_state
+intrusive/algorithm/forest.hpp,827,detail::forest_transaction,find,std::size_t (forest_position) const,body,executed,algorithm_forest forest forest_outcomes individual_algorithms review_outcomes sparse_allocation structural_state
+intrusive/algorithm/forest.hpp,839,detail::forest_transaction,contract_parent,"boost::system::result<void> (cell_type &, const Parent &)",body,executed,algorithm_forest forest forest_outcomes individual_algorithms review_outcomes sparse_allocation structural_state
+intrusive/algorithm/forest.hpp,876,detail::forest_transaction,contract,boost::system::result<void> (const Parent &),body,executed,algorithm_forest forest forest_outcomes individual_algorithms sparse_allocation structural_state
+intrusive/algorithm/forest.hpp,901,detail::forest_transaction,extend,"boost::system::result<void> (std::span<const T>, std::span<const std::size_t>, const Parent &)",body,executed,algorithm_forest forest forest_outcomes individual_algorithms sparse_allocation structural_state
+intrusive/algorithm/forest.hpp,957,detail::forest_transaction,finish,forest_change<T> (),body,executed,algorithm_forest forest forest_outcomes individual_algorithms sparse_allocation structural_state
+intrusive/algorithm/multiproof.hpp,56,proof_context,operator==,bool (const proof_context &) const noexcept,body,executed,algorithm_proofs forest_outcomes individual_algorithms merkle_structures multiproof review_outcomes
+intrusive/algorithm/multiproof.hpp,81,proof_node,operator==,bool (const proof_node<T> &) const,defaulted,executed,forest_outcomes individual_algorithms multiproof
+intrusive/algorithm/multiproof.hpp,111,multiproof_view,size,std::size_t () const noexcept,body,executed,forest_outcomes merkle_structures multiproof review_outcomes
+intrusive/algorithm/prefix.hpp,88,high_bit_first,operator(),"bool (const Bytes &, std::size_t) const noexcept(noexcept(detail::octet_at(key_data, bit_id / 8)))",body,executed,dictionary_outcomes individual_algorithms radix radix_tree review_views
+intrusive/algorithm/prefix.hpp,106,low_bit_first,operator(),"bool (const Bytes &, std::size_t) const noexcept(noexcept(detail::octet_at(key_data, bit_id / 8)))",body,executed,trie_edges
+intrusive/algorithm/root.hpp,106,trees::reduction_traits,fold,boost::system::result<frontier_value_t<State>> (const State &),body,executed,frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles tree_test
+intrusive/algorithm/sequence.hpp,198,range_request,operator==,"bool (const range_request &, const range_request &) noexcept",defaulted,executed,algorithm_proofs individual_algorithms sequence sequence_bittorrent sequence_outcomes
+intrusive/algorithm/sparse.hpp,126,lsb_path,operator(),"bool (const key_type &, std::size_t) const noexcept",body,executed,algorithm_proofs compressed_outcomes compressed_sparse individual_algorithms individual_traits merkle_structures radix_tree sparse sparse_allocation sparse_outcomes tree_test trie_edges
+intrusive/algorithm/visit_graph.hpp,132,detail::visit_stack,pop_frame,void (boost::default_color_type),body,executed,algorithm_views graph_dag graph_network individual_algorithms review_walk walk_outcomes
+intrusive/algorithm/visit_graph.hpp,142,detail::visit_stack,"~visit_stack<Graph, Vertex, ColorMap, Extent>",void (),body,executed,algorithm_views graph_dag graph_network individual_algorithms review_walk walk_outcomes
+intrusive/algorithm/visit_graph.hpp,150,detail::visit_stack,prepare_edge,"boost::system::result<bool> (Observer &, std::size_t)",body,executed,algorithm_views graph_dag graph_network individual_algorithms review_walk walk_outcomes
+intrusive/algorithm/visit_graph.hpp,175,detail::visit_stack,push_vertex,"boost::system::result<void> (const Graph &, const Vertex &, Observer &, std::size_t)",body,executed,algorithm_views graph_dag graph_network individual_algorithms review_walk walk_outcomes
+intrusive/bit_vector.hpp,138,bit_vector_view,bit_vector_view,"void (std::span<const std::uint64_t>, std::size_t) noexcept",body,executed,bit_vector bucket_allocation bucket_extremes bucket_tree dictionary_outcomes succinct succinct_allocation succinct_images trie_edges
+intrusive/bit_vector.hpp,147,bit_vector_view,word_count,std::size_t (std::size_t) noexcept,body,executed,bit_vector bucket_allocation bucket_extremes bucket_tree dictionary_outcomes individual_algorithms succinct succinct_allocation succinct_images succinct_limits64 trie_edges
+intrusive/bit_vector.hpp,156,bit_vector_view,sample_count,std::size_t (std::size_t) noexcept,body,executed,bit_vector succinct_allocation
+intrusive/bit_vector.hpp,164,bit_vector_view,valid,bool () const noexcept,body,executed,bit_vector bucket_allocation bucket_extremes bucket_tree dictionary_outcomes individual_algorithms succinct succinct_allocation succinct_images trie_edges
+intrusive/bit_vector.hpp,172,bit_vector_view,size,std::size_t () const noexcept,body,executed,bit_vector succinct succinct_allocation
+intrusive/bit_vector.hpp,179,bit_vector_view,test,bool (std::size_t) const noexcept,body,executed,bit_vector bucket_allocation bucket_extremes bucket_tree dictionary_outcomes individual_algorithms succinct succinct_allocation succinct_images trie_edges
+intrusive/bit_vector.hpp,189,bit_vector_view,rank1,std::size_t (std::size_t) const noexcept,body,executed,bit_vector bucket_allocation bucket_extremes bucket_tree dictionary_outcomes individual_algorithms succinct succinct_allocation succinct_images trie_edges
+intrusive/bit_vector.hpp,213,bit_vector_view,rank0,std::size_t (std::size_t) const noexcept,body,executed,bit_vector
+intrusive/bit_vector.hpp,223,bit_vector_view,select1,std::size_t (std::size_t) const noexcept,body,executed,bit_vector individual_algorithms succinct succinct_allocation succinct_images
+intrusive/bit_vector.hpp,232,bit_vector_view,select0,std::size_t (std::size_t) const noexcept,body,executed,bit_vector individual_algorithms succinct succinct_allocation succinct_images trie_edges
+intrusive/bit_vector.hpp,240,bit_vector_view,find_first_set,std::size_t () const noexcept,body,executed,bit_vector
+intrusive/bit_vector.hpp,247,bit_vector_view,find_next_set,std::size_t (std::size_t) const noexcept,body,executed,bit_vector
+intrusive/bit_vector.hpp,271,bit_vector_view,indexed,"boost::system::result<bit_vector_view> (std::span<std::size_t>, std::span<std::size_t>, std::span<std::size_t>) const noexcept",body,executed,bit_vector succinct_allocation
+intrusive/bucket_tree.hpp,141,trees::layout_traits,offset,"std::size_t (const bucket_node<Index> &, std::uint8_t) noexcept",body,executed,bucket_allocation bucket_extremes bucket_tree dictionary_outcomes
+intrusive/bucket_tree.hpp,156,trees::layout_traits,offset,"std::size_t (std::size_t, std::uint8_t) noexcept",body,executed,bucket_extremes bucket_tree
+intrusive/bucket_tree.hpp,184,trees::storage_traits,locate,"std::size_t (std::span<const bucket_entry<typename T::value_type>>, std::size_t, std::string_view, std::size_t) noexcept",body,executed,bucket_allocation bucket_extremes bucket_tree dictionary_outcomes individual_traits trie_edges
+intrusive/bucket_tree.hpp,263,detail::bucket_sizing,links,std::size_t (std::size_t) noexcept,body,executed,bucket_allocation bucket_extremes bucket_tree dictionary_outcomes trie_edges
+intrusive/bucket_tree.hpp,690,detail::bucket_dictionary::const_iterator,const_iterator,void (),defaulted,executed,bucket_allocation bucket_extremes bucket_tree dictionary_outcomes trie_edges
+intrusive/bucket_tree.hpp,703,detail::bucket_dictionary,requirements,boost::system::result<bucket_sizes> (size_type) noexcept,body,executed,bucket_tree dictionary_outcomes
+intrusive/bucket_tree.hpp,723,detail::bucket_dictionary,"bucket_dictionary<T, Limit, Layout, Store>",void (Store) noexcept,body,executed,bucket_allocation bucket_extremes bucket_tree dictionary_outcomes trie_edges
+intrusive/bucket_tree.hpp,732,detail::bucket_dictionary,"bucket_dictionary<T, Limit, Layout, Store>","void (const bucket_dictionary<T, Limit, Layout, Store> &)",deleted,negative,individual_traits
+intrusive/bucket_tree.hpp,734,detail::bucket_dictionary,operator=,"bucket_dictionary<T, Limit, Layout, Store> &(const bucket_dictionary<T, Limit, Layout, Store> &)",deleted,negative,individual_traits
+intrusive/bucket_tree.hpp,737,detail::bucket_dictionary,size,size_type () const noexcept,body,executed,bucket_tree dictionary_outcomes
+intrusive/bucket_tree.hpp,740,detail::bucket_dictionary,empty,bool () const noexcept,body,executed,bucket_tree
+intrusive/bucket_tree.hpp,743,detail::bucket_dictionary,capacity,size_type () const noexcept,body,executed,bucket_tree trie_edges
+intrusive/bucket_tree.hpp,746,detail::bucket_dictionary,node_count,size_type () const noexcept,body,executed,bucket_tree
+intrusive/bucket_tree.hpp,749,detail::bucket_dictionary,leaf_count,size_type () const noexcept,body,executed,bucket_tree
+intrusive/bucket_tree.hpp,752,detail::bucket_dictionary,clear,void () noexcept,body,executed,bucket_allocation bucket_extremes bucket_tree dictionary_outcomes trie_edges
+intrusive/bucket_tree.hpp,765,detail::bucket_dictionary,begin,const_iterator () const & noexcept,body,executed,bucket_tree dictionary_outcomes
+intrusive/bucket_tree.hpp,768,detail::bucket_dictionary,end,const_iterator () const & noexcept,body,executed,bucket_allocation bucket_extremes bucket_tree dictionary_outcomes trie_edges
+intrusive/bucket_tree.hpp,771,detail::bucket_dictionary,cbegin,const_iterator () const & noexcept,body,executed,bucket_tree
+intrusive/bucket_tree.hpp,774,detail::bucket_dictionary,cend,const_iterator () const & noexcept,body,executed,bucket_tree
+intrusive/bucket_tree.hpp,777,detail::bucket_dictionary,begin,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/bucket_tree.hpp,779,detail::bucket_dictionary,end,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/bucket_tree.hpp,781,detail::bucket_dictionary,cbegin,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/bucket_tree.hpp,783,detail::bucket_dictionary,cend,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/bucket_tree.hpp,790,detail::bucket_dictionary,find,const T *(key_type) const noexcept,body,executed,bucket_allocation bucket_extremes bucket_tree dictionary_outcomes trie_edges
+intrusive/bucket_tree.hpp,799,detail::bucket_dictionary,longest_prefix,const T *(key_type) const noexcept,body,executed,bucket_extremes bucket_tree
+intrusive/bucket_tree.hpp,808,detail::bucket_dictionary,common_prefixes,matches (key_type) const & noexcept,body,executed,bucket_extremes bucket_tree trie_edges
+intrusive/bucket_tree.hpp,813,detail::bucket_dictionary,common_prefixes,matches (key_type) const &&,deleted,negative,individual_traits
+intrusive/bucket_tree.hpp,820,detail::bucket_dictionary,prefix_range,matches (key_type) const & noexcept,body,executed,bucket_allocation bucket_extremes bucket_tree
+intrusive/bucket_tree.hpp,825,detail::bucket_dictionary,prefix_range,matches (key_type) const &&,deleted,negative,individual_traits
+intrusive/bucket_tree.hpp,834,detail::bucket_dictionary,insert,"boost::system::result<void> (key_type, T &) noexcept",body,executed,bucket_allocation bucket_extremes bucket_tree dictionary_outcomes trie_edges
+intrusive/bucket_tree.hpp,883,detail::bucket_dictionary,erase,bool (key_type) noexcept,body,executed,bucket_allocation bucket_extremes bucket_tree dictionary_outcomes trie_edges
+intrusive/cache.hpp,43,cache_stamp,operator==,bool (const cache_stamp &) const,defaulted,executed,cache structural_state
+intrusive/cache.hpp,94,hash_cache,hash_cache<T>,void (std::span<cache_entry<T>>) noexcept,body,executed,cache sequence_outcomes structural_state
+intrusive/cache.hpp,103,hash_cache,capacity,std::size_t () const noexcept,body,executed,cache sequence_outcomes structural_state
+intrusive/cache.hpp,111,hash_cache,size,std::size_t () const noexcept,body,executed,cache
+intrusive/cache.hpp,121,hash_cache,empty,bool () const noexcept,body,executed,cache
+intrusive/cache.hpp,131,hash_cache,state,"cache_state (std::size_t, cache_stamp) const noexcept",body,executed,cache sequence_outcomes structural_state
+intrusive/cache.hpp,151,hash_cache,find,"const T *(std::size_t, cache_stamp) const noexcept",body,executed,cache structural_state
+intrusive/cache.hpp,170,hash_cache,insert,"boost::system::result<void> (std::size_t, cache_stamp, T)",body,executed,cache structural_state
+intrusive/cache.hpp,187,hash_cache,insert_or_assign,"boost::system::result<void> (std::size_t, cache_stamp, T)",body,executed,cache structural_state
+intrusive/cache.hpp,207,hash_cache,invalidate,bool (std::size_t) noexcept,body,executed,cache sequence_outcomes structural_state
+intrusive/cache.hpp,222,hash_cache,erase,bool (std::size_t) noexcept,body,executed,cache sequence_outcomes structural_state
+intrusive/cache.hpp,235,hash_cache,clear,void () noexcept,body,executed,cache
+intrusive/compressed_sparse.hpp,292,detail::compact_arena,"compact_arena<T, Depth, Index, Height, Columns>","void (std::span<slot_type>, std::span<compressed_checkpoint<T>>) noexcept",body,executed,compressed_outcomes compressed_sparse trie_edges trie_height
+intrusive/compressed_sparse.hpp,298,detail::compact_arena,"compact_arena<T, Depth, Index, Height, Columns>","void (std::span<std::optional<T>>, std::span<std::optional<T>>, std::span<descriptor_type>, std::span<compressed_checkpoint<T>>) noexcept",body,executed,compressed_outcomes compressed_sparse
+intrusive/compressed_sparse.hpp,305,detail::compact_arena,capacity,std::size_t () const noexcept,body,executed,compressed_outcomes compressed_sparse trie_edges trie_height
+intrusive/compressed_sparse.hpp,314,detail::compact_arena,checkpoint_capacity,std::size_t () const noexcept,body,executed,compressed_outcomes compressed_sparse trie_edges
+intrusive/compressed_sparse.hpp,486,trees::layout_traits,endpoint,"bool (const Descriptor &, std::size_t) noexcept",body,executed,compressed_outcomes compressed_sparse trie_edges
+intrusive/compressed_sparse.hpp,510,trees::materialization_traits,retain,"bool (bool, bool) noexcept",body,executed,compressed_outcomes compressed_sparse trie_edges
+intrusive/compressed_sparse.hpp,520,trees::materialization_traits,checkpoint,bool (std::size_t) noexcept,body,executed,compressed_outcomes compressed_sparse
+intrusive/compressed_sparse.hpp,591,trees::reduction_traits,lift,"boost::system::result<T> (T, const Key &, std::size_t, std::size_t, const Bits &, const Empty &, const Parent &)",body,executed,compressed_outcomes compressed_sparse individual_traits trie_edges
+intrusive/compressed_sparse.hpp,1053,detail::compact_impl,"compact_impl<Store, Retention, Bits, Empty, Parent, Extract>","void (Store &, Empty, Parent, Bits, Extract)",body,executed,compressed_outcomes compressed_sparse trie_edges trie_height
+intrusive/compressed_sparse.hpp,1065,detail::compact_impl,"compact_impl<Store, Retention, Bits, Empty, Parent, Extract>","void (const compact_impl<Store, Retention, Bits, Empty, Parent, Extract> &)",deleted,negative,individual_traits
+intrusive/compressed_sparse.hpp,1067,detail::compact_impl,operator=,"compact_impl<Store, Retention, Bits, Empty, Parent, Extract> &(const compact_impl<Store, Retention, Bits, Empty, Parent, Extract> &)",deleted,negative,individual_traits
+intrusive/compressed_sparse.hpp,1070,detail::compact_impl,"~compact_impl<Store, Retention, Bits, Empty, Parent, Extract>",void (),body,executed,compressed_outcomes compressed_sparse trie_edges trie_height
+intrusive/compressed_sparse.hpp,1078,detail::compact_impl,status,checked_edit () const,body,executed,compressed_outcomes compressed_sparse
+intrusive/compressed_sparse.hpp,1086,detail::compact_impl,size,std::size_t () const noexcept,body,executed,compressed_outcomes compressed_sparse trie_edges
+intrusive/compressed_sparse.hpp,1089,detail::compact_impl,capacity,std::size_t () const noexcept,body,executed,compressed_outcomes compressed_sparse trie_edges
+intrusive/compressed_sparse.hpp,1092,detail::compact_impl,empty,bool () const noexcept,body,executed,compressed_sparse
+intrusive/compressed_sparse.hpp,1095,detail::compact_impl,leaf_count,std::size_t () const noexcept,body,executed,compressed_sparse
+intrusive/compressed_sparse.hpp,1098,detail::compact_impl,checkpoint_count,std::size_t () const noexcept,body,executed,compressed_outcomes compressed_sparse
+intrusive/compressed_sparse.hpp,1116,detail::compact_impl,begin,const_iterator () const & noexcept,body,executed,compressed_sparse
+intrusive/compressed_sparse.hpp,1119,detail::compact_impl,end,const_iterator () const & noexcept,body,executed,compressed_sparse
+intrusive/compressed_sparse.hpp,1122,detail::compact_impl,cbegin,const_iterator () const & noexcept,body,executed,compressed_sparse
+intrusive/compressed_sparse.hpp,1125,detail::compact_impl,cend,const_iterator () const & noexcept,body,executed,compressed_sparse
+intrusive/compressed_sparse.hpp,1128,detail::compact_impl,rbegin,const_reverse_iterator () const & noexcept,body,executed,compressed_sparse
+intrusive/compressed_sparse.hpp,1133,detail::compact_impl,rend,const_reverse_iterator () const & noexcept,body,executed,compressed_sparse
+intrusive/compressed_sparse.hpp,1138,detail::compact_impl,crbegin,const_reverse_iterator () const & noexcept,body,executed,compressed_sparse
+intrusive/compressed_sparse.hpp,1141,detail::compact_impl,crend,const_reverse_iterator () const & noexcept,body,executed,compressed_sparse
+intrusive/compressed_sparse.hpp,1144,detail::compact_impl,begin,void () const &&,deleted,negative,individual_traits
+intrusive/compressed_sparse.hpp,1146,detail::compact_impl,end,void () const &&,deleted,negative,individual_traits
+intrusive/compressed_sparse.hpp,1148,detail::compact_impl,cbegin,void () const &&,deleted,negative,individual_traits
+intrusive/compressed_sparse.hpp,1150,detail::compact_impl,cend,void () const &&,deleted,negative,individual_traits
+intrusive/compressed_sparse.hpp,1152,detail::compact_impl,rbegin,void () const &&,deleted,negative,individual_traits
+intrusive/compressed_sparse.hpp,1154,detail::compact_impl,rend,void () const &&,deleted,negative,individual_traits
+intrusive/compressed_sparse.hpp,1156,detail::compact_impl,crbegin,void () const &&,deleted,negative,individual_traits
+intrusive/compressed_sparse.hpp,1158,detail::compact_impl,crend,void () const &&,deleted,negative,individual_traits
+intrusive/compressed_sparse.hpp,1161,detail::compact_impl,nodes,auto () const & noexcept,body,executed,compressed_sparse
+intrusive/compressed_sparse.hpp,1164,detail::compact_impl,nodes,auto () const &&,deleted,negative,individual_traits
+intrusive/compressed_sparse.hpp,1167,detail::compact_impl,leaves,auto () const & noexcept,body,executed,compressed_sparse
+intrusive/compressed_sparse.hpp,1173,detail::compact_impl,leaves,auto () const &&,deleted,negative,individual_traits
+intrusive/compressed_sparse.hpp,1176,detail::compact_impl,clear,void () noexcept,body,executed,compressed_outcomes compressed_sparse trie_edges trie_height
+intrusive/compressed_sparse.hpp,1189,detail::compact_impl,root,checked_value () const,body,executed,compressed_outcomes compressed_sparse trie_edges trie_height
+intrusive/compressed_sparse.hpp,1197,detail::compact_impl,at,checked_value (const key_type &) const,body,executed,compressed_outcomes compressed_sparse
+intrusive/compressed_sparse.hpp,1214,detail::compact_impl,prove,"boost::system::result<bool> (const key_type &, std::span<value_type>) const",body,executed,compressed_sparse
+intrusive/compressed_sparse.hpp,1239,detail::compact_impl,insert_or_assign,"checked_edit (const key_type &, const value_type &, frames)",body,executed,compressed_outcomes compressed_sparse trie_edges
+intrusive/compressed_sparse.hpp,1251,detail::compact_impl,insert_or_assign,"checked_edit (const Record &, Projection, frames)",body,executed,compressed_sparse
+intrusive/compressed_sparse.hpp,1258,detail::compact_impl,erase,"checked_edit (const key_type &, frames)",body,executed,compressed_outcomes compressed_sparse
+intrusive/compressed_sparse.hpp,1263,detail::compact_impl,apply_batch,"checked_edit (std::span<const edit_type>, Store &, frames)",body,executed,compressed_outcomes compressed_sparse trie_edges
+intrusive/cursor.hpp,204,depth_first_cursor,depth_first_cursor<Handle>,"void (Handle, std::uint64_t, std::span<walk_frame<Handle>>, std::size_t)",body,executed,cursor properties review_walk walk_outcomes
+intrusive/cursor.hpp,215,depth_first_cursor,depth_first_cursor<Handle>,void (const depth_first_cursor<Handle> &),deleted,negative,individual_traits
+intrusive/cursor.hpp,217,depth_first_cursor,operator=,depth_first_cursor<Handle> &(const depth_first_cursor<Handle> &),deleted,negative,individual_traits
+intrusive/cursor.hpp,224,depth_first_cursor,~depth_first_cursor<Handle>,void (),body,executed,cursor properties review_walk walk_outcomes
+intrusive/cursor.hpp,232,depth_first_cursor,terminal,bool () const noexcept,body,executed,cursor properties review_walk walk_outcomes
+intrusive/cursor.hpp,242,depth_first_cursor,pending_parent,const Handle *() const noexcept,body,executed,cursor properties review_walk walk_outcomes
+intrusive/cursor.hpp,254,depth_first_cursor,pending_ordinal,std::size_t () const noexcept,body,executed,cursor properties review_walk walk_outcomes
+intrusive/cursor.hpp,272,depth_first_cursor,resume,"boost::system::result<void> (std::uint64_t, const Handle &, std::size_t)",body,executed,cursor properties review_walk walk_outcomes
+intrusive/cursor.hpp,296,depth_first_cursor,cancel,void () noexcept,body,executed,cursor review_walk
+intrusive/cursor.hpp,334,depth_first_cursor,step,"boost::system::result<walk_state> (std::uint64_t, std::size_t, Lookup &&, Visitor &&)",body,executed,cursor properties review_walk walk_outcomes
+intrusive/dense.hpp,120,trees::layout_traits,index_of,"std::optional<std::size_t> (perfect_tree, std::size_t) noexcept",body,executed,contract dense individual_algorithms properties review_views review_walk sequence_outcomes structural_state tree_test
+intrusive/dense.hpp,135,trees::layout_traits,position_of,"std::optional<std::size_t> (perfect_tree, std::size_t) noexcept",body,executed,dense properties tree_test
+intrusive/dense.hpp,154,trees::layout_traits,index_of,"std::optional<std::size_t> (perfect_tree, std::size_t) noexcept",body,executed,contract dense merkle_structures properties tree_test
+intrusive/dense.hpp,171,trees::layout_traits,position_of,"std::optional<std::size_t> (perfect_tree, std::size_t) noexcept",body,executed,dense properties tree_test
+intrusive/dense.hpp,195,trees::storage_traits,capacity,std::size_t (dense_aos<T>) noexcept,body,executed,contract dense individual_algorithms merkle_structures properties review_views review_walk sequence_outcomes structural_state tree_test
+intrusive/dense.hpp,207,trees::storage_traits,slot,"intrusive::detail::dense_reference<T> (dense_aos<T>, std::size_t) noexcept",body,executed,contract dense individual_algorithms individual_traits merkle_structures properties review_views review_walk sequence_outcomes structural_state tree_test
+intrusive/dense.hpp,227,trees::storage_traits,capacity,std::size_t (dense_soa<T>) noexcept,body,executed,dense individual_traits tree_test
+intrusive/dense.hpp,240,trees::storage_traits,slot,"intrusive::detail::dense_reference<T> (dense_soa<T>, std::size_t) noexcept",body,executed,dense tree_test
+intrusive/dense.hpp,261,trees::materialization_traits,read,const T *(intrusive::detail::dense_reference<T>) noexcept,body,executed,contract dense individual_algorithms individual_traits merkle_structures properties review_views review_walk sequence_outcomes structural_state tree_test
+intrusive/dense.hpp,277,trees::materialization_traits,publish,"void (intrusive::detail::dense_reference<T>, T &&) noexcept(std::is_nothrow_move_constructible_v<T>)",body,executed,contract dense individual_algorithms individual_traits merkle_structures properties review_views review_walk sequence_outcomes structural_state tree_test
+intrusive/dense.hpp,293,trees::materialization_traits,clear,"void (Store, std::size_t) noexcept",body,executed,contract dense individual_algorithms individual_traits merkle_structures properties review_views review_walk sequence_outcomes structural_state tree_test
+intrusive/dense.hpp,317,trees::traversal_traits,contains,"bool (perfect_tree, std::size_t, std::size_t) noexcept",body,executed,dense properties review_views sequence_outcomes tree_test
+intrusive/dense.hpp,333,trees::traversal_traits,size,std::size_t (std::size_t) noexcept,body,executed,dense properties tree_test
+intrusive/dense.hpp,349,trees::traversal_traits,levels,"auto (perfect_tree, std::size_t) noexcept",body,executed,dense properties
+intrusive/dense.hpp,382,trees::growth_traits,assign,"boost::system::result<void> (perfect_tree, Access, std::size_t, T &&)",body,executed,contract dense individual_algorithms individual_traits merkle_structures properties review_views review_walk sequence_outcomes structural_state tree_test
+intrusive/dense.hpp,422,trees::reduction_traits,recompute_dirty,"boost::system::result<void> (perfect_tree, Access, Parent &)",body,executed,contract dense individual_traits merkle_structures properties review_views sequence_outcomes tree_test
+intrusive/dense.hpp,605,dense_view,begin,const_iterator () const & noexcept,body,executed,dense review_views tree_test
+intrusive/dense.hpp,608,dense_view,begin,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/dense.hpp,614,dense_view,end,const_iterator () const & noexcept,body,executed,dense tree_test
+intrusive/dense.hpp,617,dense_view,end,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/dense.hpp,623,dense_view,cbegin,const_iterator () const & noexcept,body,executed,dense
+intrusive/dense.hpp,626,dense_view,cbegin,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/dense.hpp,632,dense_view,cend,const_iterator () const & noexcept,body,executed,dense
+intrusive/dense.hpp,635,dense_view,cend,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/dense.hpp,641,dense_view,rbegin,const_reverse_iterator () const & noexcept,body,executed,dense tree_test
+intrusive/dense.hpp,646,dense_view,rbegin,const_reverse_iterator () const &&,deleted,negative,individual_traits
+intrusive/dense.hpp,652,dense_view,rend,const_reverse_iterator () const & noexcept,body,executed,dense tree_test
+intrusive/dense.hpp,657,dense_view,rend,const_reverse_iterator () const &&,deleted,negative,individual_traits
+intrusive/dense.hpp,662,dense_view,empty,bool () const noexcept,body,executed,dense tree_test
+intrusive/dense.hpp,667,dense_view,roots,auto () const noexcept,body,executed,dense tree_test
+intrusive/dense.hpp,677,dense_view,shape,perfect_tree () const noexcept,body,executed,contract dense individual_algorithms merkle_structures properties review_views review_walk sequence_outcomes structural_state tree_test
+intrusive/dense.hpp,685,dense_view,capacity,std::size_t () const noexcept,body,executed,dense review_views tree_test
+intrusive/dense.hpp,693,dense_view,leaf_count,std::size_t () const noexcept,body,executed,contract dense individual_algorithms merkle_structures properties review_views review_walk sequence_outcomes structural_state tree_test
+intrusive/dense.hpp,702,dense_view,domain,std::uint64_t () const noexcept,body,executed,dense individual_algorithms merkle_structures review_walk tree_test
+intrusive/dense.hpp,711,dense_view,contains,bool (std::size_t) const noexcept,body,executed,dense properties review_views tree_test
+intrusive/dense.hpp,721,dense_view,size,std::size_t () const noexcept,body,executed,dense properties tree_test
+intrusive/dense.hpp,730,dense_view,index_of,std::optional<std::size_t> (std::size_t) const noexcept,body,executed,contract dense individual_algorithms merkle_structures properties review_views review_walk sequence_outcomes structural_state tree_test
+intrusive/dense.hpp,749,dense_view,position_of,std::optional<std::size_t> (std::size_t) const noexcept,body,executed,dense properties tree_test
+intrusive/dense.hpp,768,dense_view,find,const T *(std::size_t) const noexcept,body,executed,contract dense individual_algorithms merkle_structures properties review_views review_walk sequence_outcomes structural_state tree_test
+intrusive/dense.hpp,782,dense_view,root,const T *() const noexcept,body,executed,contract dense merkle_structures properties structural_state tree_test
+intrusive/dense.hpp,790,dense_view,leaves,auto () const noexcept,body,executed,contract dense tree_test
+intrusive/dense.hpp,801,dense_view,nodes,auto () const noexcept,body,executed,dense properties tree_test
+intrusive/dense.hpp,813,dense_view,dirty_nodes,auto () const noexcept,body,executed,dense tree_test
+intrusive/dense.hpp,827,dense_view,levels,auto () const noexcept,body,executed,dense properties
+intrusive/dense.hpp,844,dense_view,validate_hashes,boost::system::result<bool> (Parent &&) const,body,executed,dense sequence_outcomes structural_state tree_test
+intrusive/dense.hpp,917,dense_tree,bind,"boost::system::result<dense_tree<T, Order, Store>> (std::size_t, std::span<dense_slot<T>>, layout, std::uint64_t)",body,executed,contract dense individual_algorithms merkle_structures properties review_views review_walk sequence_outcomes structural_state tree_test
+intrusive/dense.hpp,940,dense_tree,bind,"boost::system::result<dense_tree<T, Order, Store>> (std::size_t, Adapter, layout, std::uint64_t)",body,executed,contract dense individual_algorithms merkle_structures properties review_views review_walk sequence_outcomes structural_state tree_test
+intrusive/dense.hpp,969,dense_tree,view,base_type () const noexcept,body,executed,contract dense individual_algorithms merkle_structures review_walk tree_test
+intrusive/dense.hpp,976,dense_tree,clear,void () noexcept,body,executed,dense tree_test
+intrusive/dense.hpp,987,dense_tree,update_leaf,"boost::system::result<void> (std::size_t, T)",body,executed,contract dense individual_algorithms merkle_structures properties review_walk sequence_outcomes structural_state tree_test
+intrusive/dense.hpp,1003,dense_tree,set_padding,"boost::system::result<void> (std::size_t, T)",body,executed,dense properties review_views tree_test
+intrusive/dense.hpp,1025,dense_tree,recompute_dirty,boost::system::result<void> (Parent &&),body,executed,contract dense merkle_structures properties review_views sequence_outcomes tree_test
+intrusive/error.hpp,60,detail::structural_category,structural_category,void () noexcept,body,constant,error
+intrusive/error.hpp,64,detail::structural_category,name,const char *() const noexcept,body,executed,error individual_algorithms
+intrusive/error.hpp,67,detail::structural_category,message,std::string (int) const,body,executed,error individual_algorithms review_views
+intrusive/error.hpp,70,detail::structural_category,message,"const char *(int, char *, std::size_t) const noexcept",body,executed,error review_views
+intrusive/frontier.hpp,167,basic_frontier,"basic_frontier<T, Traits, SizeType>",void (storage_type) noexcept(std::is_nothrow_default_constructible_v<Traits>),body,executed,contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles sequence_bitcoin sequence_bittorrent sequence_outcomes tree_test
+intrusive/frontier.hpp,185,basic_frontier,"basic_frontier<T, Traits, SizeType>","void (storage_type, Traits) noexcept(std::is_nothrow_move_constructible_v<Traits>)",body,executed,frontier_container individual_traits merkle_profiles tree_test
+intrusive/frontier.hpp,191,basic_frontier,"basic_frontier<T, Traits, SizeType>","void (const basic_frontier<T, Traits, SizeType> &)",deleted,negative,individual_traits
+intrusive/frontier.hpp,193,basic_frontier,operator=,"basic_frontier<T, Traits, SizeType> &(const basic_frontier<T, Traits, SizeType> &)",deleted,negative,individual_traits
+intrusive/frontier.hpp,204,basic_frontier,size,size_type () const noexcept,body,executed,frontier frontier_container merkle_profiles tree_test
+intrusive/frontier.hpp,217,basic_frontier,capacity,size_type () const noexcept,body,executed,frontier frontier_container
+intrusive/frontier.hpp,227,basic_frontier,max_size,size_type () const noexcept,body,executed,frontier_container
+intrusive/frontier.hpp,239,basic_frontier,leaf_count,size_type () const noexcept,body,executed,frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles sequence_bittorrent tree_test
+intrusive/frontier.hpp,251,basic_frontier,leaf_capacity,size_type () const noexcept,body,executed,frontier frontier_container
+intrusive/frontier.hpp,259,basic_frontier,empty,bool () const noexcept,body,executed,frontier frontier_container individual_algorithms individual_traits merkle_profiles tree_test
+intrusive/frontier.hpp,267,basic_frontier,full,bool () const noexcept,body,executed,frontier frontier_container
+intrusive/frontier.hpp,278,basic_frontier,begin,const_iterator () const & noexcept,body,executed,frontier frontier_allocation frontier_container merkle_profiles tree_test
+intrusive/frontier.hpp,290,basic_frontier,end,const_iterator () const & noexcept,body,executed,frontier frontier_allocation frontier_container merkle_profiles tree_test
+intrusive/frontier.hpp,299,basic_frontier,cbegin,const_iterator () const & noexcept,body,executed,frontier_container
+intrusive/frontier.hpp,306,basic_frontier,cend,const_iterator () const & noexcept,body,executed,frontier_container
+intrusive/frontier.hpp,314,basic_frontier,rbegin,const_reverse_iterator () const & noexcept,body,executed,frontier_container tree_test
+intrusive/frontier.hpp,323,basic_frontier,rend,const_reverse_iterator () const & noexcept,body,executed,frontier_container tree_test
+intrusive/frontier.hpp,332,basic_frontier,crbegin,const_reverse_iterator () const & noexcept,body,executed,frontier_container
+intrusive/frontier.hpp,339,basic_frontier,crend,const_reverse_iterator () const & noexcept,body,executed,frontier_container
+intrusive/frontier.hpp,342,basic_frontier,begin,void () const &&,deleted,negative,individual_traits
+intrusive/frontier.hpp,344,basic_frontier,end,void () const &&,deleted,negative,individual_traits
+intrusive/frontier.hpp,346,basic_frontier,cbegin,void () const &&,deleted,negative,individual_traits
+intrusive/frontier.hpp,348,basic_frontier,cend,void () const &&,deleted,negative,individual_traits
+intrusive/frontier.hpp,350,basic_frontier,rbegin,void () const &&,deleted,negative,individual_traits
+intrusive/frontier.hpp,352,basic_frontier,rend,void () const &&,deleted,negative,individual_traits
+intrusive/frontier.hpp,354,basic_frontier,crbegin,void () const &&,deleted,negative,individual_traits
+intrusive/frontier.hpp,356,basic_frontier,crend,void () const &&,deleted,negative,individual_traits
+intrusive/frontier.hpp,368,basic_frontier,front,const_reference () const & noexcept,body,executed,frontier frontier_container merkle_profiles
+intrusive/frontier.hpp,379,basic_frontier,back,const_reference () const & noexcept,body,executed,frontier frontier_container merkle_profiles
+intrusive/frontier.hpp,387,basic_frontier,traits,const traits_type &() const & noexcept,body,executed,frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles tree_test
+intrusive/frontier.hpp,399,basic_frontier,roots,auto () const & noexcept,body,executed,frontier frontier_allocation frontier_container merkle_profiles
+intrusive/frontier.hpp,402,basic_frontier,roots,void () const &&,deleted,negative,individual_traits
+intrusive/frontier.hpp,404,basic_frontier,traits,void () const &&,deleted,negative,individual_traits
+intrusive/frontier.hpp,406,basic_frontier,front,void () const &&,deleted,negative,individual_traits
+intrusive/frontier.hpp,408,basic_frontier,back,void () const &&,deleted,negative,individual_traits
+intrusive/frontier.hpp,419,basic_frontier,clear,void () noexcept,body,executed,frontier frontier_allocation frontier_container merkle_profiles sequence_bittorrent tree_test
+intrusive/frontier.hpp,440,basic_frontier,append,boost::system::result<void> (Ref &&),body,executed,frontier_allocation frontier_container individual_algorithms merkle_profiles tree_test
+intrusive/frontier.hpp,455,basic_frontier,append,"boost::system::result<void> (T, Parent &&)",body,executed,frontier individual_algorithms tree_test
+intrusive/frontier.hpp,478,basic_frontier,append_range,boost::system::result<void> (Args &&...),body,executed,frontier frontier_container individual_algorithms tree_test
+intrusive/frontier.hpp,500,basic_frontier,assign_range,boost::system::result<void> (Args &&...),body,executed,frontier_allocation frontier_container merkle_profiles
+intrusive/frontier.hpp,515,basic_frontier,root,boost::system::result<T> () const,body,executed,frontier_allocation frontier_container merkle_profiles tree_test
+intrusive/frontier.hpp,538,basic_frontier,carry,"boost::system::result<void> (T, Parent &)",body,executed,frontier
+intrusive/frontier.hpp,563,basic_frontier,finish,"boost::system::result<T> (Parent &, Tail &, Empty &) const",body,executed,frontier
+intrusive/frontier.hpp,589,frontier_access,access,"auto &(basic_frontier<T, Traits, Count> &) noexcept",body,executed,contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles sequence_bitcoin sequence_bittorrent sequence_outcomes tree_test
+intrusive/frontier.hpp,600,frontier_access,access,"const auto &(const basic_frontier<T, Traits, Count> &) noexcept",body,executed,contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles sequence_bitcoin sequence_bittorrent tree_test
+intrusive/frontier.hpp,606,frontier_access,access,"void (const basic_frontier<T, Traits, Count> &&)",deleted,negative,individual_traits
+intrusive/frontier_buffer.hpp,39,trees::layout_traits,usable_slots,std::size_t (std::size_t) noexcept,body,executed,algorithm_proofs contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles sequence sequence_bitcoin sequence_bittorrent sequence_outcomes tree_test
+intrusive/frontier_buffer.hpp,51,trees::layout_traits,leaf_capacity,Count (std::size_t) noexcept,body,executed,algorithm_proofs contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles sequence sequence_bitcoin sequence_bittorrent sequence_outcomes tree_test
+intrusive/frontier_buffer.hpp,70,trees::materialization_traits,size,Count (Count) noexcept,body,executed,frontier frontier_container merkle_profiles tree_test
+intrusive/frontier_buffer.hpp,86,trees::materialization_traits,publish,"void (std::span<std::optional<T>>, std::size_t, T &&) noexcept",body,executed,algorithm_proofs contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles sequence sequence_bitcoin sequence_bittorrent sequence_outcomes tree_test
+intrusive/frontier_buffer.hpp,127,detail::peak_buffer,levels,std::span<const std::optional<T>> () const noexcept,body,executed,frontier frontier_allocation frontier_container merkle_profiles tree_test
+intrusive/frontier_buffer.hpp,136,detail::peak_buffer,"peak_buffer<T, Count>",void (std::span<std::optional<T>>) noexcept,body,executed,algorithm_proofs contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles sequence sequence_bitcoin sequence_bittorrent sequence_outcomes tree_test
+intrusive/frontier_buffer.hpp,142,detail::peak_buffer,"peak_buffer<T, Count>","void (const peak_buffer<T, Count> &)",deleted,negative,individual_traits
+intrusive/frontier_buffer.hpp,144,detail::peak_buffer,operator=,"peak_buffer<T, Count> &(const peak_buffer<T, Count> &)",deleted,negative,individual_traits
+intrusive/frontier_buffer.hpp,151,detail::peak_buffer,leaf_count,Count () const noexcept,body,executed,algorithm_proofs contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles sequence sequence_bitcoin sequence_bittorrent sequence_outcomes tree_test
+intrusive/frontier_buffer.hpp,159,detail::peak_buffer,leaf_capacity,Count () const noexcept,body,executed,algorithm_proofs contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles sequence sequence_bitcoin sequence_bittorrent sequence_outcomes tree_test
+intrusive/frontier_buffer.hpp,170,detail::peak_buffer,peak,const T *(std::size_t) const noexcept,body,executed,algorithm_proofs contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles sequence sequence_bitcoin sequence_bittorrent sequence_outcomes tree_test
+intrusive/frontier_buffer.hpp,184,detail::peak_buffer,publish,"void (std::size_t, T &&) noexcept",body,executed,algorithm_proofs contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles sequence sequence_bitcoin sequence_bittorrent sequence_outcomes tree_test
+intrusive/frontier_buffer.hpp,197,detail::peak_buffer,clear,void () noexcept,body,executed,algorithm_proofs contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles sequence sequence_bitcoin sequence_bittorrent sequence_outcomes tree_test
+intrusive/frontier_iterator.hpp,36,trees::traversal_traits,first,int (Count) noexcept,body,executed,frontier frontier_allocation frontier_container merkle_profiles tree_test
+intrusive/frontier_iterator.hpp,50,trees::traversal_traits,next,"int (Count, int) noexcept",body,executed,frontier frontier_allocation frontier_container merkle_profiles tree_test
+intrusive/frontier_iterator.hpp,71,trees::traversal_traits,previous,"int (Count, int) noexcept",body,executed,frontier frontier_container merkle_profiles tree_test
+intrusive/frontier_iterator.hpp,141,detail::peak_iterator,"peak_iterator<T, Count>",void () noexcept,defaulted,construction,frontier_container
+intrusive/frontier_iterator.hpp,151,detail::peak_iterator,"peak_iterator<T, Count>","void (const std::optional<T> *, Count, int) noexcept",body,executed,frontier frontier_allocation frontier_container merkle_profiles review_views tree_test
+intrusive/frontier_traits.hpp,121,frontier_access,access,Table &(Table &) noexcept,body,executed,algorithm_frontier algorithm_proofs frontier_container individual_algorithms individual_traits sequence sequence_bittorrent sequence_outcomes tree_test
+intrusive/geometry.hpp,33,path_step,operator==,bool (const path_step &) const,defaulted,executed,geometry
+intrusive/geometry.hpp,75,perfect_tree,perfect_tree,void (std::size_t) noexcept,body,executed,contract dense geometry individual_algorithms merkle_structures mls properties review_views review_walk sequence_outcomes structural_state tree_test
+intrusive/geometry.hpp,83,perfect_tree,valid,bool () const noexcept,body,executed,algorithm_proofs forest_outcomes geometry individual_algorithms merkle_structures multiproof review_outcomes
+intrusive/geometry.hpp,90,perfect_tree,leaf_count,std::size_t () const noexcept,body,executed,algorithm_proofs dense forest_outcomes geometry individual_algorithms individual_traits merkle_structures multiproof properties review_outcomes review_views tree_test walk_outcomes
+intrusive/geometry.hpp,97,perfect_tree,size,std::size_t () const noexcept,body,executed,algorithm_proofs contract dense forest_outcomes geometry graph graph_network individual_algorithms individual_traits merkle_structures mls multiproof properties review_outcomes review_views review_walk sequence_outcomes structural_state tree_test walk_outcomes
+intrusive/geometry.hpp,107,perfect_tree,root,std::size_t () const noexcept,body,executed,algorithm_proofs contract dense forest_outcomes geometry individual_algorithms individual_traits merkle_structures mls multiproof properties review_outcomes review_views review_walk sequence_outcomes structural_state tree_test walk_outcomes
+intrusive/geometry.hpp,117,perfect_tree,contains,bool (std::size_t) const noexcept,body,executed,algorithm_proofs contract dense forest_outcomes geometry graph graph_network individual_algorithms individual_traits merkle_structures mls multiproof properties review_outcomes review_views review_walk sequence_outcomes structural_state tree_test walk_outcomes
+intrusive/geometry.hpp,127,perfect_tree,leaf,index_result (std::size_t) const noexcept,body,executed,contract dense geometry individual_algorithms individual_traits merkle_structures properties review_views review_walk sequence_outcomes structural_state tree_test walk_outcomes
+intrusive/geometry.hpp,140,perfect_tree,nodes,"iota_view<unsigned long, unsigned long> () const noexcept",body,executed,dense geometry properties sequence_outcomes structural_state tree_test
+intrusive/geometry.hpp,151,perfect_tree,children,std::optional<child_pair> (std::size_t) const noexcept,body,executed,algorithm_proofs contract dense forest_outcomes geometry graph individual_algorithms individual_traits merkle_structures mls multiproof properties review_outcomes review_walk sequence_outcomes structural_state tree_test
+intrusive/geometry.hpp,165,perfect_tree,left,index_result (std::size_t) const noexcept,body,executed,geometry graph individual_algorithms mls multiproof review_walk
+intrusive/geometry.hpp,176,perfect_tree,right,index_result (std::size_t) const noexcept,body,executed,geometry graph individual_algorithms mls multiproof review_walk
+intrusive/geometry.hpp,187,perfect_tree,parent,index_result (std::size_t) const noexcept,body,executed,geometry properties review_outcomes review_walk
+intrusive/geometry.hpp,200,perfect_tree,sibling,index_result (std::size_t) const noexcept,body,executed,geometry review_walk walk_outcomes
+intrusive/geometry.hpp,214,perfect_tree,depth,index_result (std::size_t) const noexcept,body,executed,contract dense geometry graph_network individual_algorithms individual_traits merkle_structures properties review_views review_walk sequence_outcomes structural_state tree_test
+intrusive/geometry.hpp,232,perfect_tree,path_steps,"transform_view<views::all_t<std::ranges::iota_view<unsigned long, unsigned long>>, (lambda at source/include/webcpp/intrusive/geometry.hpp:234:38)> (std::size_t) const noexcept",body,executed,contract dense geometry graph_network individual_algorithms individual_traits merkle_structures properties review_views review_walk sequence_outcomes structural_state tree_test
+intrusive/geometry.hpp,256,perfect_tree,lca,"index_result (std::size_t, std::size_t) const noexcept",body,executed,geometry properties review_walk walk_outcomes
+intrusive/geometry.hpp,280,perfect_tree,distance,"index_result (std::size_t, std::size_t) const noexcept",body,executed,geometry properties review_walk walk_outcomes
+intrusive/graph.hpp,67,graph_edge,graph_edge,void (),defaulted,executed,graph graph_paths individual_algorithms linked_allocation review_walk walk_outcomes
+intrusive/graph.hpp,69,graph_edge,graph_edge,void (const graph_edge &),deleted,negative,individual_traits
+intrusive/graph.hpp,71,graph_edge,operator=,graph_edge &(const graph_edge &),deleted,negative,individual_traits
+intrusive/graph.hpp,79,graph_edge,from,std::size_t () const noexcept,body,executed,graph graph_paths individual_algorithms
+intrusive/graph.hpp,87,graph_edge,to,std::size_t () const noexcept,body,executed,graph graph_paths individual_algorithms review_walk walk_outcomes
+intrusive/graph.hpp,110,graph_vertex,graph_vertex,void (),defaulted,executed,graph graph_paths individual_algorithms linked_allocation review_walk walk_outcomes
+intrusive/graph.hpp,112,graph_vertex,graph_vertex,void (const graph_vertex &),deleted,negative,individual_traits
+intrusive/graph.hpp,114,graph_vertex,operator=,graph_vertex &(const graph_vertex &),deleted,negative,individual_traits
+intrusive/graph.hpp,161,detail::vertex_cursor,vertex_cursor,void () noexcept,defaulted,construction,graph
+intrusive/graph.hpp,164,detail::vertex_cursor,vertex_cursor,void (std::size_t),body,executed,graph graph_paths individual_algorithms
+intrusive/graph.hpp,170,detail::vertex_cursor,operator->,pointer () const,body,executed,graph
+intrusive/graph.hpp,187,detail::edge_cursor,edge_cursor<Iter>,void (),defaulted,executed,graph graph_paths
+intrusive/graph.hpp,190,detail::edge_cursor,edge_cursor<Iter>,void (Iter),body,executed,graph graph_paths individual_algorithms review_walk walk_outcomes
+intrusive/graph.hpp,251,linked_graph,linked_graph,void (),defaulted,construction,graph
+intrusive/graph.hpp,253,linked_graph,linked_graph,void (const linked_graph &),deleted,negative,individual_traits
+intrusive/graph.hpp,255,linked_graph,operator=,linked_graph &(const linked_graph &),deleted,negative,individual_traits
+intrusive/graph.hpp,263,linked_graph,~linked_graph,void () noexcept,body,executed,graph graph_paths individual_algorithms linked_allocation review_walk walk_outcomes
+intrusive/graph.hpp,270,linked_graph,null_vertex,vertex_descriptor () noexcept,body,executed,graph individual_traits
+intrusive/graph.hpp,287,linked_graph,bind,boost::system::result<void> (std::span<graph_vertex>),body,executed,graph graph_paths individual_algorithms linked_allocation review_walk walk_outcomes
+intrusive/graph.hpp,319,linked_graph,connect,"boost::system::result<void> (vertex_descriptor, vertex_descriptor, graph_edge &)",body,executed,graph graph_paths individual_algorithms linked_allocation review_walk walk_outcomes
+intrusive/graph.hpp,345,linked_graph,disconnect,boost::system::result<void> (graph_edge &),body,executed,graph graph_paths individual_algorithms linked_allocation review_walk walk_outcomes
+intrusive/graph.hpp,364,linked_graph,size,size_type () const noexcept,body,executed,graph review_walk walk_outcomes
+intrusive/graph.hpp,371,linked_graph,empty,bool () const noexcept,body,executed,graph
+intrusive/graph.hpp,379,linked_graph,clear,void (),body,executed,graph graph_paths individual_algorithms linked_allocation review_walk walk_outcomes
+intrusive/graph.hpp,394,linked_graph,reset,void (),body,executed,graph graph_paths individual_algorithms linked_allocation review_walk walk_outcomes
+intrusive/graph.hpp,546,detail::binary_edges,binary_edges<Vertex>,void (),defaulted,executed,graph
+intrusive/graph.hpp,549,detail::binary_edges,binary_edges<Vertex>,"void (edge_type, edge_type, std::size_t)",body,executed,graph graph_models individual_algorithms
+intrusive/graph.hpp,594,binary_graph_view,"binary_graph_view<Tree, Vertex>",void (const Tree &),body,executed,graph graph_models individual_algorithms
+intrusive/graph.hpp,597,binary_graph_view,"binary_graph_view<Tree, Vertex>",void (const Tree &&),deleted,negative,graph
+intrusive/graph.hpp,604,binary_graph_view,null_vertex,vertex_descriptor (),body,executed,graph individual_traits
+intrusive/linked_tree.hpp,297,linked_tree_impl::cursor,cursor<ReadOnly>,void (),defaulted,executed,linked
+intrusive/linked_tree.hpp,310,linked_tree_impl::cursor,cursor<ReadOnly>,void (const cursor<OtherReadOnly> &),body,executed,linked
+intrusive/linked_tree.hpp,324,linked_tree_impl::cursor,operator->,pointer () const,body,executed,linked
+intrusive/linked_tree.hpp,334,linked_tree_impl,"linked_tree_impl<ValueTraits, Size>",void (),defaulted,executed,linked
+intrusive/linked_tree.hpp,343,linked_tree_impl,"linked_tree_impl<ValueTraits, Size>",void (ValueTraits),body,executed,linked
+intrusive/linked_tree.hpp,346,linked_tree_impl,"linked_tree_impl<ValueTraits, Size>","void (const linked_tree_impl<ValueTraits, Size> &)",deleted,negative,individual_traits
+intrusive/linked_tree.hpp,348,linked_tree_impl,operator=,"linked_tree_impl<ValueTraits, Size> &(const linked_tree_impl<ValueTraits, Size> &)",deleted,negative,individual_traits
+intrusive/linked_tree.hpp,356,linked_tree_impl,"~linked_tree_impl<ValueTraits, Size>",void (),body,executed,graph graph_models graph_order individual_algorithms individual_traits linked linked_allocation review_views
+intrusive/linked_tree.hpp,363,linked_tree_impl,get_value_traits,const value_traits &() const & noexcept,body,executed,individual_traits linked
+intrusive/linked_tree.hpp,370,linked_tree_impl,empty,bool () const noexcept,body,executed,graph graph_models graph_order individual_algorithms individual_traits linked linked_allocation review_views
+intrusive/linked_tree.hpp,377,linked_tree_impl,size,size_type () const noexcept,body,executed,graph_models linked review_views
+intrusive/linked_tree.hpp,384,linked_tree_impl,max_size,size_type () noexcept,body,executed,graph graph_models graph_order individual_algorithms linked linked_allocation review_views
+intrusive/linked_tree.hpp,393,linked_tree_impl,root,const_pointer () const,body,executed,graph graph_models linked
+intrusive/linked_tree.hpp,406,linked_tree_impl,parent,const_pointer (const_reference) const,body,executed,linked
+intrusive/linked_tree.hpp,422,linked_tree_impl,child,"const_pointer (const_reference, child_side) const",body,executed,graph graph_models individual_algorithms linked
+intrusive/linked_tree.hpp,437,linked_tree_impl,contains,bool (const_reference) const,body,executed,graph graph_models graph_order individual_algorithms linked linked_allocation review_views
+intrusive/linked_tree.hpp,449,linked_tree_impl,link_root,boost::system::result<void> (reference),body,executed,graph graph_models graph_order individual_algorithms individual_traits linked linked_allocation review_views
+intrusive/linked_tree.hpp,480,linked_tree_impl,link,"boost::system::result<void> (reference, child_side, reference)",body,executed,graph graph_models graph_order individual_algorithms linked linked_allocation review_views
+intrusive/linked_tree.hpp,521,linked_tree_impl,unlink_subtree,boost::system::result<size_type> (reference),body,executed,linked linked_allocation
+intrusive/linked_tree.hpp,534,linked_tree_impl,clear,void (),body,executed,graph graph_models graph_order individual_algorithms individual_traits linked linked_allocation review_views
+intrusive/linked_tree.hpp,554,linked_tree_impl,walk,auto (walk_order) &,body,executed,graph_order linked
+intrusive/linked_tree.hpp,570,linked_tree_impl,walk,auto (walk_order) const &,body,executed,graph_models linked review_views
+intrusive/linked_tree.hpp,577,linked_tree_impl,walk,void (walk_order) const &&,deleted,negative,individual_traits
+intrusive/linked_tree.hpp,588,linked_tree_impl,iterator_to,iterator (reference) &,body,executed,linked
+intrusive/linked_tree.hpp,603,linked_tree_impl,iterator_to,const_iterator (const_reference) const &,body,executed,linked review_views
+intrusive/linked_tree.hpp,614,linked_tree_impl,begin,iterator () &,body,executed,linked
+intrusive/linked_tree.hpp,621,linked_tree_impl,end,iterator () &,body,executed,linked
+intrusive/linked_tree.hpp,628,linked_tree_impl,begin,const_iterator () const &,body,executed,graph_models linked
+intrusive/linked_tree.hpp,635,linked_tree_impl,end,const_iterator () const &,body,executed,graph_models linked review_views
+intrusive/linked_tree.hpp,642,linked_tree_impl,cbegin,const_iterator () const &,body,executed,graph_models linked
+intrusive/linked_tree.hpp,649,linked_tree_impl,cend,const_iterator () const &,body,executed,graph_models linked
+intrusive/linked_tree.hpp,652,linked_tree_impl,get_value_traits,const value_traits &() const &&,deleted,negative,individual_traits
+intrusive/linked_tree.hpp,654,linked_tree_impl,iterator_to,const_iterator (const_reference) const &&,deleted,negative,individual_traits
+intrusive/linked_tree.hpp,656,linked_tree_impl,begin,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/linked_tree.hpp,658,linked_tree_impl,end,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/linked_tree.hpp,660,linked_tree_impl,cbegin,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/linked_tree.hpp,662,linked_tree_impl,cend,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/mmr.hpp,76,trees::materialization_traits,size,std::uint64_t (std::uint64_t) noexcept,body,executed,individual_traits mmr tree_test
+intrusive/mmr.hpp,90,trees::layout_traits,leaf_index,std::uint64_t (std::uint64_t) noexcept,body,executed,individual_traits mmr tree_test
+intrusive/mmr.hpp,102,trees::layout_traits,peak_index,std::uint64_t (forest_position) noexcept,body,executed,individual_algorithms individual_traits merkle_structures mmr sparse_allocation structural_state tree_test
+intrusive/mmr.hpp,132,trees::traversal_traits,leaves,"auto (Range &, std::uint64_t)",body,executed,individual_traits mmr tree_test
+intrusive/mmr.hpp,150,trees::traversal_traits,peaks,"auto (Range &, std::uint64_t)",body,executed,individual_traits merkle_structures mmr tree_test
+intrusive/mmr.hpp,186,trees::reduction_traits,parent,"boost::system::result<T> (std::uint64_t, const std::optional<T> &, const std::optional<T> &, const Parent &)",body,executed,individual_algorithms individual_traits merkle_structures mmr review_walk sparse_allocation structural_state tree_test
+intrusive/mmr.hpp,235,trees::growth_traits,append,"boost::system::result<void> (std::span<std::optional<T>>, std::size_t &, std::uint64_t &, T &&, const Parent &)",body,executed,individual_algorithms individual_traits merkle_structures mmr sparse_allocation structural_state tree_test
+intrusive/mmr.hpp,337,mmr,begin,const_iterator () const & noexcept,body,executed,individual_algorithms merkle_structures mmr tree_test
+intrusive/mmr.hpp,340,mmr,begin,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/mmr.hpp,346,mmr,end,const_iterator () const & noexcept,body,executed,individual_algorithms merkle_structures mmr tree_test
+intrusive/mmr.hpp,351,mmr,end,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/mmr.hpp,357,mmr,cbegin,const_iterator () const & noexcept,body,executed,mmr
+intrusive/mmr.hpp,360,mmr,cbegin,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/mmr.hpp,366,mmr,cend,const_iterator () const & noexcept,body,executed,mmr
+intrusive/mmr.hpp,369,mmr,cend,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/mmr.hpp,375,mmr,rbegin,const_reverse_iterator () const & noexcept,body,executed,mmr tree_test
+intrusive/mmr.hpp,380,mmr,rbegin,const_reverse_iterator () const &&,deleted,negative,individual_traits
+intrusive/mmr.hpp,386,mmr,rend,const_reverse_iterator () const & noexcept,body,executed,mmr tree_test
+intrusive/mmr.hpp,391,mmr,rend,const_reverse_iterator () const &&,deleted,negative,individual_traits
+intrusive/mmr.hpp,396,mmr,leaves,auto () const &,body,executed,mmr tree_test
+intrusive/mmr.hpp,401,mmr,leaves,auto () const &&,deleted,negative,individual_traits
+intrusive/mmr.hpp,406,mmr,roots,auto () const &,body,executed,mmr tree_test
+intrusive/mmr.hpp,412,mmr,roots,auto () const &&,deleted,negative,individual_traits
+intrusive/mmr.hpp,424,mmr,mmr<T>,void (std::span<std::optional<T>>) noexcept,body,executed,individual_algorithms merkle_structures mmr sparse_allocation structural_state tree_test
+intrusive/mmr.hpp,428,mmr,mmr<T>,void (const mmr<T> &),deleted,negative,individual_traits
+intrusive/mmr.hpp,430,mmr,operator=,mmr<T> &(const mmr<T> &),deleted,negative,individual_traits
+intrusive/mmr.hpp,433,mmr,~mmr<T>,void (),body,executed,individual_algorithms merkle_structures mmr sparse_allocation structural_state tree_test
+intrusive/mmr.hpp,440,mmr,size,std::size_t () const noexcept,body,executed,individual_algorithms mmr structural_state tree_test
+intrusive/mmr.hpp,448,mmr,capacity,std::size_t () const noexcept,body,executed,mmr
+intrusive/mmr.hpp,455,mmr,leaf_count,std::uint64_t () const noexcept,body,executed,individual_algorithms merkle_structures mmr tree_test
+intrusive/mmr.hpp,462,mmr,empty,bool () const noexcept,body,executed,mmr tree_test
+intrusive/mmr.hpp,470,mmr,clear,void () noexcept,body,executed,individual_algorithms merkle_structures mmr sparse_allocation structural_state tree_test
+intrusive/mmr.hpp,485,mmr,nodes,auto () const &,body,executed,individual_algorithms merkle_structures mmr tree_test
+intrusive/mmr.hpp,488,mmr,nodes,auto () const &&,deleted,negative,individual_traits
+intrusive/mmr.hpp,500,mmr,peaks,auto () const &,body,executed,merkle_structures mmr tree_test
+intrusive/mmr.hpp,505,mmr,peaks,auto () const &&,deleted,negative,individual_traits
+intrusive/mmr.hpp,521,mmr,append_range,boost::system::result<void> (Args &&...),body,executed,mmr tree_test
+intrusive/mmr.hpp,552,mmr,append,"boost::system::result<void> (T, const Parent &)",body,executed,individual_algorithms merkle_structures mmr sparse_allocation structural_state tree_test
+intrusive/radix.hpp,130,radix_aos,size,std::size_t () const noexcept,body,executed,dictionary_outcomes radix radix_tree review_views trie_edges
+intrusive/radix.hpp,136,radix_aos,valid,bool () const noexcept,body,executed,dictionary_outcomes radix radix_tree review_views trie_edges
+intrusive/radix.hpp,163,radix_soa,size,std::size_t () const noexcept,body,executed,dictionary_outcomes radix_tree
+intrusive/radix.hpp,169,radix_soa,valid,bool () const noexcept,body,executed,dictionary_outcomes radix_tree
+intrusive/radix.hpp,197,trees::storage_traits,at,"auto (radix_aos<T, Bytes, Index>, Index) noexcept",body,executed,dictionary_outcomes individual_traits radix radix_tree review_views trie_edges
+intrusive/radix.hpp,216,trees::storage_traits,at,"auto (radix_soa<T, Bytes, Index>, Index) noexcept",body,executed,individual_traits radix_tree
+intrusive/radix.hpp,236,trees::layout_traits,child,"auto &(Links &, bool) noexcept",body,executed,radix radix_tree
+intrusive/radix.hpp,251,trees::materialization_traits,leaf,"bool (const std::array<Index, 2> &) noexcept",body,executed,dictionary_outcomes radix radix_tree
+intrusive/radix.hpp,266,trees::growth_traits,split_size,"std::size_t (std::size_t, std::size_t) noexcept",body,executed,radix radix_tree
+intrusive/radix.hpp,283,trees::traversal_traits,extreme,"Index (const std::array<Index, 2> &, bool) noexcept",body,executed,radix radix_tree
+intrusive/radix.hpp,408,radix_binding,"radix_binding<T, Store, Bits, Extract>",void (std::span<slot_type>) noexcept,body,executed,dictionary_outcomes radix radix_tree review_views trie_edges
+intrusive/radix.hpp,418,radix_binding,"radix_binding<T, Store, Bits, Extract>",void (Store) noexcept,body,executed,radix_tree
+intrusive/radix.hpp,424,radix_binding,status,boost::system::result<void> () const noexcept,body,executed,dictionary_outcomes radix radix_tree review_views trie_edges
+intrusive/radix.hpp,438,radix_binding,leaf_count,std::size_t () const noexcept,body,executed,radix radix_tree
+intrusive/radix.hpp,441,radix_binding,"radix_binding<T, Store, Bits, Extract>","void (const radix_binding<T, Store, Bits, Extract> &)",deleted,negative,individual_traits
+intrusive/radix.hpp,443,radix_binding,operator=,"radix_binding<T, Store, Bits, Extract> &(const radix_binding<T, Store, Bits, Extract> &)",deleted,negative,individual_traits
+intrusive/radix.hpp,450,radix_binding,"~radix_binding<T, Store, Bits, Extract>",void (),body,executed,dictionary_outcomes radix radix_tree review_views trie_edges
+intrusive/radix.hpp,457,radix_binding,size,std::size_t () const noexcept,body,executed,radix radix_tree
+intrusive/radix.hpp,464,radix_binding,node_count,std::size_t () const noexcept,body,executed,radix radix_tree
+intrusive/radix.hpp,472,radix_binding,capacity,std::size_t () const noexcept,body,executed,dictionary_outcomes radix radix_tree review_views trie_edges
+intrusive/radix.hpp,481,radix_binding,empty,bool () const noexcept,body,executed,radix radix_tree
+intrusive/radix.hpp,491,radix_binding,clear,void () noexcept,body,executed,dictionary_outcomes radix radix_tree review_views trie_edges
+intrusive/radix.hpp,509,radix_binding,find,const T *(const key_type &) const noexcept,body,executed,dictionary_outcomes radix radix_tree
+intrusive/radix.hpp,523,radix_binding,longest_prefix,const T *(const key_type &) const noexcept,body,executed,radix radix_tree
+intrusive/radix.hpp,592,radix_binding,insertion_size,boost::system::result<std::size_t> (const key_type &) noexcept,body,executed,radix radix_tree
+intrusive/radix.hpp,606,radix_binding,insert,boost::system::result<void> (T &),body,executed,radix_tree
+intrusive/radix.hpp,629,radix_binding,insert,"boost::system::result<void> (const key_type &, T &) noexcept",body,executed,dictionary_outcomes radix radix_tree review_views trie_edges
+intrusive/radix.hpp,681,radix_binding,erase,bool (const key_type &) noexcept,body,executed,dictionary_outcomes radix radix_tree
+intrusive/radix.hpp,831,radix_binding::cursor,cursor<Nodes>,void (),defaulted,construction,radix_tree
+intrusive/radix.hpp,842,radix_binding,begin,void () const &&,deleted,negative,individual_traits
+intrusive/radix.hpp,844,radix_binding,end,void () const &&,deleted,negative,individual_traits
+intrusive/radix.hpp,846,radix_binding,cbegin,void () const &&,deleted,negative,individual_traits
+intrusive/radix.hpp,848,radix_binding,cend,void () const &&,deleted,negative,individual_traits
+intrusive/radix.hpp,850,radix_binding,terminals,void () const &&,deleted,negative,individual_traits
+intrusive/radix.hpp,852,radix_binding,nodes,void () const &&,deleted,negative,individual_traits
+intrusive/radix.hpp,854,radix_binding,leaves,void () const &&,deleted,negative,individual_traits
+intrusive/radix.hpp,856,radix_binding,common_prefixes,void (const key_type &) const &&,deleted,negative,individual_traits
+intrusive/radix.hpp,858,radix_binding,prefix_range,void (const key_type &) const &&,deleted,negative,individual_traits
+intrusive/radix.hpp,874,radix_binding,begin,const_iterator () const & noexcept,body,executed,radix radix_tree review_views
+intrusive/radix.hpp,880,radix_binding,end,const_iterator () const & noexcept,body,executed,dictionary_outcomes radix radix_tree trie_edges
+intrusive/radix.hpp,886,radix_binding,cbegin,const_iterator () const & noexcept,body,executed,radix radix_tree
+intrusive/radix.hpp,892,radix_binding,cend,const_iterator () const & noexcept,body,executed,radix radix_tree
+intrusive/radix.hpp,898,radix_binding,terminals,auto () const & noexcept,body,executed,radix radix_tree
+intrusive/radix.hpp,904,radix_binding,nodes,auto () const & noexcept,body,executed,dictionary_outcomes radix radix_tree
+intrusive/radix.hpp,910,radix_binding,leaves,auto () const & noexcept,body,executed,radix radix_tree
+intrusive/radix.hpp,970,radix_binding::ancestor_iterator,ancestor_iterator,void (),defaulted,executed,dictionary_outcomes radix radix_tree review_views trie_edges
+intrusive/radix.hpp,978,radix_binding,common_prefixes,auto (const key_type &) const & noexcept,body,executed,dictionary_outcomes radix radix_tree review_views trie_edges
+intrusive/radix.hpp,987,radix_binding,prefix_range,auto (const key_type &) const & noexcept,body,executed,dictionary_outcomes radix radix_tree trie_edges
+intrusive/radix.hpp,1037,radix_index,"radix_index<T, Bytes>","void (std::span<radix_slot<T, Bytes>>) noexcept",body,executed,radix review_views
+intrusive/snapshot.hpp,123,snapshot_pool::id_type,id_type,void (),defaulted,construction,snapshot
+intrusive/snapshot.hpp,130,snapshot_pool::id_type,operator==,bool (const id_type &) const,defaulted,executed,snapshot
+intrusive/snapshot.hpp,182,snapshot_pool,snapshot_pool<T>,void (std::span<slot_type>) noexcept,body,executed,snapshot sparse_allocation sparse_outcomes structural_state
+intrusive/snapshot.hpp,191,snapshot_pool,snapshot_pool<T>,void (const snapshot_pool<T> &),deleted,negative,individual_traits
+intrusive/snapshot.hpp,193,snapshot_pool,operator=,snapshot_pool<T> &(const snapshot_pool<T> &),deleted,negative,individual_traits
+intrusive/snapshot.hpp,196,snapshot_pool,~snapshot_pool<T>,void (),body,executed,snapshot sparse_allocation sparse_outcomes structural_state
+intrusive/snapshot.hpp,208,snapshot_pool,size,std::size_t () const noexcept,body,executed,snapshot sparse_outcomes
+intrusive/snapshot.hpp,216,snapshot_pool,capacity,std::size_t () const noexcept,body,executed,snapshot
+intrusive/snapshot.hpp,225,snapshot_pool,at,boost::system::result<const T &> (id_type) const,body,executed,snapshot sparse_outcomes structural_state
+intrusive/snapshot.hpp,239,snapshot_pool,children,"boost::system::result<std::array<id_type, 2>> (id_type) const",body,executed,snapshot sparse_outcomes
+intrusive/snapshot.hpp,257,snapshot_pool,leaf,boost::system::result<id_type> (T),body,executed,snapshot sparse_allocation sparse_outcomes structural_state
+intrusive/snapshot.hpp,281,snapshot_pool,join,"boost::system::result<id_type> (id_type, id_type, const Parent &)",body,executed,snapshot sparse_allocation sparse_outcomes
+intrusive/snapshot.hpp,324,snapshot_pool,replace,"boost::system::result<id_type> (id_type, std::uint64_t, T, std::span<std::optional<T>>, const Parent &)",body,executed,snapshot sparse_allocation sparse_outcomes
+intrusive/snapshot.hpp,395,snapshot_pool,diff,"boost::system::result<std::uint64_t> (id_type, id_type, Sink &&) const",body,executed,snapshot sparse_outcomes
+intrusive/snapshot.hpp,458,snapshot_pool,collect,boost::system::result<std::size_t> (std::span<const id_type>),body,executed,snapshot sparse_allocation sparse_outcomes structural_state
+intrusive/sparse.hpp,76,detail::sparse_binding,sparse_binding,void (),defaulted,executed,compressed_outcomes compressed_sparse merkle_structures review_views sparse sparse_allocation sparse_outcomes tree_test trie_edges trie_height
+intrusive/sparse.hpp,78,detail::sparse_binding,sparse_binding,void (const sparse_binding &),deleted,negative,individual_traits
+intrusive/sparse.hpp,80,detail::sparse_binding,operator=,sparse_binding &(const sparse_binding &),deleted,negative,individual_traits
+intrusive/sparse.hpp,144,sparse_aos,"sparse_aos<T, Index>","void (std::span<sparse_slot<T, Index>>) noexcept",body,executed,compressed_sparse merkle_structures review_views sparse sparse_allocation sparse_outcomes tree_test
+intrusive/sparse.hpp,153,sparse_aos,capacity,std::size_t () const noexcept,body,executed,compressed_sparse merkle_structures review_views sparse sparse_allocation sparse_outcomes tree_test
+intrusive/sparse.hpp,193,sparse_soa,"sparse_soa<T, Index>","void (std::span<std::optional<T>>, std::span<std::array<Index, 2>>) noexcept",body,executed,sparse sparse_outcomes tree_test
+intrusive/sparse.hpp,203,sparse_soa,capacity,std::size_t () const noexcept,body,executed,sparse tree_test
+intrusive/sparse.hpp,382,trees::reduction_traits,parent,"boost::system::result<T> (const Parent &, std::size_t, bool, const T &, const T &)",body,executed,compressed_outcomes compressed_sparse individual_traits merkle_structures sparse sparse_allocation sparse_outcomes tree_test trie_edges
+intrusive/sparse.hpp,682,detail::sparse_impl,"sparse_impl<T, Depth, Store, Bits, Empty, Parent, Extract>","void (Store &, Empty, Parent, Bits, Extract)",body,executed,compressed_sparse merkle_structures review_views sparse sparse_allocation sparse_outcomes tree_test
+intrusive/sparse.hpp,693,detail::sparse_impl,"sparse_impl<T, Depth, Store, Bits, Empty, Parent, Extract>","void (const sparse_impl<T, Depth, Store, Bits, Empty, Parent, Extract> &)",deleted,negative,individual_traits
+intrusive/sparse.hpp,695,detail::sparse_impl,operator=,"sparse_impl<T, Depth, Store, Bits, Empty, Parent, Extract> &(const sparse_impl<T, Depth, Store, Bits, Empty, Parent, Extract> &)",deleted,negative,individual_traits
+intrusive/sparse.hpp,698,detail::sparse_impl,"~sparse_impl<T, Depth, Store, Bits, Empty, Parent, Extract>",void (),body,executed,compressed_sparse merkle_structures review_views sparse sparse_allocation sparse_outcomes tree_test
+intrusive/sparse.hpp,706,detail::sparse_impl,status,boost::system::result<void> () const,body,executed,merkle_structures review_views sparse sparse_outcomes tree_test
+intrusive/sparse.hpp,714,detail::sparse_impl,size,std::size_t () const noexcept,body,executed,merkle_structures sparse sparse_outcomes tree_test
+intrusive/sparse.hpp,717,detail::sparse_impl,empty,bool () const noexcept,body,executed,merkle_structures sparse tree_test
+intrusive/sparse.hpp,720,detail::sparse_impl,capacity,std::size_t () const noexcept,body,executed,compressed_sparse merkle_structures review_views sparse sparse_allocation sparse_outcomes tree_test
+intrusive/sparse.hpp,723,detail::sparse_impl,leaf_count,std::size_t () const noexcept,body,executed,merkle_structures sparse sparse_outcomes tree_test
+intrusive/sparse.hpp,744,detail::sparse_impl,begin,const_iterator () const & noexcept,body,executed,sparse tree_test
+intrusive/sparse.hpp,747,detail::sparse_impl,begin,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/sparse.hpp,753,detail::sparse_impl,end,const_iterator () const & noexcept,body,executed,sparse tree_test
+intrusive/sparse.hpp,756,detail::sparse_impl,end,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/sparse.hpp,762,detail::sparse_impl,cbegin,const_iterator () const & noexcept,body,executed,sparse
+intrusive/sparse.hpp,765,detail::sparse_impl,cbegin,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/sparse.hpp,771,detail::sparse_impl,cend,const_iterator () const & noexcept,body,executed,sparse
+intrusive/sparse.hpp,774,detail::sparse_impl,cend,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/sparse.hpp,780,detail::sparse_impl,rbegin,const_reverse_iterator () const & noexcept,body,executed,sparse tree_test
+intrusive/sparse.hpp,785,detail::sparse_impl,rbegin,const_reverse_iterator () const &&,deleted,negative,individual_traits
+intrusive/sparse.hpp,791,detail::sparse_impl,rend,const_reverse_iterator () const & noexcept,body,executed,sparse tree_test
+intrusive/sparse.hpp,796,detail::sparse_impl,rend,const_reverse_iterator () const &&,deleted,negative,individual_traits
+intrusive/sparse.hpp,799,detail::sparse_impl,nodes,auto () const &,body,executed,sparse tree_test
+intrusive/sparse.hpp,802,detail::sparse_impl,nodes,auto () const &&,deleted,negative,individual_traits
+intrusive/sparse.hpp,805,detail::sparse_impl,leaves,auto () const &,body,executed,sparse
+intrusive/sparse.hpp,808,detail::sparse_impl,leaves,auto () const &&,deleted,negative,individual_traits
+intrusive/sparse.hpp,811,detail::sparse_impl,clear,void () noexcept,body,executed,compressed_sparse merkle_structures sparse sparse_allocation sparse_outcomes tree_test
+intrusive/sparse.hpp,820,detail::sparse_impl,root,boost::system::result<T> () const,body,executed,compressed_sparse merkle_structures sparse sparse_allocation sparse_outcomes tree_test
+intrusive/sparse.hpp,828,detail::sparse_impl,at,boost::system::result<T> (const key_type &) const,body,executed,compressed_sparse sparse sparse_outcomes tree_test
+intrusive/sparse.hpp,842,detail::sparse_impl,prove,"boost::system::result<bool> (const key_type &, std::span<T>) const",body,executed,compressed_sparse merkle_structures sparse sparse_allocation sparse_outcomes tree_test
+intrusive/sparse.hpp,869,detail::sparse_impl,insert_or_assign,"boost::system::result<void> (const key_type &, const T &, std::span<frame_type>)",body,executed,compressed_sparse merkle_structures sparse sparse_allocation sparse_outcomes tree_test
+intrusive/sparse.hpp,882,detail::sparse_impl,insert_or_assign,"boost::system::result<void> (const Record &, Projection, std::span<frame_type>)",body,executed,sparse
+intrusive/sparse.hpp,891,detail::sparse_impl,erase,"boost::system::result<void> (const key_type &, std::span<frame_type>)",body,executed,compressed_sparse merkle_structures sparse sparse_allocation sparse_outcomes tree_test
+intrusive/succinct.hpp,95,detail::succinct_access,bits,"bit_vector_view (std::span<const std::uint64_t>, std::size_t, std::span<const std::size_t>) noexcept",body,executed,succinct succinct_allocation succinct_images trie_edges
+intrusive/succinct.hpp,178,detail::interval_queue,interval_queue,void (std::span<std::size_t>) noexcept,body,executed,individual_algorithms succinct succinct_allocation succinct_images succinct_limits64
+intrusive/succinct.hpp,182,detail::interval_queue,empty,bool () const noexcept,body,executed,individual_algorithms succinct succinct_allocation succinct_images succinct_limits64
+intrusive/succinct.hpp,185,detail::interval_queue,push,void (key_interval) noexcept,body,executed,individual_algorithms succinct succinct_allocation succinct_images succinct_limits64
+intrusive/succinct.hpp,196,detail::interval_queue,pop,key_interval () noexcept,body,executed,individual_algorithms succinct succinct_allocation succinct_images succinct_limits64
+intrusive/succinct.hpp,339,detail::succinct_builder,succinct_builder,"void (std::span<const std::string_view>, std::span<std::size_t>, bool) noexcept",body,executed,individual_algorithms succinct succinct_allocation succinct_images succinct_limits64
+intrusive/succinct.hpp,344,detail::succinct_builder,prepare,succinct_plan () const,body,executed,individual_algorithms succinct succinct_allocation succinct_images succinct_limits64
+intrusive/succinct.hpp,374,detail::succinct_builder,emit,"succinct_tables (const succinct_sizes &, succinct_storage) const",body,executed,succinct succinct_allocation succinct_images
+intrusive/succinct.hpp,580,trees::layout_traits,children,"std::pair<std::size_t, std::size_t> (const bit_vector_view &, std::size_t) noexcept",body,executed,individual_algorithms succinct succinct_allocation succinct_images trie_edges
+intrusive/succinct.hpp,594,trees::layout_traits,parent,"std::size_t (const bit_vector_view &, std::size_t) noexcept",body,executed,succinct succinct_allocation succinct_images
+intrusive/succinct.hpp,611,trees::storage_traits,record_id,"std::size_t (const bit_vector_view &, std::span<const std::size_t>, std::size_t) noexcept",body,executed,individual_algorithms succinct succinct_allocation succinct_images trie_edges
+intrusive/succinct.hpp,692,detail::succinct_cursor,succinct_cursor<T>,void (),defaulted,executed,individual_algorithms succinct succinct_allocation succinct_images trie_edges
+intrusive/succinct.hpp,695,detail::succinct_cursor,succinct_cursor<T>,"void (const basic_succinct_trie_view<T> &, std::size_t, std::string_view, bool) noexcept",body,executed,individual_algorithms succinct succinct_allocation succinct_images
+intrusive/succinct.hpp,706,detail::succinct_cursor,operator*,const T &() const noexcept,body,executed,individual_algorithms succinct succinct_allocation
+intrusive/succinct.hpp,709,detail::succinct_cursor,operator->,const T *() const noexcept,body,executed,succinct
+intrusive/succinct.hpp,712,detail::succinct_cursor,operator++,succinct_cursor<T> &() noexcept,body,executed,individual_algorithms succinct succinct_allocation succinct_images
+intrusive/succinct.hpp,718,detail::succinct_cursor,operator==,bool (const succinct_cursor<T> &) const noexcept,body,executed,individual_algorithms succinct succinct_allocation succinct_images trie_edges
+intrusive/succinct.hpp,861,basic_succinct_trie_view,build,"boost::system::result<basic_succinct_trie_view<T>> (std::span<const key_type>, std::span<const T>, succinct_storage, std::span<std::size_t>)",body,executed,succinct succinct_allocation succinct_images
+intrusive/succinct.hpp,888,basic_succinct_trie_view,bind,"boost::system::result<basic_succinct_trie_view<T>> (std::span<const T>, succinct_tables, std::span<std::size_t>) noexcept",body,executed,succinct succinct_allocation succinct_images trie_edges
+intrusive/succinct.hpp,907,basic_succinct_trie_view,tables,succinct_tables () const noexcept,body,executed,succinct succinct_allocation succinct_images
+intrusive/succinct.hpp,912,basic_succinct_trie_view,size,size_type () const noexcept,body,executed,succinct succinct_allocation succinct_images
+intrusive/succinct.hpp,917,basic_succinct_trie_view,capacity,size_type () const noexcept,body,executed,succinct
+intrusive/succinct.hpp,922,basic_succinct_trie_view,empty,bool () const noexcept,body,executed,succinct succinct_images
+intrusive/succinct.hpp,927,basic_succinct_trie_view,node_count,size_type () const noexcept,body,executed,succinct succinct_allocation
+intrusive/succinct.hpp,932,basic_succinct_trie_view,leaf_count,size_type () const noexcept,body,executed,succinct
+intrusive/succinct.hpp,938,basic_succinct_trie_view,find,const T *(key_type) const noexcept,body,executed,individual_algorithms succinct succinct_allocation succinct_images trie_edges
+intrusive/succinct.hpp,965,basic_succinct_trie_view,longest_prefix,const T *(key_type) const noexcept,body,executed,individual_algorithms succinct succinct_allocation
+intrusive/succinct.hpp,978,basic_succinct_trie_view,reverse_lookup,"boost::system::result<key_type> (size_type, std::span<char>) const noexcept",body,executed,succinct succinct_allocation succinct_images
+intrusive/succinct.hpp,1014,basic_succinct_trie_view,prefix_range,range_type (key_type) const & noexcept,body,executed,individual_algorithms succinct succinct_allocation succinct_images trie_edges
+intrusive/succinct.hpp,1037,basic_succinct_trie_view,common_prefixes,range_type (key_type) const & noexcept,body,executed,individual_algorithms succinct succinct_allocation
+intrusive/succinct.hpp,1044,basic_succinct_trie_view,begin,const_iterator () const & noexcept,body,executed,succinct succinct_images
+intrusive/succinct.hpp,1051,basic_succinct_trie_view,end,const_iterator () const & noexcept,body,executed,individual_algorithms succinct succinct_allocation
+intrusive/succinct.hpp,1056,basic_succinct_trie_view,cbegin,const_iterator () const & noexcept,body,executed,succinct
+intrusive/succinct.hpp,1061,basic_succinct_trie_view,cend,const_iterator () const & noexcept,body,executed,succinct
+intrusive/succinct.hpp,1064,basic_succinct_trie_view,prefix_range,range_type (key_type) const &&,deleted,negative,individual_traits
+intrusive/succinct.hpp,1066,basic_succinct_trie_view,common_prefixes,range_type (key_type) const &&,deleted,negative,individual_traits
+intrusive/succinct.hpp,1068,basic_succinct_trie_view,begin,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/succinct.hpp,1070,basic_succinct_trie_view,end,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/succinct.hpp,1072,basic_succinct_trie_view,cbegin,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/succinct.hpp,1074,basic_succinct_trie_view,cend,const_iterator () const &&,deleted,negative,individual_traits
+intrusive/succinct.hpp,1157,static_trie,"static_trie<Keys, CompressTails>",void (),consteval,constant,succinct
+intrusive/succinct.hpp,1181,static_trie,view,basic_succinct_trie_view<std::size_t> () const & noexcept,body,executed,succinct
+intrusive/succinct.hpp,1196,static_trie,view,basic_succinct_trie_view<std::size_t> () const &&,deleted,negative,succinct
+intrusive/trees/iterator.hpp,26,detail::read_slot,operator(),const T &(const std::optional<T> &) const noexcept,body,executed,compressed_outcomes compressed_sparse individual_algorithms merkle_structures mmr tree_test trie_edges
+intrusive/trees/iterator.hpp,81,detail::tree_iterator,tree_iterator<Access>,void () noexcept,defaulted,construction,dense
+intrusive/trees/iterator.hpp,84,detail::tree_iterator,tree_iterator<Access>,"void (Access, std::size_t) noexcept",body,executed,compressed_sparse dense review_views sparse tree_test
+intrusive/trees/operations.hpp,116,trees::topology_traits,carries,std::size_t (Count) noexcept,body,executed,algorithm_frontier algorithm_proofs contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles merkle_structures mmr sequence sequence_bitcoin sequence_bittorrent sequence_outcomes sparse_allocation structural_state tree_test
+intrusive/trees/operations.hpp,130,trees::topology_traits,symbol,"std::uint8_t (std::string_view, std::size_t) noexcept",body,executed,bucket_allocation bucket_extremes bucket_tree dictionary_outcomes individual_algorithms succinct succinct_allocation succinct_images succinct_limits64 trie_edges
+intrusive/trees/operations.hpp,150,trees::topology_traits,right,"bool (const Bits &, const Key &, std::size_t)",body,executed,compressed_outcomes compressed_sparse individual_traits merkle_structures radix radix_tree sparse sparse_allocation sparse_outcomes tree_test trie_edges
+intrusive/trees/slots.hpp,41,trees::storage_traits,find,"const T *(std::span<const std::optional<T>>, std::size_t) noexcept",body,executed,algorithm_proofs contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles sequence sequence_bitcoin sequence_bittorrent sequence_outcomes tree_test
+intrusive/trees/slots.hpp,59,trees::storage_traits,put,"void (std::span<std::optional<T>>, std::size_t, T &&) noexcept(std::is_nothrow_move_constructible_v<T>)",body,executed,algorithm_proofs contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles merkle_structures mmr sequence sequence_bitcoin sequence_bittorrent sequence_outcomes sparse_allocation structural_state tree_test
+intrusive/trees/slots.hpp,69,trees::storage_traits,clear,void (std::span<std::optional<T>>) noexcept,body,executed,algorithm_proofs contract frontier frontier_allocation frontier_container individual_algorithms individual_traits merkle_profiles merkle_structures mmr sequence sequence_bitcoin sequence_bittorrent sequence_outcomes sparse_allocation structural_state tree_test

@@ -1,0 +1,20 @@
+No errors detected.
+source/test/sequence.cpp
+  189|  9.28k|    friend constexpr bool operator==(range_request const&, range_request const&) = default;
+  ------------------
+  |  Branch (189:84): [True: 1.32k, Folded]
+  |  Branch (189:84): [True: 1.32k, Folded]
+  |  Branch (189:84): [True: 1.32k, Folded]
+  |  Branch (189:84): [True: 1.32k, Folded]
+  ------------------
+No errors detected.
+source/test/frontier_container.cpp
+  210|   195k|    friend bool operator==(peak_iterator const&, peak_iterator const&) noexcept = default;
+  ------------------
+  | _ZN6webcpp9intrusive6detaileqERKNS1_13peak_iteratorIjtEES5_:
+  |  210|     20|    friend bool operator==(peak_iterator const&, peak_iterator const&) noexcept = default;
+  |  ------------------
+  |  |  Branch (210:83): [True: 4, Folded]
+  |  |  Branch (210:83): [True: 4, Folded]
+  |  |  Branch (210:83): [True: 4, Folded]
+  |  ------------------

@@ -1,0 +1,204 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-buckets]
+== Split a dictionary into suffix buckets
+
+A command interpreter might recognize both `car` and `carro`. Looking up
+`carroceria` should select the longer command. For completion, the same
+interpreter needs every command starting with `car`. A byte trie can
+answer both questions. A *burst trie* groups endings in adjacent slots
+so a short suffix need not occupy a chain of separate nodes. When the
+next key would overfill a group, the group splits by its next byte.
+A *HAT-trie* uses a hash table inside each group.
+
+These experimental bindings borrow the bytes and records. Use them for
+stable data when the application can budget slots before inserting keys.
+For variable-length prefixes of individual bits, use a binary radix index.
+For a dictionary built once and read repeatedly, consider the succinct view.
+
+[cols="1,2,2"]
+|===
+|Choice |What it does |When it helps
+
+|`basic_burst_trie`
+|Scans the occupied slots in a bucket
+|Few short suffixes, little metadata
+
+|`ordered_bucket`
+|Binary search within one sorted bucket
+|Many lookups between insertions, when shifting descriptors is affordable
+
+|`basic_hat_trie`
+|Hashes the remaining bytes and probes adjacent slots
+|Frequent exact matches where twice the association capacity is affordable
+
+|`bitmap_layout`
+|Uses a bitmap and packed child identifiers
+|Few active labels per branch, or tight child storage
+
+|`dense_byte_layout`
+|Reserves 256 child identifiers per node
+|Frequent changes to wide branches, with an explicit memory budget
+|===
+
+=== Follow a split
+
+Start with an empty table and allow two mappings per bucket. Insert
+`car` and `carro`. Inserting `carta` splits the original bucket.
+The first three bytes lead to a shared branch. A key ending at that
+branch remains there. Its remaining suffix is empty. The other two keys
+consume one more byte to choose a child.
+
+[listing]
+----
+before                  after
+[car, carro]            root
+                          c
+                          a
+                          r   -> record 1 for car
+                         / \
+                        r   t
+                       [o] [a]
+                        |   |
+                        2   3
+----
+
+A terminal may have children. `size()` counts records, here three.
+`node_count()` counts physical branches and buckets, here six.
+`leaf_count()` counts nonempty buckets, here two. The drawing shows
+logical suffixes. A slot holds the full borrowed view and an address,
+so consuming a byte never moves key data.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/buckets/burst.cpp[tag=burst-source,indent=0]
+----
+
+.Output of burst.cpp
+[listing]
+----
+include::{examples}/intrusive/examples/buckets/burst.expected[]
+----
+
+`find` requires an exact key. `longest_prefix` returns a pointer to the
+longest matching ancestor, or null. `common_prefixes` visits all matching
+ancestors shortest first, including the empty key if present. A prefix
+query in the other direction, `prefix_range`, visits records whose keys
+start with the query. The primary forward range visits exactly `size()`
+records. Both traversal and predictive search use physical slot order.
+Even an ordered bucket gives no global ordering guarantee.
+
+=== Store binary keys
+
+Bytes are unsigned symbols from zero through 255. Embedded zeros are
+ordinary labels. Always preserve the actual length when constructing a
+view of binary input. The next example erases an internal terminal while
+keeping both descendants. The sum is independent of probe order.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/buckets/hat.cpp[tag=hat-source,indent=0]
+----
+
+.Output of hat.cpp
+[listing]
+----
+include::{examples}/intrusive/examples/buckets/hat.expected[]
+----
+
+Each HAT bucket has twice the burst limit in slots. Lookup hashes the
+suffix with the standard string-view hash and compares bytes on collisions.
+Deletion closes gaps in the probe run, including runs crossing its end.
+The hash is a local indexing aid. It is unsuitable for authentication.
+The ordering and hash algorithm may change between standard libraries.
+
+=== Size the arena
+
+The limit is explicit. It affects both lookup cost and reserved memory.
+For a node budget `N` and threshold `L`, `requirements(N)` checks the
+index domain and byte counts before returning four element counts.
+
+[cols="1,2"]
+|===
+|Column |Reservation
+|Nodes |`N`, including branch, bucket and unused node slots
+|Entries |`N L` for linear or ordered, `2 N L` for hash
+|Links |`N - 1` for nonempty bitmap trees, `256 N` for dense rows
+|Scratch |`L` temporary association descriptors
+|===
+
+There is a fixed stride per node. Internal branches can leave most of their
+block unused. `capacity()` is an upper bound on stored records.
+Whether the next insertion fits also depends on common paths, free nodes,
+child indices and scratch. Very long shared prefixes can make a compressed
+radix tree substantially smaller. The largest index value denotes absence.
+A 16-bit node identifier can address 65,535 nodes, numbered 0 through 65,534.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/buckets/external.cpp[tag=external-source,indent=0]
+----
+
+.Output of external.cpp
+[listing]
+----
+include::{examples}/intrusive/examples/buckets/external.expected[]
+----
+
+The application allocates these vectors. It can instead pass fixed
+arrays, as in the first two examples. Keep all four buffers disjoint
+and exclusive to one binding. Keep their addresses, record addresses
+and key bytes stable. Do not index a temporary string. Keep each prefix
+query alive until traversal ends. Successful mutation invalidates
+iterators and views. Erasing a mapping never destroys its record.
+
+=== Handle capacity failures
+
+A split first finds the divergence, counts outgoing labels and checks the
+entire required chain. Publication then moves association descriptors
+without recursive calls. A duplicate returns `error::conflict`.
+Insufficient space returns `error::insufficient_capacity` while preserving
+every original mapping. Releasing empty branches returns slots to an index
+free list. The next example deliberately reserves only the root.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/buckets/capacity.cpp[tag=capacity-source,indent=0]
+----
+
+.Output of capacity.cpp
+[listing]
+----
+include::{examples}/intrusive/examples/buckets/capacity.expected[]
+----
+
+=== Distinguish compile-time choices from lookup work
+
+The option fold selects `byte_trie`, `bucketed_paths`, `burst_growth`,
+the child layout and arena before execution. `topology_traits` reads a
+byte. `layout_traits` selects the cell by rank or direct indexing.
+`storage_traits` selects the suffix search. The occupied bitmap, key
+length, suffix hash, collisions, comparisons and record address still
+depend on actual data. A packed branch counts set bits strictly before
+the label. Adding an edge may shift later child IDs and adjust offsets
+in other branches.
+
+For a key of `K` bytes, exact search consumes at most `K` branch labels.
+Linear search and worst-case hash probing compare up to a linear number of
+suffixes in `L`. Ordered search compares logarithmically many. Each comparison
+may examine the entire suffix. Longest and common-prefix searches can try
+`K + 1` candidate lengths. Predictive traversal scans reserved slots and
+checks the prefix of each occupied mapping. Packed updates may visit
+`N` nodes per changed edge. Clearing touches all reserved mappings.
+
+The Genesis control `controls/bucket_assembly.py` runs direct and selected
+lookups over identical {cpp} descriptors and places their disassembly side by
+side. `controls/dictionary_bench.py --sweep` varies the threshold from 8
+to 16,384 on the same binary inputs. Compare complete data and memory
+budgets before adopting a limit. The original designs are described in
+https://doi.org/10.1145/506309.506312[Burst tries, Heinz, Zobel and Williams, 2002]
+and https://crpit.scem.westernsydney.edu.au/abstracts/CRPITV62Askitis.html[HAT-trie, Askitis and Sinha, 2007].

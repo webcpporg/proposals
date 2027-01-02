@@ -1,0 +1,10 @@
+emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.11 (a0014542110d6078c3a1a7941fa1ddb3a2281f16)
+v24.22.3
+source SHA-256 a347f77d4b3eb18340b43a3e4022d03d4586297d61d92722eebe96eb621c3ff6
+compile and link seconds 46.642
+compact-node.wasm SHA-256 6613ca560b241be399802bbbe594800d57e5d615bd52d7c72a9da078712ce807
+wasm bytes 368852 code payload 350351 debug payload 0
+declared memory pages 273 32768
+JS bytes 57143
+two-leaf known root checked by all 13 configurations
+Rebuilt Node module and JS harness match measured files byte for byte.

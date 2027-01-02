@@ -48,6 +48,20 @@ struct mmr_peak {
     T const& value;
 };
 
+namespace detail {
+/** Check the logical leaf bound and the entire suffix before staging a carry. */
+[[nodiscard]] constexpr std::optional<error> mmr_append_error(std::uint64_t leaf_count,
+                                                              std::size_t available) noexcept {
+    if (leaf_count >= forest_limit - 1) {
+        return error::overflow;
+    }
+    if (available <= trees::topology_traits<binary_topology>::carries(leaf_count)) {
+        return error::insufficient_capacity;
+    }
+    return {};
+}
+}  // namespace detail
+
 namespace trees {
 /** Keep one entry for each accepted leaf and one for each completed carry. */
 template <>
@@ -144,10 +158,11 @@ struct traversal_traits<all_nodes, postorder_layout> {
                        .offset = (leaf_total >> node_height) - 1,
                    };
                    auto const slot_index = layout_traits<postorder_layout>::peak_index(node_at);
-                   return mmr_peak<std::ranges::range_value_t<Range>>{
-                       node_at,
-                       std::as_const(node_values)[static_cast<std::size_t>(slot_index)],
-                   };
+                   auto const& peak_value =
+                       std::as_const(node_values)[static_cast<std::size_t>(slot_index)];
+                   using element_type =
+                       std::remove_const_t<std::remove_reference_t<decltype(peak_value)>>;
+                   return mmr_peak<element_type>{node_at, peak_value};
                });
     }
 };
@@ -172,7 +187,7 @@ struct reduction_traits<postorder_layout> {
                                                          std::optional<T> const& left_slot,
                                                          std::optional<T> const& right_slot,
                                                          Parent const& node_parent) {
-        if (!left_slot || !right_slot) {
+        if (!left_slot.has_value() || !right_slot.has_value()) {
             return error::invalid_state;
         }
         return node_parent(std::move(post_index), *left_slot, *right_slot);
@@ -222,13 +237,11 @@ public:
                                                             std::uint64_t& leaf_count,
                                                             T&& next_leaf,
                                                             Parent const& node_parent) {
-        if (leaf_count >= webcpp::intrusive::detail::forest_limit - 1) {
-            return error::overflow;
+        if (auto const failure = webcpp::intrusive::detail::mmr_append_error(
+                leaf_count, node_slots.size() - node_count)) {
+            return *failure;
         }
         auto const carry_count = topology_traits<binary_topology>::carries(leaf_count);
-        if (node_slots.size() - node_count <= carry_count) {
-            return error::insufficient_capacity;
-        }
         using access_type = storage_traits<std::span<std::optional<T>>>;
         staged_tail<T> staged_values{node_slots.subspan(node_count)};
         access_type::put(staged_values.slots, 0, std::forward<T>(next_leaf));
@@ -243,7 +256,7 @@ public:
             auto next_value = reduction_traits<postorder_layout>::parent(
                 post_index, node_slots[static_cast<std::size_t>(peak_index)],
                 staged_values.slots[node_height], node_parent);
-            if (!next_value) {
+            if (!next_value.has_value()) {
                 return next_value.error();
             }
             access_type::put(staged_values.slots, staged_values.written, std::move(*next_value));
@@ -295,13 +308,23 @@ class mmr {
     std::uint64_t leaves_ = 0;
 
 public:
-    /** Commitment type shared by leaves and internal nodes. */
-    using value_type = T;
+    /** Commitment stored in each engaged postorder slot. */
+    using stored_type = T;
+    /** Unqualified commitment obtained through the primary iterator. */
+    using value_type = std::ranges::range_value_t<slot_view const>;
 
     /** Read-only iterator into the primary sequence. */
     using const_iterator = std::ranges::iterator_t<slot_view const>;
     /** Mutating the binding still requires the checked editing operations. */
     using iterator = const_iterator;
+    /** Count elements in the primary sequence independently of the leaf count. */
+    using size_type = std::size_t;
+    /** Signed distance between positions in this sequence. */
+    using difference_type = std::iter_difference_t<iterator>;
+    /** Borrow a retained commitment without exposing the optional slot. */
+    using reference = std::iter_reference_t<iterator>;
+    /** Const traversal returns the same read-only element. */
+    using const_reference = reference;
     /** Reverse traversal of the same elements. */
     using const_reverse_iterator = std::reverse_iterator<const_iterator>;
     /** Read-only traversal in reverse order. */
@@ -381,8 +404,8 @@ public:
     ///
     /// @return A lazy range of peak values, valid until a successful edit or destruction.
     [[nodiscard]] auto roots() const& {
-        return peaks() | std::views::transform(
-                             [](mmr_peak<T> peak_value) -> T const& { return peak_value.value; });
+        return peaks() |
+               std::views::transform([](auto peak_value) -> T const& { return peak_value.value; });
     }
 
     /** A temporary cannot lend root references. */

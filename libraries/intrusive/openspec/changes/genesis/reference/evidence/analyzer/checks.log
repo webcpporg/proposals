@@ -1,0 +1,22 @@
+test_changed_inputs (__main__.AllClients.test_changed_inputs) ... ok
+test_complete (__main__.AllClients.test_complete) ... ok
+test_dirty_and_crashed (__main__.AllClients.test_dirty_and_crashed) ... ok
+test_logs (__main__.AllClients.test_logs) ... ok
+test_missing_duplicate_foreign_and_empty (__main__.AllClients.test_missing_duplicate_foreign_and_empty) ... ok
+test_aggregate_license_and_inventory (__main__.AnalyzerSelection.test_aggregate_license_and_inventory) ... ok
+test_llvm_version (__main__.AnalyzerSelection.test_llvm_version) ... ok
+test_override (__main__.AnalyzerSelection.test_override) ... ok
+test_prerequisite_receipts (__main__.AnalyzerSelection.test_prerequisite_receipts) ... ok
+test_project_default (__main__.AnalyzerSelection.test_project_default) ... ok
+test_exit_and_output_must_agree (__main__.Diagnostics.test_exit_and_output_must_agree) ... ok
+test_missing_or_duplicate (__main__.Diagnostics.test_missing_or_duplicate) ... ok
+test_visible (__main__.Diagnostics.test_visible) ... ok
+test_known_boost_interfaces (__main__.IteratorRule.test_known_boost_interfaces) ... ok
+test_new_iterator_needs_review (__main__.IteratorRule.test_new_iterator_needs_review) ... ok
+test_unrelated_base (__main__.IteratorRule.test_unrelated_base) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.029s
+
+OK
+1 invocations, 1 visible diagnostics

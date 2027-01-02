@@ -17,6 +17,13 @@ include::introduction.adoc[]
 include::catalog.adoc[]
 
 include::trees.adoc[]
+include::prefix.adoc[]
+
+include::compact.adoc[]
+
+include::buckets.adoc[]
+
+include::succinct.adoc[]
 
 include::contracts.adoc[]
 

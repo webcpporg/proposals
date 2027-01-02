@@ -1,0 +1,107 @@
+--- g++.unitred
+source/test/structural_state.cpp(60): test 'verified && *verified && calls == 1' failed in function 'void {anonymous}::witness_and_carry(unsigned int, unsigned int)'
+source/test/structural_state.cpp(64): test 'update && update->after == expected && calls == 1' failed in function 'void {anonymous}::witness_and_carry(unsigned int, unsigned int)'
+source/test/structural_state.cpp(60): test 'verified && *verified && calls == 1' failed in function 'void {anonymous}::witness_and_carry(unsigned int, unsigned int)'
+source/test/structural_state.cpp(64): test 'update && update->after == expected && calls == 1' failed in function 'void {anonymous}::witness_and_carry(unsigned int, unsigned int)'
+source/test/structural_state.cpp(79): test 'change && change->after.peaks[0].has_value() && change->after.peaks[0]->number == 638' failed in function 'void {anonymous}::contraction()'
+source/test/structural_state.cpp(86): test 'zero != two && two != zero' failed in function 'void {anonymous}::compare_roots()'
+source/test/structural_state.cpp(97): test 'tree && tree->update_leaf(0, commitment{0}) && tree->root() != nullptr' failed in function 'void {anonymous}::dense_reads()'
+source/test/structural_state.cpp(111): test 'valid && *valid && calls == 3' failed in function 'void {anonymous}::dense_reads()'
+8 errors detected.
+--- clang++.unitred
+source/test/structural_state.cpp(60): test 'verified && *verified && calls == 1' failed in function 'void (anonymous namespace)::witness_and_carry(unsigned int, unsigned int)'
+source/test/structural_state.cpp(64): test 'update && update->after == expected && calls == 1' failed in function 'void (anonymous namespace)::witness_and_carry(unsigned int, unsigned int)'
+source/test/structural_state.cpp(60): test 'verified && *verified && calls == 1' failed in function 'void (anonymous namespace)::witness_and_carry(unsigned int, unsigned int)'
+source/test/structural_state.cpp(64): test 'update && update->after == expected && calls == 1' failed in function 'void (anonymous namespace)::witness_and_carry(unsigned int, unsigned int)'
+source/test/structural_state.cpp(80): test 'change && change->after.peaks[0].has_value() && change->after.peaks[0]->number == 638' failed in function 'void (anonymous namespace)::contraction()'
+source/test/structural_state.cpp(86): test 'zero != two && two != zero' failed in function 'void (anonymous namespace)::compare_roots()'
+source/test/structural_state.cpp(97): test 'tree && tree->update_leaf(0, commitment{0}) && tree->root() != nullptr' failed in function 'void (anonymous namespace)::dense_reads()'
+source/test/structural_state.cpp(111): test 'valid && *valid && calls == 3' failed in function 'void (anonymous namespace)::dense_reads()'
+8 errors detected.
+--- extra.red
+source/test/structural_state.cpp(122): test 'cache.find(0,stamp)!=nullptr' failed in function 'void {anonymous}::independent_storage()'
+source/test/structural_state.cpp(123): test 'cache.invalidate(0)' failed in function 'void {anonymous}::independent_storage()'
+source/test/structural_state.cpp(124): test 'cache.erase(0)' failed in function 'void {anonymous}::independent_storage()'
+source/test/structural_state.cpp(130): test 'freed && *freed==1 && !pool.at(*leaf).has_value()' failed in function 'void {anonymous}::independent_storage()'
+source/test/structural_state.cpp(137): test 'history.append(zero,parent)' failed in function 'void {anonymous}::independent_storage()'
+source/test/structural_state.cpp(138): test 'history.size()==3' failed in function 'void {anonymous}::independent_storage()'
+6 errors detected.
+--- extra.deleted
+source/include/webcpp/intrusive/dense.hpp:813:21: error: use of deleted function ‘bool {anonymous}::operator!(const result&)’
+source/include/webcpp/intrusive/algorithm/forest.hpp:935:21: error: use of deleted function ‘bool {anonymous}::operator!(const result&)’
+source/include/webcpp/intrusive/algorithm/forest.hpp:935:21: error: use of deleted function ‘bool {anonymous}::operator!(const result&)’
+--- extra.green2
+g++ source/test/structural_state.cpp
+No errors detected.
+clang++ source/test/structural_state.cpp
+No errors detected.
+--- geometry.red
+source/test/geometry_test.cpp:55:30: error: ‘const class webcpp::intrusive::perfect_tree’ has no member named ‘children’
+source/test/geometry_test.cpp:56:29: error: ‘const class webcpp::intrusive::perfect_tree’ has no member named ‘children’
+source/test/geometry_test.cpp:57:40: error: ‘class webcpp::intrusive::perfect_tree’ has no member named ‘children’
+--- multiproof.red
+source/test/multiproof.cpp:334:28: error: ‘read_boundary’ is not a member of ‘webcpp::intrusive::detail’
+source/test/multiproof.cpp:334:42: error: expected primary-expression before ‘unsigned’
+source/test/multiproof.cpp:334:42: error: expected ‘;’ before ‘unsigned’
+--- louds.red
+source/test/succinct.cpp:365:28: error: non-constant condition for static assertion
+  365 | static_assert(unique_suffix());
+      |               ~~~~~~~~~~~~~^~
+In file included from source/include/webcpp/intrusive/trees/make_tree.hpp:20,
+                 from source/include/webcpp/intrusive/basic_tree.hpp:13,
+                 from source/test/succinct.cpp:7:
+source/test/succinct.cpp:365:28:   in ‘constexpr’ expansion of ‘unique_suffix()’
+source/test/succinct.cpp:360:82:   in ‘constexpr’ expansion of ‘webcpp::intrusive::detail::succinct_builder(std::span<const std::basic_string_view<char> >(words), std::span<long unsigned int>(scratch), 0).webcpp::intrusive::detail::succinct_builder::prepare()’
+source/include/webcpp/intrusive/succinct.hpp:330:27:   in ‘constexpr’ expansion of ‘((const webcpp::intrusive::detail::succinct_builder*)this)->webcpp::intrusive::detail::succinct_builder::walk<false>(const webcpp::intrusive::succinct_storage{std::span<long unsigned int>(), std::span<unsigned char>(), std::span<long unsigned int>(), std::span<long unsigned int>(), std::span<long unsigned int>(), std::span<long unsigned int>(), std::span<long unsigned int>(), std::span<unsigned char>()})’
+source/include/webcpp/intrusive/succinct.hpp:269:49:   in ‘constexpr’ expansion of ‘pending_groups.webcpp::intrusive::detail::interval_queue::pop()’
+source/include/webcpp/intrusive/succinct.hpp:169:21: error: ‘constexpr’ evaluation operation count exceeds limit of 250000 (use ‘-fconstexpr-ops-limit=’ to increase the limit)
+  169 |             .last = entries_[head_ + 1],
+      |                     ^~~~~~~~
+--- louds.green
+No errors detected.
+g++ diffprefix.cpp
+2048 prefix sets passed
+clang++ diffprefix.cpp
+2048 prefix sets passed
+g++ controls/succinct_limits64.cpp
+COV-004 compact bytes=18446744073709551616 plan=overflow guards=intact
+COV-004 compact bytes=18446744073709551615 labels=1052688 tails=18446744073706405887 guards=intact
+plain total bytes SIZE_MAX, topology overflow, guards=intact
+edges=9223372036854775806 result=ok guards=intact
+edges=9223372036854775807 result=overflow guards=intact
+clang++ controls/succinct_limits64.cpp
+COV-004 compact bytes=18446744073709551616 plan=overflow guards=intact
+COV-004 compact bytes=18446744073709551615 labels=1052688 tails=18446744073706405887 guards=intact
+plain total bytes SIZE_MAX, topology overflow, guards=intact
+edges=9223372036854775806 result=ok guards=intact
+edges=9223372036854775807 result=overflow guards=intact
+--- extent.red
+source/test/succinct.cpp:368:23: error: ‘binding_error’ has not been declared in ‘webcpp::intrusive::detail’
+source/test/succinct.cpp:369:23: error: ‘planning_error’ has not been declared in ‘webcpp::intrusive::detail’
+source/test/succinct.cpp:372:17: error: ‘planning_error’ was not declared in this scope
+--- extent.green
+g++ source/test/succinct.cpp
+No errors detected.
+clang++ source/test/succinct.cpp
+No errors detected.
+--- nine.log
+g++ source/test/geometry_test.cpp
+No errors detected.
+clang++ source/test/geometry_test.cpp
+No errors detected.
+g++ source/test/sequence.cpp
+No errors detected.
+clang++ source/test/sequence.cpp
+No errors detected.
+g++ source/test/succinct.cpp
+No errors detected.
+clang++ source/test/succinct.cpp
+No errors detected.
+g++ source/test/individual_algorithms.cpp
+No errors detected.
+clang++ source/test/individual_algorithms.cpp
+No errors detected.
+g++ source/test/individual_traits.cpp
+No errors detected.
+clang++ source/test/individual_traits.cpp
+No errors detected.

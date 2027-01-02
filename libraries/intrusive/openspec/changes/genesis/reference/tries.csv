@@ -1,0 +1,38 @@
+scenario_id,header,target,check,oracle,extra_evidence
+PFX-001,trees/concepts/key.hpp,prefix,static_assert,external reader and editor,
+PFX-002,algorithm/prefix.hpp,radix_tree,compare,partial bytes and bit order,
+PFX-003,radix_tree.hpp,radix_tree,static_assert,canonical type and mismatched store,tries-wasi.log
+PFX-004,radix.hpp,radix_tree,boundary_indices,guard after maximum 16-bit slot,radix-release.log
+PFX-005,radix.hpp,radix_tree,dictionary,six words and external customization,
+PFX-006,radix.hpp,radix_tree,edits,seed 0x413 ordered map,
+PFX-007,radix.hpp,radix_tree,ancestor_cost,GCC and Clang direct controls,prefix/summary.csv trie-edges.log
+PFX-008,radix.hpp,prefix,main,complete executable inventory,browser.csv
+CMP-001,compressed_sparse_tree.hpp,compressed_sparse,static_assert,resolved type and constraints,
+CMP-002,compressed_sparse.hpp,compressed_sparse,binding_limits,narrow links and mismatched columns,
+CMP-003,compressed_sparse.hpp,compressed_sparse,exhaustive,terminal collapse versus complete paths,
+CMP-004,compressed_sparse.hpp,compressed_sparse,divergence,logical edge orientation and height,
+CMP-005,compressed_sparse.hpp,compressed_sparse,compare_all,existing independent sparse verifier,
+CMP-006,compressed_sparse.hpp,compressed_sparse,divergence,256 decisions and five intervals,
+CMP-007,compressed_sparse.hpp,compressed_sparse,layouts,Patricia leaves and forks,
+CMP-008,compressed_sparse.hpp,compressed_sparse,rollback,snapshot before failure,trie-height-copy.log
+CMP-009,compressed_sparse.hpp,compressed_sparse,mssmt,MS-SMT V0 and V1,compact-interop.log branch-v1.log
+CMP-010,compressed_sparse.hpp,compressed_sparse,mssmt,pinned V0 corpus and prefix model,compact-checked.log tries-final/compact-replay.log tries-final/control.log
+BKT-001,bucket_tree.hpp,bucket_tree,dictionary,linear and ordered arenas,
+BKT-002,bucket_tree.hpp,bucket_tree,capacity,short columns preserve state,
+BKT-003,bucket_tree.hpp,bucket_tree,differential,all 256 symbols plus branches and dictionary,bucket-extremes.log
+BKT-004,bucket_tree.hpp,bucket_tree,collisions,open address probe cluster,
+BKT-005,bucket_tree.hpp,bucket_allocation,test_allocation,allocation counters plus bucket_tree differential Boolean array,bucket-extremes.log
+DIC-001,bucket_tree.hpp,bucket_tree,differential,independent lookup controls,dictionary-legacy-gcc.csv
+DIC-002,bucket_tree.hpp,bucket_tree,differential,paired compiler measurements,dictionary-thresholds-clang.csv tries-final/dictionary-native.log tries-final/dictionary-wasm.log
+BIT-001,bit_vector.hpp,bit_vector,check,word boundaries and masked tail,
+BIT-002,bit_vector.hpp,bit_vector,check,independent per-bit enumeration,
+BIT-003,bit_vector.hpp,bit_vector,directory,indexed and linear controls,
+BIT-004,bit_vector.hpp,bit_vector,invalid,extent and output guards,tries-final/succinct-wasm.csv
+SUC-001,succinct.hpp,succinct,build,sorted and unsorted construction,
+SUC-002,succinct.hpp,succinct,compare_queries,original record and ID,
+SUC-003,succinct.hpp,succinct,compare_queries,predictive and ancestor searches,
+SUC-004,succinct.hpp,succinct,malformed,corrupt borrowed tables,
+SUC-005,succinct.hpp,succinct,capacities,guarded output,
+SUC-006,succinct.hpp,succinct,static_assert,copied constant image,succinct-codegen.md tries-final/static-budget.csv tries-final/static-limit.log
+SUC-007,succinct.hpp,succinct,compare,literal and folded tails,succinct-bench.csv tries-final/succinct-bench.csv
+SUC-008,succinct.hpp,succinct,compare_paths,sorted dictionary model,tries-final/succinct-wasm.csv

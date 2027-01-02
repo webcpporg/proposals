@@ -1,0 +1,323 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-prefix]
+== Choose a prefix index
+
+A router chooses the most specific network that covers an address.
+A completion menu lists every word beginning with a few letters.
+A wallet may need to prove that a key has no value. All three inspect
+prefixes. Only the wallet needs a commitment to a missing branch.
+
+These additional representations are experimental. Choose a binding by the
+questions you expect to ask, how often the data changes and the space you
+can reserve. The representations borrow storage. Their destructors never
+destroy application records. A record can stay at a fixed address even
+when it has no move constructor. The resolver distinguishes storing a
+reference to a record from storing a commitment by value.
+
+[cols="3,3,4",options="header"]
+|===
+|Problem |Starting point |Trade-off
+|Route a bit prefix or maintain a small ordered dictionary
+|`basic_radix_tree`
+|Copy whole prefix labels. Keep records in place. Split and collapse edges.
+|Keep every occupied authenticated path
+|`basic_sparse_tree`
+|Spend one record per occupied prefix to avoid replaying missing internal commitments.
+|Reduce the number of stored commitments
+|`basic_compressed_sparse_tree`
+|Rebuild skipped logical parents. Checkpoints trade capacity for bounded replay.
+|Use byte groups that can split
+|`basic_burst_trie` or `basic_hat_trie`
+|Borrow the key bytes too. Budget space for redistribution and decide if order matters.
+|Load a read-only dictionary
+|`basic_succinct_trie_view`
+|Supply immutable bit, symbol and record tables. Validate the tables before querying.
+|Generate a fixed vocabulary during translation
+|`make_static_trie`
+|Move construction to the compiler. Keep its constant image alive while using a view.
+|===
+
+[#intrusive-patricia]
+=== A binary radix tree
+
+A radix tree organizes keys by the prefixes they share. When several
+consecutive decisions have a single destination, a compressed radix tree
+can represent the entire path with one record. This form of path compression
+also appears in PATRICIA. Our variant copies full prefix labels and can mark a
+branch as a terminal. A first differing bit decides where to insert a split.
+
+....
+         ca                 split, no value
+        /  \
+     car*  casa*            * terminal with a record
+     /  \     \
+ carro* carta* casamento*
+    |
+ carroceria*
+....
+
+This diagram groups bits into letters for reading. In the actual binary
+index, a split can be in the middle of a byte. A query for `carroc` ends
+inside an edge. Its descendant range still includes `carroceria`. A
+longest-prefix search on the same query ends at `carro`.
+
+The root has no reserved slot. If there are `n` distinct nonempty fixed-width
+keys, every internal split has two children, yielding `n - 1` splits. Reserve
+`2n - 1` slots. For variable lengths the same expression is an upper bound
+when `n` is positive. The empty index needs zero slots. A terminal can be a
+branch or a leaf. Compare the terminal and leaf counts in the first example.
+
+[#intrusive-radix-quick]
+==== Look up a byte string
+
+The application owns both the two records and three slots. The labels are
+copied into the slots. Lookup returns the original record. A word that is a
+prefix of a second word occupies a terminal with a child.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/radix/radix_quick.cpp[tag=radix_quick,indent=0]
+----
+
+....
+include::{examples}/intrusive/examples/radix/radix_quick.expected[]
+....
+
+[#intrusive-ipv4]
+==== Choose the most specific IPv4 route
+
+Use network byte order and the default high-bit-first traversal. A /17
+route uses only one significant bit in its last occupied byte. The remaining
+address bits belong to the query. A zero-length label supplies a default.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/radix/ipv4.cpp[tag=ipv4,indent=0]
+----
+
+....
+include::{examples}/intrusive/examples/radix/ipv4.expected[]
+....
+
+[#intrusive-ipv6]
+==== Choose the most specific IPv6 route
+
+Use network byte order and the default high-bit-first traversal. A /65
+route uses only one significant bit in its last occupied byte. The remaining
+address bits belong to the query. A zero-length label supplies a default.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/radix/ipv6.cpp[tag=ipv6,indent=0]
+----
+
+....
+include::{examples}/intrusive/examples/radix/ipv6.expected[]
+....
+
+[#intrusive-prefix-search]
+==== Ask both prefix questions
+
+Predictive search asks which records extend a prefix. Common-prefix
+search reverses the question. It finds the stored ancestors of a query.
+Keep this binding alive until both loops finish.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/radix/prefix_search.cpp[tag=prefix_search,indent=0]
+----
+
+....
+include::{examples}/intrusive/examples/radix/prefix_search.expected[]
+....
+
+[#intrusive-radix-aos]
+==== Keep a slot's fields together
+
+Both examples choose 16-bit links for the same two records. The binding
+checks the external buffers before initializing the free list. Three slots
+are sufficient for the two distinct full-width keys and their shared split.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/radix/radix_aos.cpp[tag=radix_aos,indent=0]
+----
+
+....
+include::{examples}/intrusive/examples/radix/radix_aos.expected[]
+....
+
+[#intrusive-radix-soa]
+==== Keep each field in its own column
+
+Both examples choose 16-bit links for the same two records. The binding
+checks the external buffers before initializing the free list. Three slots
+are sufficient for the two distinct full-width keys and their shared split.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/radix/radix_soa.cpp[tag=radix_soa,indent=0]
+----
+
+....
+include::{examples}/intrusive/examples/radix/radix_soa.expected[]
+....
+
+[#intrusive-radix-wasm]
+==== Bound memory before indexing
+
+The algorithm takes no heap storage. The caller controls the slot array.
+The same program runs on native and 32-bit WebAssembly targets. A failed
+split leaves the original association intact. The output is independent of pointer width.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/radix/radix_wasm.cpp[tag=radix_wasm,indent=0]
+----
+
+....
+include::{examples}/intrusive/examples/radix/radix_wasm.expected[]
+....
+
+=== Read a label
+
+`radix_key<B>` stores B bytes and an independent number of significant bits.
+An empty label matches any query. The index ignores all trailing bits, even
+in the final partial byte. It rejects a key longer than the buffer. The
+insertion API reports an error for that case. Pointer queries return null,
+range queries yield no records and erase returns false. Check a length
+before lookup if malformed input must be distinguished from a miss.
+
+Pass a byte range to `make_radix_key` to copy its full length. A string
+view can include zero bytes. An array initialized from a string literal
+also contains the terminator. Use a view to exclude that byte. A prefix in
+bytes is a prefix in bits whose length is a multiple of eight. Text encoding
+and case folding belong to the caller.
+
+`common_prefix_length` returns a bit count. `starts_with` tests whether the
+second label is a prefix of the first. `compare_keys` orders the zero branch
+before the one branch and a terminal before its descendants. Each accepts
+arrays of bytes, spans, string views or an object exposing a byte range named
+`data` and a `std::size_t` member named `bits`. Checked extents prevent
+multiplication overflow. The default compares aligned octets with exclusive
+or and counts leading zeros. Low-bit-first input uses trailing zeros.
+The final partial byte is compared bit by bit.
+
+Choose `sparse_bits<low_bit_first>` for a low-bit-first index. A custom reader
+must be stateless, nonthrowing and consistent with the query orientation.
+Each key comparison must inspect the same ordered decisions. The external
+record projection option `boost::intrusive::key_of_value` supplies a bounded
+label when using the one-argument insert. Changing the record later leaves
+the copied label intact. Erase and reinsert to change the association.
+
+=== Work out the storage budget
+
+Use `radix_capacity<Index>` to check the slot bound. The top unsigned value
+is the absent link. With 16-bit indices, at most 65,535 slots are usable,
+numbered 0 through 65,534. This admits 32,768 distinct fixed-width labels.
+The prefix length stays a native size even with narrow links. Check the
+product of slot count and slot size against the address space of the target
+before reserving external storage. A valid link count alone does not
+guarantee that the byte count fits on a 32-bit machine.
+
+[cols="2,3,4",options="header"]
+|===
+|Operation |Meaning |Work and failure
+|`status`, `capacity`
+|Check the binding and its slot budget.
+|Constant. Unequal column lengths or an unrepresentable link count disable publication.
+|`size`, `leaf_count`, `node_count`
+|Count terminal records, childless records and occupied slots respectively.
+|Constant. The main sequence has exactly `size()` elements.
+|`insertion_size`
+|Plan the additional slots for one key.
+|One descent. Zero for an existing split, one for a new ancestor or missing child, two for a split with a new child.
+|`insert`
+|Reserve before changing a link. Duplicate terminal labels report a conflict.
+|One descent and up to two fixed-label copies. A reported error preserves the old index.
+|`erase`
+|Unlink a record and collapse a redundant split.
+|One descent. Freed slots join a list threaded through their first link.
+|`clear`, construction, destruction
+|Release associations or initialize free links.
+|One linear pass over capacity. Prefix bytes may remain in free slots.
+|===
+
+A row stores a label, a pair of indices and a record address together.
+Columns separate those fields into three spans of equal extent. Supply
+disjoint storage, initialized as objects of the correct type. Compare the
+sum of column element sizes with `sizeof` a row on the target. Alignment
+can absorb a reduction in link width. External records are additional in
+both cases. A free list permits repeated reuse without moving a record.
+Mixed operations can spread related prefixes across the table.
+
+=== Iterate and compose
+
+`begin` and `end` visit borrowed const records in bitwise prefix order.
+`cbegin` and `cend` expose the same sequence. Use `terminals` for an
+explicit record range, `nodes` for occupied prefix labels, and `leaves`
+for records without a child. Bidirectional traversal supports
+`std::views::reverse`. Independent iterators store the owner and slot.
+To find the next branch after a subtree, the iterator recovers the last
+pending right turn from the root. This costs at most a descent per physical
+step, without a stack or parent links. Passing over several splits can
+take several steps between two terminal records.
+
+`common_prefixes` follows a single path. Each forward iterator owns a query
+copy. It compares at most twice the significant bit count in reader calls,
+plus at most one branch decision per bit. `prefix_range` first locates a
+subtree, then traverses its terminal range. `for_each_with_prefix` calls the
+visitor once per result. `find` and `longest_prefix` take at most a descent.
+The corresponding free functions accept an external lvalue index satisfying
+the selected concept. Their customization point is the const member on the
+index. An unrelated function of the same name in the record namespace
+cannot change the choice. Neither a base class nor an edit frame is required.
+
+A copied iterator does not extend the lifetime of the binding. Keep the index,
+arena, records and any borrowed query bytes alive and stationary. A successful
+edit invalidates traversal state. A failed edit preserves it. Use separate
+bindings for concurrent writes or provide synchronization externally.
+
+=== What the compiler chooses
+
+For the examples above, `make_tree` resolves the binary topology,
+`compressed_paths`, `keyed_growth`, `compressed_layout` and the arena
+type before any label exists. `tree_traits` exposes those choices. The
+topology reader obtains the branch bit. Layout selects the child link.
+Storage exposes the same fields in rows and columns. Materialization tests
+for a leaf. Growth predicts the split cost. Traversal chooses an extremal
+child. Record lookup needs no reduction. The program still reads the label,
+follows indices, tests for absence and checks capacity on edits.
+
+For a direct comparison, build the checked probes in
+`controls/prefix_assembly.py` in the proposal reference. They use the
+same bitwise order, partial-label rules and absence sentinel as the configured
+index. Compare both the entry point and any local functions that it calls.
+A small entry point can be a jump to a larger helper. The separate
+`controls/compact_codegen.cpp` experiment covers authenticated reduction.
+
+The following review used x86-64 Linux with GCC 14 and Clang 24 at `-O3`.
+Each cell gives the byte count of the direct implementation followed by the
+configured implementation, including local helper bodies. These figures
+describe the probe functions. They do not predict the size of a linked application.
+
+[cols="4,2,2",options="header"]
+|===
+|Operation |GCC |Clang
+|Select a child |30 / 30 |17 / 17
+|Read an index |21 / 21 |17 / 17
+|Compare partial prefixes |85 / 85 |695 / 781
+|Find a radix record |342 / 358 |291 / 342
+|===
+
+Both compilers emitted identical instruction bytes for reading a link and
+selecting a child in the paired controls. GCC did the same for the prefix
+comparison. Clang kept a separate comparison helper. Its seven-byte entry
+point for configured lookup transfers control to a larger routine. No
+indirect dispatch was needed in these entry points. Always compare the
+complete operation before attributing a size or latency difference to a trait.

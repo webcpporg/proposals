@@ -9,6 +9,6 @@ test_scope (__main__.Profiles.test_scope) ... ok
 test_wrong_reason_for_rejection (__main__.Profiles.test_wrong_reason_for_rejection) ... ok
 
 ----------------------------------------------------------------------
-Ran 9 tests in 0.507s
+Ran 9 tests in 0.143s
 
 OK

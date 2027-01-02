@@ -14,7 +14,7 @@ INCLUDE = Path(__file__).resolve().parents[1] / "source/include"
 ROOT = INCLUDE / "webcpp/intrusive"
 SUPPORT = {"config.hpp", "error.hpp", "geometry.hpp", "frontier_buffer.hpp",
            "frontier_traits.hpp", "trees/operations.hpp", "trees/slots.hpp",
-           "trees/concepts/mutation.hpp"}
+           "trees/concepts/mutation.hpp", "trees/concepts/key.hpp", "trees/concepts/traversal.hpp"}
 
 
 def check(header, args):

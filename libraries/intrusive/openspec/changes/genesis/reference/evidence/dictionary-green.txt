@@ -1,0 +1,28 @@
+BKT-001 through BKT-005, native Linux x86-64
+Two executables in order: source/test/bucket_tree.cpp and source/test/bucket_allocation.cpp.
+The test environment supplies Boost 1.93.0 headers and the config include path.
+Both use -std=c++23 -Wall -Wextra -Werror and link the superproject's tools/throw_exception.cpp.
+The no-exception variant adds -fno-exceptions.
+Initial GCC 14.2 execution after hash probing
+No errors detected.
+No errors detected.
+Incremental checks before final formatting and trait signature consolidation.
+First three pairs use ordinary builds. Last pair uses GCC address and undefined sanitizers.
+gcc -fno-exceptions
+No errors detected.
+No errors detected.
+clang
+No errors detected.
+No errors detected.
+clang -fno-exceptions
+No errors detected.
+No errors detected.
+No errors detected.
+No errors detected.
+Final GCC 14.2 run with ASAN_OPTIONS=detect_leaks=1 -O1 -g0 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
+No errors detected.
+No errors detected.
+Sanitized source SHA-256
+b640da65f34c3c2aeb2be1d36e9c0bb413b434bf72c41bc056b244332d7f0e58  source/include/webcpp/intrusive/bucket_tree.hpp
+947ce095ecac097329626684633716c865f15c5ca677281a39b11ea68c211b9c  source/test/bucket_tree.cpp
+761ef441ddf01ecea394f3e15a6fcf632c62d8a9e520e28446420f0cb3a41848  source/test/bucket_allocation.cpp

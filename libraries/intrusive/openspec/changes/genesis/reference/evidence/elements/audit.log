@@ -1,0 +1,6 @@
+8 ELM scenarios and 10 checks
+98 programs per compiler, GCC 4517 / 4519
+Clang 2369 / 2392 source outcomes
+591 declarations {'executed': 477, 'negative': 106, 'constant': 2, 'construction': 6} including 15 newly exercised bodies
+gcc 9 / 9 unchanged tree listings, changed graph listings ['vertex_sum']
+clang 9 / 9 unchanged tree listings, changed graph listings []

@@ -10,6 +10,7 @@
 #include <webcpp/intrusive/config.hpp>
 
 #include <webcpp/intrusive/error.hpp>
+#include <webcpp/intrusive/trees/concepts/traversal.hpp>
 
 #include <boost/system/result.hpp>
 
@@ -33,10 +34,10 @@ namespace webcpp::intrusive {
 /// @tparam View Borrowed source with a stable domain, extent and const lookup.
 template <class View>
 concept commitment_view = requires(View const& snapshot_view, std::size_t const node_id) {
-    typename View::value_type;
+    typename trees::stored_value_t<View>;
     { snapshot_view.leaf_count() } -> std::same_as<std::size_t>;
     snapshot_view.domain();
-    { snapshot_view.find(node_id) } -> std::same_as<typename View::value_type const*>;
+    { snapshot_view.find(node_id) } -> std::same_as<trees::stored_value_t<View> const*>;
 };
 
 namespace detail {

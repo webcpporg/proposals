@@ -1,5 +1,24 @@
-...................
+test_origins (__main__.DependencyTest.test_origins) ... ok
+test_core_visibility (__main__.ExampleTest.test_core_visibility) ... ok
+test_local_staging (__main__.ExampleTest.test_local_staging) ... ok
+test_nested_programs (__main__.ExampleTest.test_nested_programs) ... ok
+test_registration (__main__.ExampleTest.test_registration) ... ok
+test_selective_paths (__main__.ExampleTest.test_selective_paths) ... ok
+test_target_roots (__main__.ExampleTest.test_target_roots) ... ok
+test_ambient_dependency (__main__.InstallTest.test_ambient_dependency) ... ok
+test_delivered_programs (__main__.InstallTest.test_delivered_programs) ... ok
+test_dependency_drift (__main__.InstallTest.test_dependency_drift) ... ok
+test_duplicate (__main__.InstallTest.test_duplicate) ... ok
+test_duplicate_log (__main__.InstallTest.test_duplicate_log) ... ok
+test_exception_control (__main__.InstallTest.test_exception_control) ... ok
+test_failed_program (__main__.InstallTest.test_failed_program) ... ok
+test_missing (__main__.InstallTest.test_missing) ... ok
+test_missing_control (__main__.InstallTest.test_missing_control) ... ok
+test_source_drift (__main__.InstallTest.test_source_drift) ... ok
+test_visibility_control (__main__.InstallTest.test_visibility_control) ... ok
+test_wrong_output (__main__.InstallTest.test_wrong_output) ... ok
+
 ----------------------------------------------------------------------
-Ran 19 tests in 3.735s
+Ran 19 tests in 1.564s
 
 OK

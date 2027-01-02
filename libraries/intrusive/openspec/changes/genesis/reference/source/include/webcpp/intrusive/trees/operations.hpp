@@ -12,6 +12,8 @@
 
 #include <bit>
 #include <cstddef>
+#include <cstdint>
+#include <string_view>
 #include <utility>
 
 namespace webcpp::intrusive {
@@ -20,6 +22,27 @@ struct binary_topology {};
 
 /** Select a left or right child by the next decision of a key. */
 struct binary_trie {};
+
+/** Select an edge by an unsigned byte. */
+struct byte_trie {};
+
+/** Retain a complete label only at splits and record endpoints. */
+struct compressed_paths {};
+
+/** Follow child links between compressed prefix labels. */
+struct compressed_layout {};
+
+/** Keep a common byte path followed by buckets of borrowed suffixes. */
+struct bucketed_paths {};
+
+/** Store immutable topology and terminal bits in breadth-first order. */
+struct compact_nodes {};
+
+/** Permit queries only. */
+struct immutable_growth {};
+
+/** Navigate unary degree sequences in level order. */
+struct louds_layout {};
 
 /** Retain only roots of completed subtrees, one per occupied height. */
 struct subtree_roots {};
@@ -92,6 +115,21 @@ struct topology_traits<binary_topology> {
         requires requires(Count input_count) { std::countr_one(input_count); }
     [[nodiscard]] static constexpr std::size_t carries(Count leaf_count) noexcept {
         return static_cast<std::size_t>(std::countr_one(leaf_count));
+    }
+};
+
+/** Translate a byte offset to an unsigned edge label. */
+template <>
+struct topology_traits<byte_trie> {
+    /**
+     Read a symbol inside the supplied key.
+     @param key_bytes Input including any embedded zeros.
+     @param byte_id Offset strictly less than the key length.
+     @return Unsigned symbol at the offset.
+    */
+    [[nodiscard]] static constexpr std::uint8_t symbol(std::string_view key_bytes,
+                                                       std::size_t byte_id) noexcept {
+        return static_cast<std::uint8_t>(key_bytes[byte_id]);
     }
 };
 

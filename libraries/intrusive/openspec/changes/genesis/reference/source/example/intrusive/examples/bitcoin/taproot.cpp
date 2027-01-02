@@ -4,6 +4,8 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
+#include <webcpp/intrusive/config.hpp>
+
 #include <intrusive/examples/bitcoin/taproot.hpp>
 #include "../support/sequence_fixture.hpp"
 
@@ -29,7 +31,7 @@ result<digest> script_root(bool reverse_pair);
 
 void show_digest(char const* field_name, digest const& field_value) {
     std::printf("%s ", field_name);
-    for (auto byte_value : field_value) {
+    for (auto const byte_value : field_value) {
         std::printf("%02x", static_cast<unsigned>(byte_value));
     }
     std::puts("");
@@ -37,7 +39,8 @@ void show_digest(char const* field_name, digest const& field_value) {
 }  // namespace
 
 // tag::anchors[]
-int main() {
+namespace {
+int run_example() {
     auto const root_value = script_root(false);
     auto const reversed_value = script_root(true);
     if (!root_value || !reversed_value || *root_value != *reversed_value ||
@@ -55,6 +58,20 @@ int main() {
     }
     show_digest("Script root", *root_value);
     show_digest("Tweak hash", *tweak_value);
+    return 0;
+}
+}  // namespace
+
+int main() {
+#ifdef WEBCPP_HAS_EXCEPTIONS
+    try {
+        return run_example();
+    } catch (...) {
+        return 2;
+    }
+#else
+    return run_example();
+#endif
 }
 
 // end::anchors[]
@@ -90,7 +107,7 @@ result<digest> script_root(bool reverse_pair) {
         }
         auto const side_index = reverse_pair ? 1 - child_id : child_id;
         constexpr std::array branch_links{1u, 2u, 0u, 3u};
-        return branch_links[(node_id - 3) * 2 + side_index];
+        return branch_links[((static_cast<std::size_t>(node_id) - 3) * 2) + side_index];
     };
     auto start = [](unsigned) -> result<script_pair> { return script_pair{}; };
     auto accept = [](script_pair& current_pair, digest child_hash) -> result<void> {
@@ -100,7 +117,7 @@ result<digest> script_root(bool reverse_pair) {
         current_pair.hashes[current_pair.used++] = child_hash;
         return {};
     };
-    auto finish = [](unsigned node_id, script_pair const& completed) -> result<digest> {
+    auto const finish = [](unsigned node_id, script_pair const& completed) -> result<digest> {
         if (node_id < 3) {
             return script_leaf(node_id);
         }
@@ -110,7 +127,7 @@ result<digest> script_root(bool reverse_pair) {
         auto const& pair_values = completed.hashes;
         return btc::tapbranch_hash(pair_values[0], pair_values[1]);
     };
-    auto discard = [](unsigned, digest const&) -> result<void> { return {}; };
+    auto const discard = [](unsigned, digest const&) -> result<void> { return {}; };
     std::array<wi::fold_frame<unsigned, script_pair>, 3> stack_frames;
     return wi::fold_hashes(4u, children, start, accept, finish, discard, std::span(stack_frames));
 }

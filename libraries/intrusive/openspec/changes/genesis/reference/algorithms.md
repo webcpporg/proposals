@@ -63,7 +63,9 @@ the cost of that call are separate questions.
 
 ## Inventory of free operations
 
-The following table counts 44 public algorithm names and 58 declarations,
+[Individual tests](individual-algorithms.md) map each overload to an executable case.
+
+The following table counts 52 public algorithm names and 66 declarations,
 including overloads, inside [algorithm/](source/include/webcpp/intrusive/algorithm).
 It excludes customization functions, implementation helpers and the dense
 compatibility overload. All are in the webcpp::intrusive namespace.
@@ -72,6 +74,7 @@ compatibility overload. All are in the webcpp::intrusive namespace.
 |---|---|---|
 | append.hpp | append, append_range | Writable level table and ordered parent for a single leaf. For a range, a level table or checked postorder writer and an input range or iterator with sentinel and optional projection |
 | assign_range.hpp | assign_range | Resettable state and any valid append_range input, no finalization |
+| prefix.hpp | common_prefix_length, starts_with, compare_keys, find, longest_prefix, common_prefixes, prefix_range, for_each_with_prefix | Bounded labels or an lvalue index with the corresponding read capability |
 | root.hpp | root | Read-only table, ordered parent, unpaired and empty callbacks |
 | compute_root.hpp | compute_root | Resettable table, input and either single-root rules or three callbacks |
 | diff.hpp | diff | Two compatible commitment_view types and a fallible change sink |
@@ -87,7 +90,7 @@ compatibility overload. All are in the webcpp::intrusive namespace.
 
 [View algorithms](view-algorithms.md), [proof algorithms](proof-algorithms.md)
 and [forest algorithms](forest-algorithms.md) describe contracts and tests.
-A uniform interface across all fourteen headers would introduce invalid
+A uniform interface across all fifteen headers would introduce invalid
 dependencies. A verifier can take a span when it needs indexed witnesses.
 A streaming input can be single-pass. A forest operation can require a
 stump snapshot with empty peak semantics. It does not need the forest that

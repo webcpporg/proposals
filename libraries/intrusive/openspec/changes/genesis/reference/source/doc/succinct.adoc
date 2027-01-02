@@ -1,0 +1,202 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#intrusive-succinct]
+== Read a dictionary that rarely changes
+
+A server might recognize a fixed set of method names, then look up one
+name for every request. When no request edits that dictionary, the server
+can store its branching structure in bits. It can also build every table
+at compile time. This experimental dictionary uses the caller's records.
+It does no text conversion. A zero byte in a key is an ordinary symbol.
+
+[cols="2,3",options="header"]
+|===
+|I need to |Use
+|Compile a fixed set of names |`make_static_trie`, then an lvalue's `view()`
+|Index records at stable addresses |`basic_succinct_trie_view<T>::build`
+|Check previously prepared native arrays |`basic_succinct_trie_view<T>::bind`
+|Find the record for a complete name |`find`
+|Identify the longest matching name |`longest_prefix`
+|List stored prefixes of one query |`common_prefixes`
+|Complete a partially typed name |`prefix_range`
+|Recover a name from its original record ordinal |`reverse_lookup`
+|===
+
+=== Rank counts and select locates
+
+Read the low bit first. In this six-bit example, the set positions are
+0, 2, 3 and 5. The count before position 4 is three. The third set bit
+has ordinal 2 because ordinals begin at zero.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/succinct/rank_select.cpp[tag=rank-select,indent=0]
+----
+
+.Output of rank_select.cpp
+[listing]
+----
+include::{examples}/intrusive/examples/succinct/rank_select.expected[]
+----
+
+`rank0(k)` and `rank1(k)` inspect the first `k` bits. The whole length is
+a valid boundary. `select0` and `select1` return a position. A request
+past the last occurrence gives `bit_vector_view::npos`. Check `valid()`
+before using a vector built from runtime lengths. High bits beyond the
+logical extent never contribute.
+
+With W words, an unindexed scan uses O(W) time. For repeated queries,
+supply `indexed` with W counters in disjoint writable memory. One count
+per word gives O(1) rank and O(log W) select plus local word work.
+Optional set and clear samples mark every 256th occurrence starting
+with the first. They can narrow the search. Long runs of the other bit
+can still occupy many words.
+
+=== Follow the tree through the bits
+
+LOUDS means Level-Order Unary Degree Sequence. Visit nodes breadth first.
+Write a one for each child, then a zero to finish the node. Our convention
+starts with the real root. The edge to node 1 has label `a`. The edge to
+node 2 has label `b`. Node 2 is both a terminal and the parent of `be`.
+
+....
+                  0                 node       0   1   2   3
+                /   \               degrees  110 | 0 |10 | 0
+             a /     \ b            labels         a   b   e
+              1*      2*            terminal   0   1   1   1
+                       \ e          record         1   2   0
+                        3*
+....
+
+The first zero is at bit 2, the next at bit 3. Node 2 starts just after
+that second zero, at bit 4. Two earlier ones already introduced nodes 1
+and 2. The one at bit 4 therefore introduces node 3, its only child.
+Going back, the number of zeros before that one gives its parent, node 2.
+With V nodes the topology needs 2V-1 logical bits. Also count V terminal
+bits, V-1 labels, one original ordinal per key, word rounding and any
+optional directory and tail columns when budgeting memory.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/succinct/louds.cpp[tag=louds,indent=0]
+----
+
+.Output of louds.cpp
+[listing]
+----
+include::{examples}/intrusive/examples/succinct/louds.expected[]
+----
+
+Here `be` was the first input, so lookup borrows the original first score.
+Record addresses do not change. The view visits the terminal sequence
+`a`, `b`, `be`. Both `size()` and `capacity()` give three. `node_count()`
+gives four and `leaf_count()` gives two. An empty dictionary still has a
+childless root. The empty key, if present, makes that root a terminal.
+
+=== Size the buffers before writing
+
+Call `succinct_workspace_size` for the number of `size_t` entries. For N
+records the answer is 4N after overflow checks. One ordinal per record
+describes a permutation. Three entries per pending sibling group hold
+the lower bound, upper bound and depth. Groups have disjoint key sets,
+so at most N nonempty groups coexist. The queue replaces recursion.
+Sorted keys avoid sorting. An unsorted input costs O(N log N) extra key
+comparisons. Each sizing or emission pass otherwise takes time linear in
+the input bytes plus N.
+
+Use `succinct_requirements` to get column lengths in elements, with the
+same key order and tail choice as the builder. Each optional rank column
+takes one entry per corresponding word. Request suffixes with the third
+argument set to true, then supply a nonempty `tail_offsets` span. Empty
+optional spans omit their respective tables. Keep writable columns and
+scratch disjoint from one another, the keys and records. A short column
+or duplicate key leaves the destination unchanged. Scratch may change.
+
+A successful `build` consumes keys immediately. Its `tables()` descriptors
+can later be checked with `bind` in linear time using N scratch entries.
+The validator checks the queue of reachable children, sibling label order,
+rank directories, correspondence of terminals and records, distinct
+ordinals and tail bounds. The tables contain native objects. Before
+borrowing memory from a file, the application establishes type lifetimes,
+alignment and byte order. There is no dependency on file mapping or a
+particular serialized format.
+
+Keep records and table contents alive and unchanged. Concurrent readers can
+share them. Reusing an array ends the validity of referring views. Keep
+the named view alive for iteration. Common-prefix iteration also borrows
+the query. Predictive search consumes its query immediately. Each forward
+iterator copy holds an independent position.
+
+=== Complete a prefix
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/succinct/autocomplete.cpp[tag=autocomplete,indent=0]
+----
+
+.Output of autocomplete.cpp
+[listing]
+----
+include::{examples}/intrusive/examples/succinct/autocomplete.expected[]
+----
+
+A completion can extend a partial edge. For a query of `carrocerias`,
+`common_prefixes` works in the opposite direction. It finds `car`,
+`carro` and `carroceria` in that order. `longest_prefix` returns the last
+of those records. Exact lookup returns null.
+
+A search takes one navigation step per traversed edge plus any suffix
+comparison. A sibling group has at most 256 labels. Enumerating a subtree
+visits its edges a bounded number of times. Reverse lookup scans the
+terminal ordinals and follows parent links, then writes the bytes without
+a terminator. Short output fails before writing anything.
+
+=== Build once during compilation
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/succinct/constexpr.cpp[tag=constexpr-methods,indent=0]
+----
+
+.Output of constexpr.cpp
+[listing]
+----
+include::{examples}/intrusive/examples/succinct/constexpr.expected[]
+----
+
+The template receives a reference to a constant array. Constant evaluation
+checks distinct keys, resolves capacities and emits fixed arrays. A copy
+of the image has its own records and offsets. Bind the view after copying.
+A temporary image cannot lend a view. The query above is constant too.
+Runtime requests still inspect bytes and navigate the tables. Large
+dictionaries may exceed a compiler's constant evaluation budget. Build
+the same columns with caller-provided scratch in that case.
+
+=== Keep a literal suffix
+
+A path with only one remaining key can end in a literal suffix. Store
+that suffix with explicit offsets to preserve zero bytes. A query can
+end within the suffix for completion, but an exact match has to consume
+every byte. The next program matches the type before a parameter and
+recovers it by the record's original ordinal. A parser remains responsible
+for checking the delimiter.
+
+[source,cpp]
+----
+include::{examples}/intrusive/examples/succinct/static_dictionary.cpp[tag=static-dictionary,indent=0]
+----
+
+.Output of static_dictionary.cpp
+[listing]
+----
+include::{examples}/intrusive/examples/succinct/static_dictionary.expected[]
+----
+
+This design draws on Jacobson's
+https://doi.org/10.1109/SFCS.1989.63533[static tree representation] and
+the https://github.com/s-yata/marisa-trie/tree/38180f6d3653cd2c88dd7047711e75f48f84527c[MARISA]
+experiments with tails. Its layout and ordinal convention are independent.

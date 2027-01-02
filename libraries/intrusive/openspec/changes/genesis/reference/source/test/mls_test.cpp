@@ -11,26 +11,32 @@
 #include <span>
 #include <string_view>
 #include "../example/intrusive/examples/mls/fixture.hpp"
+#include "support/checked_main.hpp"
 using namespace webcpp::intrusive::examples::mls;
 using namespace example::mls;
 
-int main() {
-    for (auto value_size : {63u, 64u, 16383u, 16384u}) {
+namespace {
+void lengths() {
+    for (auto const value_size : {63u, 64u, 16383u, 16384u}) {
         auto field_size = length(value_size);
         BOOST_TEST_EQ(field_size.size(), (value_size < 64 ? 1u : value_size < 16384 ? 2u : 4u));
         BOOST_TEST(read_length(field_size) == value_size);
     }
-    BOOST_TEST(length(1u << 30).empty());
+    BOOST_TEST(length(1u << 30u).empty());
     BOOST_TEST(!read_length(bytes{0xc0}));
     BOOST_TEST(!read_length(bytes{0x40, 63}));
     BOOST_TEST(!read_length(bytes{0x80, 0, 0, 64}));
     BOOST_TEST(!read_length(bytes{0x40}));
     BOOST_TEST(!digest_size(0) && !digest_size(8));
+}
+
+void blank_tree() {
     std::array<bytes, 3> blank_nodes{};
     std::array<bytes, 3> hash_table{};
     auto tree_root = tree_hash(1, blank_nodes, hash_table);
-    if (!BOOST_TEST(tree_root.has_value()))
-        return 1;
+    if (!BOOST_TEST(tree_root.has_value())) {
+        return;
+    }
     BOOST_TEST(hex(hash_table[0]) ==
                "36c159d76b52e03e496363607c5940227f62f4e048df344b050159bc97bba3d7");
     BOOST_TEST(hex(hash_table[2]) ==
@@ -49,5 +55,16 @@ int main() {
     auto changed_root = tree_hash(1, blank_nodes, hash_table, true);
     BOOST_TEST(changed_root && *changed_root != *tree_root && old_hashes[0] == hash_table[0] &&
                old_hashes[2] == hash_table[2]);
-    return boost::report_errors();
+}
+}  // namespace
+
+namespace {
+void run_tests() {
+    lengths();
+    blank_tree();
+}
+}  // namespace
+
+int main() {
+    return webcpp::test::checked_main(run_tests);
 }

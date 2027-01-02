@@ -1,0 +1,7 @@
+wasip2 03ab395229a2e1912b345f4c1fdb7572885436d35294bdb077b6bbb40b8815cd
+Measurement exited successfully in 472 wall seconds
+report complete
+checked rows 153 of 153
+completed layouts 13 of 13 aos_native terminal16 patricia16 aos32 terminal_soa32 patricia_soa32 soa32 terminal16_k16 patricia16_k16 patricia16_k4 patricia16_k64 patricia16_k8 patricia16_k32
+last observed row patricia16_k32 construct_per_key
+exact parent calls, populations, arena bytes and checksums matched for every observed row

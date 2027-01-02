@@ -1,0 +1,5 @@
+Overlapping failures, direct vs generic: exit 7
+GCC and Clang O3 post-fix, 84 samples per run after the combined check
+85b98ca80a746392c8b50bb39c64b4298518da82a238a17a77d249b7a07d35af  controls/compact_codegen.cpp
+1edfca2336fcd63cf54027e4eb6f8a0d1bb5eb83d6cbc7a8a7e9412890307672  evidence/tries-final/compact-samples-clang.csv
+8b9d0fd15d234a58f657acb503e057bb916d67c43d23e83c42c38d471a87939a  evidence/tries-final/compact-samples-gcc.csv

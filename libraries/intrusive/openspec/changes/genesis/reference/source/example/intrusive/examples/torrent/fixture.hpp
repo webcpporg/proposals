@@ -40,8 +40,8 @@ constexpr digest anchor() {
 // Byte i of this fixture is i modulo 251, regardless of fragment boundaries.
 inline result<file_result> hash_file(std::size_t file_size, std::size_t piece_size,
                                      std::size_t fragment_size, std::span<digest> piece_layer) {
-    auto fill_bytes = [](std::size_t file_offset,
-                         std::span<std::uint8_t> output_bytes) -> result<void> {
+    auto const fill_bytes = [](std::size_t file_offset,
+                               std::span<std::uint8_t> output_bytes) -> result<void> {
         for (auto& output_byte : output_bytes) {
             output_byte = static_cast<std::uint8_t>(file_offset++ % 251);
         }
@@ -56,8 +56,9 @@ struct reader {
     std::array<digest, 8> blocks;
 
     result<digest> operator()(std::size_t node_height, std::size_t node_index) const {
-        if (node_height > 3 || node_index >= (blocks.size() >> node_height))
+        if (node_height > 3 || node_index >= (blocks.size() >> node_height)) {
             return wi::error::missing_node;
+        }
         auto const count_here = std::size_t{1} << node_height;
         return rebuild(std::span(blocks).subspan(node_index * count_here, count_here), 0);
     }

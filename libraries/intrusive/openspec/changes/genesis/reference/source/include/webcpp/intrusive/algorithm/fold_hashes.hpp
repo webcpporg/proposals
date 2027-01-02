@@ -9,6 +9,7 @@
 #define WEBCPP_INTRUSIVE_ALGORITHM_FOLD_HASHES_HPP
 #include <webcpp/intrusive/config.hpp>
 
+#include <boost/assert.hpp>
 #include <boost/system/result.hpp>
 #include <concepts>
 #include <cstddef>
@@ -82,6 +83,23 @@ template <class Handle, class State>
 using fold_frame = std::optional<detail::active_node<Handle, State>>;
 
 namespace detail {
+/** A present child at this position would require an unrepresentable successor. */
+[[nodiscard]] constexpr bool last_ordinal(std::size_t ordinal) noexcept {
+    return ordinal == std::numeric_limits<std::size_t>::max();
+}
+
+/** Check that a child has both a free slot and a representable next ordinal. */
+[[nodiscard]] constexpr std::optional<error> child_limit(std::size_t ordinal, std::size_t depth,
+                                                         std::size_t capacity) noexcept {
+    if (depth >= capacity) {
+        return error::insufficient_capacity;
+    }
+    if (last_ordinal(ordinal)) {
+        return error::overflow;
+    }
+    return {};
+}
+
 /** Own the lifetime of the active prefix of the caller's frame span. */
 template <class Handle, class State, std::size_t Extent>
 struct fold_stack {
@@ -97,12 +115,36 @@ struct fold_stack {
         }
     }
 
+    /** A nonempty stack must have a live top before a child lookup. */
+    template <class Lookup>
+    [[nodiscard]] boost::system::result<std::optional<Handle>> read_child(Lookup& lookup) const {
+        auto const& current = slots[count - 1];
+        if (!current.has_value()) {
+            return error::invalid_state;
+        }
+        auto child = std::invoke(lookup, current->position, current->next);
+        if (child.has_value() && child->has_value() && last_ordinal(current->next)) {
+            return error::overflow;
+        }
+        return child;
+    }
+
+    /** Only a surviving parent may consume a completed child. */
+    template <class Add, class Value>
+    [[nodiscard]] boost::system::result<void> reduce(Add& add, Value&& value) {
+        auto& parent = slots[count - 1];
+        if (!parent.has_value()) {
+            return error::invalid_state;
+        }
+        return std::invoke(add, parent->state, std::forward<Value>(value));
+    }
+
     /** Publish the next frame only after its initializer succeeds. */
     template <class Start>
     [[nodiscard]] boost::system::result<void> push_node(Handle const& node_id, Start& start_node) {
         for (std::size_t stack_index = 0; stack_index < count; ++stack_index) {
             auto const& ancestor_slot = slots[stack_index];
-            if (!ancestor_slot) {
+            if (!ancestor_slot.has_value()) {
                 return error::invalid_state;
             }
             if (ancestor_slot->position == node_id) {
@@ -112,8 +154,11 @@ struct fold_stack {
         if (count == slots.size()) {
             return error::insufficient_capacity;
         }
+        if (slots[count]) {
+            return error::invalid_state;
+        }
         auto node_state = std::invoke(start_node, node_id);
-        if (!node_state) {
+        if (!node_state.has_value()) {
             return node_state.error();
         }
         slots[count].emplace(active_node<Handle, State>{node_id, std::move(*node_state), 0});
@@ -157,11 +202,13 @@ struct fold_stack {
     @param finish_node Finalizer receiving the position and its state as an rvalue.
     @param emit_node Observer receiving the position and completed value by const reference, valid
         for the call.
-    @param work_space Exclusive span of initially empty frames, including a slot for the root.
+    @param work_space Exclusive frame storage, including a slot for the root. Each slot
+        must be empty when needed. The fold rejects an occupied slot before initialization
+        and leaves its contents intact.
     @pre Keep the topology stable. Callbacks must leave management of the frames to the algorithm.
     @return The completed root or the first callback error. A repeated active handle reports
         `error::cycle`, a short stack `error::insufficient_capacity`, an unrepresentable next
-        ordinal `error::overflow` and a missing active frame `error::invalid_state`.
+        ordinal `error::overflow` and an inconsistent stack `error::invalid_state`.
     @post The fold releases its active frames on every exit. Prior callback effects, including
         emitted children on a later reduction failure, are retained.
 */
@@ -181,30 +228,25 @@ template <std::equality_comparable Handle, child_lookup<Handle> Lookup, class St
         return push_result.error();
     }
     for (;;) {
-        auto& current_slot = work_space[node_stack.count - 1];
-        if (!current_slot) {
-            return error::invalid_state;
-        }
-        auto& current_node = *current_slot;
-        auto const& node_id = std::as_const(current_node.position);
-        auto next_child = std::invoke(child_query, node_id, std::as_const(current_node.next));
-        if (!next_child) {
+        auto next_child = node_stack.read_child(child_query);
+        if (!next_child.has_value()) {
             return next_child.error();
         }
+        auto& current_slot = work_space[node_stack.count - 1];
+        BOOST_ASSERT(current_slot.has_value());
+        auto& current_node = *current_slot;
         auto const& child_id = *next_child;
         if (child_id) {
-            if (current_node.next == std::numeric_limits<std::size_t>::max()) {
-                return error::overflow;
-            }
-            ++current_node.next;
             if (auto const push_result = node_stack.push_node(*child_id, start_node);
                 !push_result) {
                 return push_result.error();
             }
+            ++current_node.next;
             continue;
         }
+        auto const& node_id = std::as_const(current_node.position);
         auto node_value = std::invoke(finish_node, node_id, std::move(current_node.state));
-        if (!node_value) {
+        if (!node_value.has_value()) {
             return node_value.error();
         }
         if (auto const emit_result = std::invoke(emit_node, node_id, std::as_const(*node_value));
@@ -215,12 +257,7 @@ template <std::equality_comparable Handle, child_lookup<Handle> Lookup, class St
         if (node_stack.count == 0) {
             return node_value;
         }
-        auto& parent_slot = work_space[node_stack.count - 1];
-        if (!parent_slot) {
-            return error::invalid_state;
-        }
-        if (auto const add_result =
-                std::invoke(add_child, parent_slot->state, std::move(*node_value));
+        if (auto const add_result = node_stack.reduce(add_child, std::move(*node_value));
             !add_result) {
             return add_result.error();
         }

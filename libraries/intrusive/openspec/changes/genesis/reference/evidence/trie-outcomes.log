@@ -1,0 +1,109 @@
+Clang 24.0.0git native x86-64, -std=c++23 -O0 -fno-exceptions
+Unit tests, edge, height, extreme buckets, counts per source position
+algorithm/prefix.hpp 31/32
+bit_vector.hpp 86/86
+bucket_tree.hpp 195/206
+compressed_sparse.hpp 236/240
+radix.hpp 152/162
+succinct.hpp 239/256
+Source outcomes 939/982, unobserved 43
+Same clients plus dictionary, compressed and small image controls
+source/test/radix_test.cpp
+No errors detected.
+source/test/radix_tree.cpp
+No errors detected.
+source/test/prefix.cpp
+No errors detected.
+source/test/compressed_sparse.cpp
+No errors detected.
+source/test/bit_vector.cpp
+No errors detected.
+source/test/bucket_tree.cpp
+No errors detected.
+source/test/bucket_allocation.cpp
+No errors detected.
+source/test/succinct.cpp
+No errors detected.
+source/test/succinct_allocation.cpp
+No errors detected.
+controls/trie_edges.cpp
+No errors detected.
+controls/bucket_extremes.cpp
+No errors detected.
+controls/trie_height.cpp
+No errors detected.
+controls/succinct_images.cpp
+No errors detected.
+controls/dictionary_outcomes.cpp
+No errors detected.
+controls/compressed_outcomes.cpp
+No errors detected.
+algorithm/prefix.hpp 32/32
+bit_vector.hpp 86/86
+bucket_tree.hpp 201/206
+compressed_sparse.hpp 240/240
+radix.hpp 159/162
+succinct.hpp 249/256
+Source outcomes 967/982, unobserved 15
+Counter extraction tests
+..
+----------------------------------------------------------------------
+Ran 2 tests in 0.000s
+
+OK
+GCC 14.2 and sanitizers, -fno-exceptions
+GCC 14 succinct_images
+No errors detected.
+ASan/UBSan/Leak succinct_images
+No errors detected.
+GCC 14 dictionary_outcomes
+No errors detected.
+ASan/UBSan/Leak dictionary_outcomes
+No errors detected.
+GCC 14 compressed_outcomes
+No errors detected.
+ASan/UBSan/Leak compressed_outcomes
+No errors detected.
+GCC 14.2 instrumented, Clang 24 optimized, GCC ASan UBSan with leak detection
+No errors detected.
+passed sequence_outcomes
+No errors detected.
+passed forest_outcomes
+No errors detected.
+passed sparse_outcomes
+No errors detected.
+passed walk_outcomes
+Clang24 sequence_outcomes
+No errors detected.
+ASan/UBSan/Leak sequence_outcomes
+No errors detected.
+Clang24 forest_outcomes
+No errors detected.
+ASan/UBSan/Leak forest_outcomes
+No errors detected.
+Clang24 sparse_outcomes
+No errors detected.
+ASan/UBSan/Leak sparse_outcomes
+No errors detected.
+Clang24 walk_outcomes
+No errors detected.
+ASan/UBSan/Leak walk_outcomes
+No errors detected.
+00c27083f38c04d5282f97798e98c2cfc1e1b215e7d3467ea369279d05b5bdba  controls/trie_outcomes.py
+732af2235b4e68f561eddd954b76193dedc06babde268477f80dfe14f594170c  controls/trie_outcomes.sh
+a8955e24ea2ec3e37b9ec497b70076a6c68f690006e709b16d495496133619ea  controls/trie_outcomes_test.py
+b619f1be2f0b6ea551aab1e76056519c041c02474bc0d500def90aaa8c7e0cbb  controls/compressed_outcomes.cpp
+9ea2e6f23cc942dfced3fc985fd054bcb6df0cc081e238722cb9f7056a4377bd  controls/dictionary_outcomes.cpp
+fcf0b31a10559a0df8610d2b16dd4186e15f7225a0b131262df6d8f40854fef8  controls/forest_outcomes.cpp
+8245c41ed0c5b1c636f05418e5dad7971143e8f14a7f416387c2b2db3c2d75cf  controls/sequence_outcomes.cpp
+20625e391807e4e931321a76f825d5415c66c63c78a57e82dbb58a316c99d5e3  controls/sparse_outcomes.cpp
+3725c539b4ab0887bd2154710f790d75eeabf6c1a5c3e59d747d061d2ee01418  controls/walk_outcomes.cpp
+cb2678ed0f74026351a7a8298c31c1498ac20c3cb52a2360345f18ffd25880eb  controls/succinct_images.cpp
+9615b7252a184ff3f4af3c8b23a3dfe85c095833257de530f75645177548b331  controls/trie_height.cpp
+efc15e6556b8c265c3d02b75968edf8a9021ea6f5d54de6c60c4a059d73bd935  controls/bucket_extremes.cpp
+8a1ffbb6f61ba20c3b8d9e1f11051f491b814515295c2bd1e540af6cc76ec95e  controls/trie_edges.cpp
+1220e3aecac17cdea578732a4801b89ec24f21da36bf240141453f9496d14b9b  evidence/trie-outcomes-before.csv
+fb2e00135eaa19230f6a6a5e5d0ab91d358c1d22f3915048d535d096d8270150  evidence/trie-outcomes.csv
+d9df44fa2a1b7c5b8edfb13894b871c82d7306e063f42eea7bdb961ac03f82e8  evidence/gcov-extended.csv
+ea18ab8e38366aac59518ef0c124acf3c4f9b4edb957728eb7a86861031a067b  evidence/tries-extended.csv
+fc94b20e2651f842aedc937c6b5588948dbfbaeb423dc5104b7282e3c6ba402d  evidence/gcov-unobserved.txt

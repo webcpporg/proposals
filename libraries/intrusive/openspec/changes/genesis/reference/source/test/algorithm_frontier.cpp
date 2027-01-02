@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <utility>
+#include "support/checked_main.hpp"
 
 namespace wi = webcpp::intrusive;
 using boost::system::result;
@@ -213,9 +214,14 @@ void projected() {
 }
 }  // namespace
 
-int main() {
+namespace {
+void run_tests() {
     transactionality();
     missing_peak();
     projected();
-    return boost::report_errors();
+}
+}  // namespace
+
+int main() {
+    return webcpp::test::checked_main(run_tests);
 }

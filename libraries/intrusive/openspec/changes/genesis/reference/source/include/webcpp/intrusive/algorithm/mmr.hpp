@@ -17,6 +17,7 @@
 #include <bit>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 namespace webcpp::intrusive {
 
@@ -74,7 +75,8 @@ namespace detail {
     if (!detail::mmr_valid(leaf_count, node_address)) {
         return error::invalid_parameters;
     }
-    return detail::mmr_index(node_address) + static_cast<std::uint64_t>(index_base);
+    return detail::mmr_index(node_address) +
+           static_cast<std::uint64_t>(std::to_underlying(index_base));
 }
 
 /**
@@ -93,7 +95,7 @@ namespace detail {
 [[nodiscard]] inline boost::system::result<forest_position> mmr_decode(std::uint64_t leaf_count,
                                                                        std::uint64_t node_number,
                                                                        mmr_base index_base) {
-    auto const start_index = static_cast<std::uint64_t>(index_base);
+    auto const start_index = static_cast<std::uint64_t>(std::to_underlying(index_base));
     if (leaf_count >= detail::forest_limit || node_number < start_index) {
         return error::invalid_parameters;
     }

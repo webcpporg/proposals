@@ -25,7 +25,7 @@ last two rows is a new operation with no earlier counterpart.
 | `leaf_at` | 51 → 51 | 111 → 111 | Postorder offset from the requested ordinal |
 | `key_at` | 128 → 128 | 220 → 220 | Three key bits and the actual live links |
 | `append_peak` | 219 → 211 | 555 → 406 | Number of carries, slot capacity and saved children |
-| `append_history` | 460 → 360 | 733 → 746 | Remaining space and the completed suffix |
+| `append_history` | 460 → 392 | 733 → 682 | Remaining space and the completed suffix |
 | `read_inorder_columns` | 47 | 56 | Separate addresses for the flag and value |
 | `read_heap_columns` | 99 | 106 | Separate addresses and a heap offset |
 
@@ -41,7 +41,7 @@ The old entry has 47 bytes and calls a 508-byte body. The new one contains
 406 bytes including the carry. Comparing the entry sizes alone would
 reverse the conclusion. The postorder append still calls a separate
 specialization, now `growth_traits<append_only, postorder_storage>::append`.
-Its entry and local body together **grew by 13 bytes** under Clang.
+Its entry and local body together **shrank by 51 bytes** under Clang.
 
 The four dense reads in each new build have no calls. Read
 [the in-order record listing](evidence/layout-assembly/gcc-after-read_inorder.asm)

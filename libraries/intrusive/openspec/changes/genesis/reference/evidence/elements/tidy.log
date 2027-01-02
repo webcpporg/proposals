@@ -1,0 +1,7 @@
+LLVM (http://llvm.org/):
+  LLVM version 23.1.0-wasi-sdk
+  Optimized build.
+Translation units 20 {'0': 1, '1': 19}
+Diagnostics {'changed': 48, 'unchanged': 348}
+Edited lines by file {'iterator_laws.hpp': 7, 'geometry_test.cpp': 11, 'graph.hpp': 1, 'graph_test.cpp': 5, 'individual_traits.cpp': 2, 'linked_test.cpp': 2, 'tree_test.cpp': 20}
+Checks {'readability-function-cognitive-complexity': 2, 'readability-isolate-declaration': 1, 'misc-const-correctness': 11, 'bugprone-inc-dec-in-conditions': 9, 'modernize-use-designated-initializers': 4, 'bugprone-unchecked-optional-access': 4, 'readability-math-missing-parentheses': 1, 'bugprone-derived-method-shadowing-base-method': 1, 'readability-container-data-pointer': 2, 'readability-redundant-typename': 2, 'modernize-use-nodiscard': 9, 'readability-convert-member-functions-to-static': 2}

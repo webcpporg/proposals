@@ -12,5 +12,5 @@
 === Unreleased
 
 // tag::unreleased[]
-* Added caller-owned trees with separate layout and storage options, capability concepts and proof algorithms.
+* Added caller-owned trees with separate layout and storage options, capability concepts proof algorithms and experimental prefix indexes.
 // end::unreleased[]

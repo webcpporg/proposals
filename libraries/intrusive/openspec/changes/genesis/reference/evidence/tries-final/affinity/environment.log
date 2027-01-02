@@ -1,0 +1,22 @@
+Fri Jan  1 08:52:46 UTC 2027
+Logical CPU 0
+g++ (Debian 14.2.0-19) 14.2.0 Linux-6.18.64-x86_64-with-glibc2.41 461152 bytes 57.11 s
+6dcc80a3cd98af61cebd751d839d76d4bd5c0591219a4235480e58b4da13d622  dictionary
+681412c9fd57787f972389b9f75a9606a6aec2c74860e85d069f465588e54396  bench-gcc
+Affinity {0}
+binary 10000 160000 16 66f028189328e80c6b7ec0746d7e36ab48b9783532b279881d62577b7902ab65
+98 checked rows
+Authenticated matrix
+compact-gcc.csv 153 rows, exact node, checkpoint and parent counts passed
+Fri Jan  1 08:55:06 UTC 2027
+Fri Jan  1 08:52:46 UTC 2027
+Logical CPU 2
+clang version 24.0.0git (https:/github.com/llvm/llvm-project f718ebe873411a562ef6e5c27da36d75b7aaec98) Linux-6.18.64-x86_64-with-glibc2.41 476864 bytes 35.42 s
+fd4d4bdeeabf91d706035953299c8a74b9d728a56490d206998c192753be9398  dictionary
+bb2aa50e836d41f6cb8c81a85de9a0a9f5c64a78fc2f1a289772cfa6c1b63da7  bench-clang
+Affinity {2}
+binary 10000 160000 16 66f028189328e80c6b7ec0746d7e36ab48b9783532b279881d62577b7902ab65
+98 checked rows
+Authenticated matrix
+compact-clang.csv 153 rows, exact node, checkpoint and parent counts passed
+Fri Jan  1 08:54:48 UTC 2027
