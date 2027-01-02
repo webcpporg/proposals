@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2027-01-02
+webcpp:
+  library: organization
+  title: "organization: pin clang-tidy 24 independently of WASI SDK 34"
+  kind: organization
+  port_of: null
+  status: draft
+  release: null
+  implementation: null
+  decided: null
